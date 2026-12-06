@@ -1,45 +1,47 @@
-# {{TITLE}}
-
-> **Ticket/JIRA**: `{{TICKET_ID}}`  
-> **Author**: `{{AUTHOR}}`  
-> **Pipeline**: Corporate 5-Phase Pipeline (`/corp-pipeline`)
-
----
-
-## 1. Business Context & Problem Statement
-<!-- Descreva o objetivo de negócio e o problema que este PR soluciona -->
-{{CONTEXT}}
+## 📋 Identificação da Demanda
+- **Ticket / Issue**: `{{TICKET_ID}}`
+- **Tipo**: `feat` | `fix` | `refactor` | `perf` | `chore`
+- **Módulo Afetado**: `{{MODULE_NAME}}`
+- **Classificação de Risco**: `[ ] Baixo` | `[ ] Médio` | `[ ] Alto` | `[ ] Crítico`
 
 ---
 
-## 2. Technical Decisions & Trade-offs
-<!-- Justifique a arquitetura escolhida, decisões tomadas no /grill-me e alternativas descartadas -->
-{{DECISIONS}}
+## 🎯 Resumo da Mudança
+> Descrição executiva e concisa do que foi implementado, resolvido ou refatorado.
+
+{{SUMMARY}}
 
 ---
 
-## 3. How to Test & Verification Commands
-<!-- Comandos exatos para os revisores reproduzirem os testes localmente ou em CI -->
-```bash
-{{TEST_COMMANDS}}
+## 📐 Contratos e DTOs (Fase 1)
+- [x] Contratos formais definidos e validados
+- **Interfaces / DTOs Adicionados ou Modificados**:
+```{{LANGUAGE}}
+{{CONTRACT_CODE}}
 ```
 
 ---
 
-## 4. Rollback & Disaster Recovery Plan
-<!-- Como reverter esta alteração com segurança caso ocorra incidente em produção -->
-{{ROLLBACK_PLAN}}
+## 🧪 Evidências de Teste (Fases 2 & 3 - Shift-Left TDD)
+- [x] **Certificação RED**: Testes escritos previamente e validados falhando antes da implementação.
+- [x] **Certificação GREEN**: Implementação cirúrgica executada e aprovada.
+- **Comando de Teste**: `{{TEST_CMD}}`
+- **Resultado da Execução**:
+```text
+{{TEST_OUTPUT}}
+```
 
 ---
 
-## 5. Security & Compliance Checklist
-- [x] **Zero Hardcoded Secrets**: Nenhuma chave de API, senha ou credencial sensível no código.
-- [x] **Type Safety**: Tipagem estrita validada (sem warnings ou type-ignores injustificados).
-- [x] **Branch Protection Compliance**: Desenvolvido em branch de feature derivada de base atualizada.
-- [x] **Test Coverage**: Testes unitários e de integração cobrindo os cenários principais e edge cases.
+## 🛡️ Pre-Flight Gate & Auditoria Local (Fase 4)
+- [x] **Linter**: `{{LINT_CMD}}` (0 erros)
+- [x] **Typecheck**: `{{TYPECHECK_CMD}}` (0 erros)
+- [x] **Secret Scan**: `python secret_scanner.py` (Nenhum segredo ou token exposto)
+- [x] **Regressão Global**: Suíte completa de testes do repositório validada.
 
 ---
 
-## 6. Reviewer Checklist & Verification Evidence
-<!-- Evidências de execução, logs de testes verdes e notas para o time -->
-{{EVIDENCE}}
+## 🔄 Plano de Rollback & Contingência
+- **Procedimento de reversão**: `git revert <COMMIT_HASH>` ou rollback de imagem de container.
+- **Impacto em banco / migrações**: `[ ] N/A` | `[ ] Reversível via migration down` | `[ ] Requer script manual`
+- **Métricas a monitorar após deploy**: Latência p99, taxa de erro HTTP 5xx, alertas de APM/Sentry.

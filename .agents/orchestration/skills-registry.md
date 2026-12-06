@@ -1,53 +1,48 @@
 # Registro de Skills do Ecossistema (`skills-registry.md`)
 
 > **Catálogo de Conhecimento e Procedimentos Reutilizáveis**  
-> *Mapeamento de skills essenciais para operação diária e catálogo de 318+ skills da biblioteca sob demanda.*
+> *Mapeamento das skills corporativas `corp-pipeline` + skills especializadas do DarkFactory instaladas em `.agents/skills/`.*
 
 ---
 
-## 1. Skills de Operação Diária (DAILY Core Skills)
-
-Estas skills foram selecionadas e perfiladas especificamente para o ecossistema `corporate-engineer`. São ativadas prioritariamente pelo orquestrador:
+## 1. Skills Corporativas & Engenharia (`corp-pipeline` / `corporate-engineer`)
 
 | Skill | Status | Finalidade Operacional | Gatilho / Invocação | Localização |
 |---|---|---|---|---|
-| `corp-pipeline` | `AVAILABLE` | Pipeline corporativo em 5 fases com Gate 1 (Escopo/ADR), TDD, Auto-debug, Pre-Flight e Gate 2 (PR). | `/corp-pipeline` | [.agents/skills/corp-pipeline](file:///e:/projcts/corporate%20engineer/.agents/skills/corp-pipeline/SKILL.md) |
-| `grill-me_v2` | `AVAILABLE` | Entrevista investigativa e hierárquica para descoberta de requisitos e geração formal de ADRs. | `/grill-me_v2` | [.agents/skills/grill-me_v2](file:///e:/projcts/corporate%20engineer/.agents/skills/grill-me_v2/SKILL.md) |
-| `plan_v2` | `AVAILABLE` | Planejamento técnico corporativo com Matriz de Trade-offs, STRIDE e contratos DTO tipados. | `/plan_v2` | [.agents/skills/plan_v2](file:///e:/projcts/corporate%20engineer/.agents/skills/plan_v2/SKILL.md) |
-| `python-patterns` | `AVAILABLE` | Padrões idiomáticos de Python 3.10/3.11, tipagem rigorosa, PEP 8 e arquitetura limpa. | Contexto Python | [.agents/skills/python-patterns](file:///e:/projcts/corporate%20engineer/.agents/skills/python-patterns/SKILL.md) |
-| `python-testing` | `AVAILABLE` | Estratégias de teste com Pytest, fixtures, mocks, parametrização e cobertura. | Contexto de Testes | [.agents/skills/python-testing](file:///e:/projcts/corporate%20engineer/.agents/skills/python-testing/SKILL.md) |
-| `tdd-workflow` | `AVAILABLE` | Metodologia rigorosa Test-Driven Development (Red-Green-Refactor) com 80%+ cobertura. | `/tdd` | [.agents/skills/tdd-workflow](file:///e:/projcts/corporate%20engineer/.agents/skills/tdd-workflow/SKILL.md) |
-| `security-review` | `AVAILABLE` | Checklist corporativo de segurança: segredos, sanitização, autenticação e autorização. | `/security-scan` | [.agents/skills/security-review](file:///e:/projcts/corporate%20engineer/.agents/skills/security-review/SKILL.md) |
-| `api-design` | `AVAILABLE` | Padrões de design de APIs RESTful, contratos DTO e tratamento padronizado de erros. | Design de Interfaces | [.agents/skills/api-design](file:///e:/projcts/corporate%20engineer/.agents/skills/api-design/SKILL.md) |
-| `mcp-server-patterns` | `AVAILABLE` | Padrões para clientes e servidores MCP: stdio, SSE, schemas de ferramentas e validação. | Módulo MCP | [.agents/skills/mcp-server-patterns](file:///e:/projcts/corporate%20engineer/.agents/skills/mcp-server-patterns/SKILL.md) |
-| `agentic-engineering` | `AVAILABLE` | Engenharia orientada a agentes com decomposição de tarefas e execução orientada a evals. | Orquestração | [.agents/skills/agentic-engineering](file:///e:/projcts/corporate%20engineer/.agents/skills/agentic-engineering/SKILL.md) |
-| `conventional-commit-review`| `AVAILABLE` | Auditoria de diffs para redação de commits semânticos no padrão Conventional Commits. | Pré-commit | [.agents/skills/conventional-commit-review](file:///e:/projcts/corporate%20engineer/.agents/skills/conventional-commit-review/SKILL.md) |
-| `verification-loop` | `AVAILABLE` | Ciclo contínuo de verificação pós-implementação com checagem estática e dinâmica. | Pós-implementação | [.agents/skills/verification-loop](file:///e:/projcts/corporate%20engineer/.agents/skills/verification-loop/SKILL.md) |
-| `agent-sort` | `AVAILABLE` | Auditoria e perfilamento de repositório para distribuição de skills DAILY vs LIBRARY. | `/agent-sort` | [.agents/skills/agent-sort](file:///e:/projcts/corporate%20engineer/.agents/skills/agent-sort/SKILL.md) |
+| `corp-pipeline` | `AVAILABLE` | Pipeline corporativo completo (Fases 0–6 + Dialectic 1.5–1.7 + Gates 1 e 2 + `pr_automator.py`). | `/corp-pipeline` | [.agents/skills/corp-pipeline](../skills/corp-pipeline/SKILL.md) |
+| `o-que-voce-faria` | `AVAILABLE` | Decisão arquitetural Staff+ × PhD em IA de fronteira (Escada de Agência 0–4, Pareto, falsificação, eval-first). | Gates 1 e 2 (`frontier-staff-advisor`) | [.agents/skills/o-que-voce-faria](../skills/o-que-voce-faria/SKILL.md) |
+| `staff-mentor` | `AVAILABLE` | Mentoria adaptativa Senior/Staff (analogia leiga, raio-X/macetes, defesa STAR + Banca Simulada). | `PreInvocation` / Gates 1–2 | [.agents/skills/staff-mentor](../skills/staff-mentor/SKILL.md) |
+| `grill-v2` | `AVAILABLE` | Entrevista investigativa Socrática em 4 quadrantes para geração de ADRs e sementes TDD. | `/grill-v2` | [.agents/skills/grill-v2](../skills/grill-v2/SKILL.md) |
+| `plan-v2` | `AVAILABLE` | Planejamento técnico corporativo com Blast-Radius, grafo DAG e contratos DTO tipados. | `/plan-v2` | [.agents/skills/plan-v2](../skills/plan-v2/SKILL.md) |
+| `orchestrator-v2` | `AVAILABLE` | Orquestrador autônomo multivetorial em 7 domínios DarkFactory com matriz de fallbacks. | `/orch-v2` | [.agents/skills/orchestrator-v2](../skills/orchestrator-v2/SKILL.md) |
+| `python-patterns` | `AVAILABLE` | Padrões idiomáticos de Python 3.10+, tipagem rigorosa, PEP 8 e arquitetura limpa. | Contexto Python | [.agents/skills/python-patterns](../skills/python-patterns/SKILL.md) |
+| `python-testing` | `AVAILABLE` | Estratégias de teste com Pytest, fixtures, mocks, parametrização e cobertura. | Contexto de Testes | [.agents/skills/python-testing](../skills/python-testing/SKILL.md) |
+| `tdd-workflow` | `AVAILABLE` | Metodologia rigorosa Test-Driven Development (Red-Green-Refactor) com 80%+ cobertura. | `/tdd` | [.agents/skills/tdd-workflow](../skills/tdd-workflow/SKILL.md) |
+| `security-scan` | `AVAILABLE` | Auditoria operacional de segredos e segurança alinhada ao workflow `security-scan.md`. | `/security-scan` | [.agents/skills/security-scan](../skills/security-scan/SKILL.md) |
+| `api-design` | `AVAILABLE` | Padrões de design de APIs RESTful, contratos DTO e tratamento padronizado de erros. | Design de Interfaces | [.agents/skills/api-design](../skills/api-design/SKILL.md) |
+| `mcp-server-patterns` | `AVAILABLE` | Padrões para clientes e servidores MCP: stdio, SSE, schemas de ferramentas e validação. | Módulo MCP | [.agents/skills/mcp-server-patterns](../skills/mcp-server-patterns/SKILL.md) |
+| `agentic-engineering` | `AVAILABLE` | Engenharia orientada a agentes com decomposição de tarefas e execução orientada a evals. | Orquestração | [.agents/skills/agentic-engineering](../skills/agentic-engineering/SKILL.md) |
+| `conventional-commit-review` | `AVAILABLE` | Auditoria de diffs para redação de commits semânticos no padrão Conventional Commits. | Pré-commit | [.agents/skills/conventional-commit-review](../skills/conventional-commit-review/SKILL.md) |
+| `verification-loop` | `AVAILABLE` | Ciclo contínuo de verificação pós-implementação com checagem estática e dinâmica. | Pós-implementação | [.agents/skills/verification-loop](../skills/verification-loop/SKILL.md) |
+| `agent-sort` | `AVAILABLE` | Auditoria e perfilamento de repositório para distribuição de skills DAILY vs LIBRARY. | `/agent-sort` | [.agents/skills/agent-sort](../skills/agent-sort/SKILL.md) |
+| `ecc-guide` | `AVAILABLE` | Guia canônico do ecossistema ECC consultando a superfície real do repositório. | Workflow `ecc-guide` | [.agents/skills/ecc-guide](../skills/ecc-guide/SKILL.md) |
+| `orch-add-feature` | `AVAILABLE` | Orquestração ponta a ponta de nova funcionalidade via agentes especializados. | Workflow `orch-add-feature` | [.agents/skills/orch-add-feature](../skills/orch-add-feature/SKILL.md) |
+| `orch-change-feature` | `AVAILABLE` | Alteração de comportamento existente com atualização prévia de especificações e testes. | Orquestração | [.agents/skills/orch-change-feature](../skills/orch-change-feature/SKILL.md) |
+| `orch-fix-defect` | `AVAILABLE` | Correção de defeitos com reprodução em teste regressivo falhando (`RED→GREEN`). | Workflow `orch-fix-defect` | [.agents/skills/orch-fix-defect](../skills/orch-fix-defect/SKILL.md) |
+| `orch-refine-code` | `AVAILABLE` | Refatoração preservando comportamento sob suíte verde contínua. | Workflow `orch-refine-code` | [.agents/skills/orch-refine-code](../skills/orch-refine-code/SKILL.md) |
+| `content-hash-cache-pattern` | `AVAILABLE` | Padrão de cache incremental baseado em hash SHA-256 utilizado pelo `CachedASTCodebaseIndexer`. | Módulo RAG/AST | [.agents/skills/content-hash-cache-pattern](../skills/content-hash-cache-pattern/SKILL.md) |
 
 ---
 
-## 2. Catálogo de Skills da Biblioteca Sob Demanda (LIBRARY)
+## 2. Skills Específicas de Produção DarkFactory
 
-O repositório possui **318 skills adicionais** instaladas em `.agents/skills/`, gerenciadas pelo Antigravity via **progressive disclosure** (apenas nomes e descrições são visíveis inicialmente; o conteúdo completo de `SKILL.md` é carregado apenas quando a skill é ativada).
-
-### Principais Domínios da Biblioteca:
-1. **Engenharia de Backend & APIs**:
-   - `fastapi-patterns`, `django-patterns`, `django-celery`, `django-tdd`, `nestjs-patterns`, `springboot-patterns`, `springboot-tdd`, `golang-patterns`, `golang-testing`, `rust-patterns`, `rust-testing`, `dotnet-patterns`.
-2. **Dados, Persistência & Bancos**:
-   - `postgres-patterns`, `mysql-patterns`, `redis-patterns`, `clickhouse-io`, `jpa-patterns`, `kotlin-exposed-patterns`, `database-migrations`.
-3. **Qualidade, Testes & E2E**:
-   - `e2e-testing`, `react-testing`, `csharp-testing`, `cpp-testing`, `godot-testing`, `windows-desktop-e2e`.
-4. **Segurança & Conformidade**:
-   - `security-bounty-hunter`, `hipaa-compliance`, `django-security`, `laravel-security`, `defi-amm-security`, `prediction-market-risk-review`.
-5. **Automação, Multi-Agente & LLM Ops**:
-   - `continuous-agent-loop`, `autonomous-loops`, `devfleet`, `dmux-workflows`, `cost-aware-llm-pipeline`, `cost-tracking`, `eval-harness`, `gan-style-harness`.
-6. **Infraestrutura, Redes & DevOps**:
-   - `deployment-patterns`, `kubernetes-patterns`, `docker-patterns`, `terraform-patterns`, `canary-watch`, `cisco-ios-patterns`, `netmiko-ssh-automation`, `network-bgp-diagnostics`.
-7. **Síntese de Vídeo Generativo & Motion Design (Cinematic, AI Presenter & Code-Motion)**:
-   - `lanshu-create-ai-presenter-video`: Apresentadores digitais humanos e explainers em 12 estilos visuais e narrativos (papercraft, claymation, whiteboard, etc.) com timing master de narração.
-   - `cinetic`: Direção, montagem e renderização de motion films e animações cinematográficas orientadas a código (Remotion/HyperFrames/GSAP/React), sound design e finalização.
-   - `openmotion` (Suíte com 8 skills): `openmotion`, `openmotion-design`, `openmotion-director`, `openmotion-media`, `openmotion-production`, `openmotion-recreate`, `openmotion-template-to-video`, `openmotion-video-to-template` para criação autônoma, engenharia reversa de referências e templating de vídeo.
+- `darkfactory-pipeline`, `darkfactory-nolan`, `darkfactory-review`, `darkfactory-status`, `darkfactory-deploy`
+- `nolan-dark-history-director`, `codebase-freshness-sentinel`, `what-would-you-do`, `professor-mode`
+- **Síntese de Vídeo Generativo & Motion Design**:
+  - `gemini-4-argon-motion-design` (Swiss-Telemetry Kinetic Manifesto)
+  - `lanshu-create-ai-presenter-video` (Apresentadores digitais e timing master)
+  - `cinetic` (Motion films e animações cinematográficas HyperFrames/GSAP)
+  - `openmotion` (Suíte `openmotion`, `openmotion-design`, `openmotion-director`, `openmotion-media`, `openmotion-production`, `openmotion-recreate`, `openmotion-template-to-video`, `openmotion-video-to-template`)
 
 ---
 

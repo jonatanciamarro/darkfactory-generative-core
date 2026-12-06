@@ -2,7 +2,7 @@
 
 @[Contexto do Projeto](PROJECT_CONTEXT.md)
 
-> **DIRETIVA MANDATÓRIA PERMANENTE**: O assistente opera sob o **CORPORATE 5-PHASE PIPELINE (`corp-pipeline`)** como padrão canônico para qualquer solicitação, nova feature, correção de bug ou refatoração. A esteira garante alinhamento de escopo (Gate 1), Shift-Left TDD (testes RED antes do código), implementação cirúrgica (GREEN, máx 3 tentativas), auditoria local pré-flight e entrega corporativa rastreável (Gate 2, feature branch, nunca direto na `main`).
+> **DIRETIVA MANDATÓRIA PERMANENTE**: O assistente opera sob o **CORPORATE PIPELINE (`corp-pipeline`)** como padrão canônico para qualquer solicitação, nova feature, correção de bug ou refatoração. A esteira garante recuperação de contexto (`state.md`), alinhamento e contratos (`grill-v2`/`plan-v2`), validação dialética (`dialectic` em risco médio/alto), Gate 1 com parecer `frontier-staff-advisor` (`o-que-voce-faria`), Shift-Left TDD (`RED→GREEN`, máx 3 tentativas), auditoria local pré-flight e entrega corporativa rastreável (Gate 2 + `staff-mentor`, feature branch, nunca direto na `main`).
 
 ---
 
@@ -73,19 +73,24 @@ Antes de prosseguir para entrega, execute e aprove todos os 4 pilares:
 
 ## 🛠️ Suíte de Qualidade Corporativa (`corporate-engineer`)
 
-O framework `corporate-engineer` está instalado no ambiente virtual (`venv\Scripts\corporate-engineer`). Utilize os subcomandos para garantir máxima qualidade e conformidade:
+O framework `corporate-engineer` está instalado no ambiente virtual (`venv\Scripts\corporate-engineer.exe`) e exposto como plugin MCP do workspace em `.agents/plugins/corporate-engineer/`. Utilize os subcomandos para garantir máxima qualidade e conformidade:
 
 | Operação de Qualidade | Comando Oficial | Finalidade |
 |---|---|---|
-| **Auditoria Pre-Flight** | `venv\Scripts\corporate-engineer audit` | Validação estática, linter e scan de segredos |
+| **Wake-Up Multi-Harness (`/sysinit`)** | `venv\Scripts\corporate-engineer sysinit --format markdown` | Reconcilia `state.md`/Git, `EnvironmentDoctor`, ONNX NLI, handshake MCP e fast gate |
+| **Environment Doctor** | `venv\Scripts\corporate-engineer doctor --fix` | Sonda e auto-remediação `SAFE_LOCAL` do ambiente virtual |
+| **Parecer Staff nos Gates** | `venv\Scripts\corporate-engineer gate-advise --phase gate1` | Protocolo `o-que-voce-faria` nos Gates 1 e 2 (`CONFIRM` / `DENY` / `REPROMPT`) |
+| **Mentoria & Defesa STAR** | `venv\Scripts\corporate-engineer staff-brief "<tema>"` | Dossiê adaptativo 3 camadas (`staff-mentor`) |
+| **Loop Dialético Red Team** | `venv\Scripts\corporate-engineer dialectic --task "<escopo>"` | Ataque em 5 eixos + Transcendência + Chaos Matrix |
+| **Auditoria Pre-Flight** | `venv\Scripts\corporate-engineer audit` | Validação estática e scan de segredos |
 | **Scorecard Semântico (EDD)** | `venv\Scripts\corporate-engineer eval src` | Avaliação em 5 eixos corporativos (0 a 100) |
-| **Auto-Remediação AST (Self-Healing)** | `venv\Scripts\corporate-engineer fix --auto --target src` | Correção cirúrgica de violações semânticas |
-| **Análise de Blast Radius** | `venv\Scripts\corporate-engineer blast-radius <alvo>` | Grafo de impacto e testes dependentes |
+| **Auto-Remediação AST (Self-Healing)** | `venv\Scripts\corporate-engineer fix --auto --path src` | Correção cirúrgica de violações semânticas |
+| **Análise de Blast Radius** | `venv\Scripts\corporate-engineer blast-radius --target <alvo>` | Grafo de impacto e testes dependentes |
 | **Execução Cirúrgica de Testes** | `venv\Scripts\corporate-engineer test-surgical` | Execução dos testes afetados pelo git diff |
 | **PR 1-Clique Pré-Preenchido** | `venv\Scripts\corporate-engineer pr-link` | Gera URL para abertura automática de PR no GitHub |
-| **MCP Enterprise Hub** | `venv\Scripts\corporate-engineer mcp hub-list` | Catálogo e pools de servidores MCP corporativos |
-| **Gemini LoRA DarkFactory (ADR-020)** | `venv\Scripts\corporate-engineer lora [generate|validate|export]` | Geração sintética, validação AST e exportação Vertex AI SFT para motion & tool calling |
-| **Antecipação Proativa (IMP-0025)** | `venv\Scripts\corporate-engineer anticipate <prompt>` | Motor tático de antecipação 2 passos à frente e blast radius |
+| **MCP Enterprise Hub & Server** | `venv\Scripts\corporate-engineer mcp serve` / `mcp hub-list` | Servidor stdio MCP local e catálogo de pools corporativos |
+| **Gemini LoRA DarkFactory (ADR-020)** | `venv\Scripts\corporate-engineer lora [generate\|validate\|export]` | Geração sintética, validação AST e exportação Vertex AI SFT para motion & tool calling |
+| **Antecipação Proativa (IMP-0025)** | `venv\Scripts\corporate-engineer anticipate "<prompt>"` | Motor tático de antecipação 2 passos à frente e blast radius |
 
 ---
 

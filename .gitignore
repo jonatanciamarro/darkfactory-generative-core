@@ -83,3 +83,4 @@ livros/
 # Local Junctions and Model Caches
 /orchestration/
 /models/
+.cache/
