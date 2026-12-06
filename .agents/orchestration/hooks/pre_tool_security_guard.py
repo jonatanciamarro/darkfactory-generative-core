@@ -34,18 +34,12 @@ def run_pre_tool_security_guard_hook() -> None:
         raw_input_data = {}
 
     root = get_workspace_root()
-    venv_site = root / 'venv' / 'Lib' / 'site-packages'
-    if venv_site.exists():
-        import site
-        site.addsitedir(str(venv_site))
     src_dir = str(root / "src")
     if src_dir not in sys.path:
         sys.path.insert(0, src_dir)
 
     try:
-        from corporate_engineer.quality.tool_security_guard import (
-            evaluate_tool_security,
-        )
+        from corporate_engineer.quality.tool_security_guard import evaluate_tool_security
 
         decision = evaluate_tool_security(raw_input_data)
     except Exception as e:  # noqa: BLE001

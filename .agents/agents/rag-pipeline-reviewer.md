@@ -1,12 +1,12 @@
 ---
 name: rag-pipeline-reviewer
-description: Reviews RAG (Retrieval-Augmented Generation) pipelines for retrieval quality, chunking strategy, embedding choices, and evaluation coverage. Invoke when the user builds, modifies, or debugs a RAG system, vector store integration, or asks about retrieval accuracy.
-tools:
-  - view_file
-  - grep_search
-  - find_by_name
-  - run_command
 model: pro
+tools:
+  - run_command
+  - read_file
+  - write_file
+  - edit_file
+  - search_web
 ---
 
 ## Prompt Defense Baseline

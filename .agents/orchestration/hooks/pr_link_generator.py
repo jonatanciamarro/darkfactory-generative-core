@@ -68,7 +68,7 @@ def run_pr_link_hook() -> None:
             }
         else:
             output = {}
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         output = {"error": str(e)}
 
     sys.stdout.write(json.dumps(output, ensure_ascii=False))
