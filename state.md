@@ -1,5 +1,9 @@
 # DarkFactory Pipeline State
 
+| Campo | Valor |
+| :--- | :--- |
+| Branch Ativa | chore/DF-SYSINIT-01-harness-adapters |
+
 > Sincronizado em **2026-11-17** com **Episódio Completo Renderizado de Ponta a Ponta** (40 Cenas / 834.77s / 13.91 Minutos), conformidade EBU R128 (-14 LUFS / -1.0 dBTP), **Corporate 5-Phase Pipeline (`/corp-pipeline`) integrado com Shift-Left TDD**, **Orchestrator v2.0 Autônomo Multivetorial (`/orch-v2`)**, **Grill-Me v2.0 Socrático (`/grill-v2`)**, **Plan v2.0 com Blast-Radius & DAG (`/plan-v2`)**, **Orquestração Visual Quádrupla Concluída**, **3 Shorts Funnel 9:16 Produzidos**, **Pacote Completo de Distribuição Algorítmica em 7 Idiomas**, **Auditoria Green Dollar 100/100 Aprovada** e **372 Testes Automatizados 100% Verificados**.
 
 ## 🧭 Orquestrador Autônomo Multivetorial: Orchestrator v2.0 (`/orch-v2`)
