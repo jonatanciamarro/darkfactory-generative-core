@@ -983,9 +983,9 @@ async def lint_youtube_package_endpoint(req: YouTubeLintRequest):
         total_duration_sec=req.total_duration_sec,
     )
     return YouTubeLintResponse(
-        title_thumbnail_lint=lint_res,
-        chapters_audit=chapters_res,
-        retention_audit=retention_res,
+        title_thumbnail_lint=lint_res.model_dump(),
+        chapters_audit=chapters_res.model_dump() if chapters_res else None,
+        retention_audit=retention_res.model_dump() if retention_res else None,
         shorts_candidates=shorts,
     )
 
