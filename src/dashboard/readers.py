@@ -350,7 +350,7 @@ def get_screenplays() -> List[Dict[str, Any]]:
     return items
 
 
-def get_visual_queues() -> Dict[str, Any]:
+def get_visual_queues() -> schemas.VisualQueuesReport:
     """Retrieves prompts queued for Google Flow (Omni 1.2, Veo 3.1) and RunningHub."""
     veo_queue = _read_json_safe(SCRIPTS_DIR / "google_flow_veo3_queue.json") or []
     omni_queue = _read_json_safe(SCRIPTS_DIR / "google_flow_omni_queue.json") or []
@@ -359,29 +359,34 @@ def get_visual_queues() -> Dict[str, Any]:
     )
     whoosh_queue = _read_json_safe(SCRIPTS_DIR / "runninghub_whoosh_prompts.json") or []
 
-    return {
-        "veo3_4k": {
-            "total": len(veo_queue),
-            "engine": "Google Veo 3.1 4K (Hero Shots 8s - 2.39:1)",
-            "items": veo_queue if isinstance(veo_queue, list) else [],
-        },
-        "omni_flash": {
-            "total": len(omni_queue),
-            "engine": "Gemini Omni Flash 1.2 (Continuity 15s)",
-            "items": omni_queue if isinstance(omni_queue, list) else [],
-        },
-        "runninghub_foley": {
-            "total": len(mmaudio_queue) + len(whoosh_queue),
-            "engine": "RunningHub MMAudio & Whoosh Foley",
-            "mmaudio": mmaudio_queue if isinstance(mmaudio_queue, list) else [],
-            "whoosh": whoosh_queue if isinstance(whoosh_queue, list) else [],
-        },
-    }
+    return schemas.VisualQueuesReport(
+        veo3_4k=schemas.VisualQueue(
+            total=len(veo_queue),
+            engine="Google Veo 3.1 4K (Hero Shots 8s - 2.39:1)",
+            items=veo_queue if isinstance(veo_queue, list) else [],
+        ),
+        omni_flash=schemas.VisualQueue(
+            total=len(omni_queue),
+            engine="Gemini Omni Flash 1.2 (Continuity 15s)",
+            items=omni_queue if isinstance(omni_queue, list) else [],
+        ),
+        runninghub_foley=schemas.FoleyQueue(
+            total=len(mmaudio_queue) + len(whoosh_queue),
+            engine="RunningHub MMAudio & Whoosh Foley",
+            mmaudio=mmaudio_queue if isinstance(mmaudio_queue, list) else [],
+            whoosh=whoosh_queue if isinstance(whoosh_queue, list) else [],
+        ),
+    )
 
 
-def get_audio_library() -> Dict[str, Any]:
+def get_audio_library() -> schemas.AudioLibraryReport:
     """Scans and groups audio stems for the Web Audio API Mixer."""
-    stems = {"voice": [], "ost": [], "foley": [], "master": []}
+    stems: dict[str, list[dict[str, Any]]] = {
+        "voice": [],
+        "ost": [],
+        "foley": [],
+        "master": [],
+    }
 
     if AUDIO_DIR.exists():
         for f in AUDIO_DIR.glob("*.*"):
@@ -432,7 +437,7 @@ def get_audio_library() -> Dict[str, Any]:
                     }
                 )
 
-    return stems
+    return schemas.AudioLibraryReport.model_validate(stems)
 
 
 def get_approval_queue() -> List[Dict[str, Any]]:
@@ -552,9 +557,9 @@ def get_approval_queue() -> List[Dict[str, Any]]:
     return queue
 
 
-def get_quarantine_reports() -> List[Dict[str, Any]]:
+def get_quarantine_reports() -> list[schemas.QuarantineReportItem]:
     """Retrieves all quarantine reports from data/quarantine."""
-    items: List[Dict[str, Any]] = []
+    items: list[schemas.QuarantineReportItem] = []
     if not QUARANTINE_DIR.exists():
         return items
 
@@ -564,21 +569,21 @@ def get_quarantine_reports() -> List[Dict[str, Any]]:
         report_file = qdir / "quarantine_report.json"
         data = _read_json_safe(report_file) or {}
         items.append(
-            {
-                "dir_name": qdir.name,
-                "data": data,
-                "quarantined_at": datetime.datetime.fromtimestamp(
+            schemas.QuarantineReportItem(
+                dir_name=qdir.name,
+                data=data,
+                quarantined_at=datetime.datetime.fromtimestamp(
                     qdir.stat().st_mtime
                 ).isoformat(),
-            }
+            )
         )
     return items
 
 
-def get_audio_items() -> List[Dict[str, Any]]:
+def get_audio_items() -> list[schemas.AudioItem]:
     """Lists all generated narration and soundtrack files in data/final/audio/."""
     FINAL_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-    items: List[Dict[str, Any]] = []
+    items: list[schemas.AudioItem] = []
     exts = {".mp3", ".flac", ".wav", ".m4a", ".ogg"}
     try:
         for f in sorted(
@@ -590,13 +595,13 @@ def get_audio_items() -> List[Dict[str, Any]]:
                     stat.st_mtime, tz=datetime.timezone.utc
                 ).isoformat()
                 items.append(
-                    {
-                        "filename": f.name,
-                        "path": str(f),
-                        "size_bytes": stat.st_size,
-                        "created_at": dt,
-                        "audio_url": f"/api/audio/file/{f.name}",
-                    }
+                    schemas.AudioItem(
+                        filename=f.name,
+                        path=str(f),
+                        size_bytes=stat.st_size,
+                        created_at=dt,
+                        audio_url=f"/api/audio/file/{f.name}",
+                    )
                 )
     except Exception as exc:
         logger.warning("Failed to list final audio items: %s", exc)
@@ -642,16 +647,16 @@ def is_safe_asset_path(path: Path) -> bool:
         return False
 
 
-def delete_episode_data(video_id: str) -> Dict[str, Any]:
+def delete_episode_data(video_id: str) -> schemas.DeleteEpisodeResult:
     """Safely deletes master video, subtitles, SEO packages, dispute kits, brolls, and cleans daemon state."""
     video_id = (video_id or "").strip()
     if not video_id:
-        return {
-            "status": "error",
-            "message": "video_id cannot be empty",
-            "deleted_files": [],
-            "count": 0,
-        }
+        return schemas.DeleteEpisodeResult(
+            status=schemas.AssetOperationStatus.ERROR,
+            message="video_id cannot be empty",
+            deleted_files=[],
+            count=0,
+        )
 
     deleted_files: List[str] = []
     seen: Set[Path] = set()
@@ -769,21 +774,24 @@ def delete_episode_data(video_id: str) -> Dict[str, Any]:
     except Exception as exc:
         logger.warning(f"Error updating daemon state during episode deletion: {exc}")
 
-    return {
-        "status": "success",
-        "video_id": video_id,
-        "deleted_files": deleted_files,
-        "count": len(deleted_files),
-    }
+    return schemas.DeleteEpisodeResult(
+        status=schemas.AssetOperationStatus.SUCCESS,
+        video_id=video_id,
+        deleted_files=deleted_files,
+        count=len(deleted_files),
+    )
 
 
-def delete_single_asset(category: str, filename: str) -> Dict[str, Any]:
+def delete_single_asset(category: str, filename: str) -> schemas.DeleteAssetResult:
     """Safely deletes an individual asset file or directory by category and filename."""
     norm_cat = (category or "").strip().lower()
     norm_file = (filename or "").strip()
 
     if not norm_file:
-        return {"status": "error", "message": "filename cannot be empty"}
+        return schemas.DeleteAssetResult(
+            status=schemas.AssetOperationStatus.ERROR,
+            message="filename cannot be empty",
+        )
 
     category_map = {
         "output": OUTPUT_DIR,
@@ -798,10 +806,10 @@ def delete_single_asset(category: str, filename: str) -> Dict[str, Any]:
     }
 
     if norm_cat not in category_map:
-        return {
-            "status": "error",
-            "message": f"Invalid category '{category}'. Valid categories: {list(category_map.keys())}",
-        }
+        return schemas.DeleteAssetResult(
+            status=schemas.AssetOperationStatus.ERROR,
+            message=f"Invalid category '{category}'. Valid categories: {list(category_map.keys())}",
+        )
 
     target: Optional[Path] = None
 
@@ -839,13 +847,16 @@ def delete_single_asset(category: str, filename: str) -> Dict[str, Any]:
         target = base_dir / norm_file
 
     if not is_safe_asset_path(target):
-        return {"status": "error", "message": f"Unsafe asset path: '{filename}'"}
+        return schemas.DeleteAssetResult(
+            status=schemas.AssetOperationStatus.ERROR,
+            message=f"Unsafe asset path: '{filename}'",
+        )
 
     if not target.exists():
-        return {
-            "status": "not_found",
-            "message": f"Asset '{filename}' not found in category '{category}'",
-        }
+        return schemas.DeleteAssetResult(
+            status=schemas.AssetOperationStatus.NOT_FOUND,
+            message=f"Asset '{filename}' not found in category '{category}'",
+        )
 
     is_dir = target.is_dir()
     try:
@@ -854,15 +865,18 @@ def delete_single_asset(category: str, filename: str) -> Dict[str, Any]:
         else:
             target.unlink()
     except Exception as exc:
-        return {"status": "error", "message": f"Failed to delete asset: {exc}"}
+        return schemas.DeleteAssetResult(
+            status=schemas.AssetOperationStatus.ERROR,
+            message=f"Failed to delete asset: {exc}",
+        )
 
-    return {
-        "status": "success",
-        "category": norm_cat,
-        "filename": norm_file,
-        "is_dir": is_dir,
-        "deleted": str(target),
-    }
+    return schemas.DeleteAssetResult(
+        status=schemas.AssetOperationStatus.SUCCESS,
+        category=norm_cat,
+        filename=norm_file,
+        is_dir=is_dir,
+        deleted=str(target),
+    )
 
 
 def reset_pipeline_data(include_scripts: bool = True) -> Dict[str, Any]:

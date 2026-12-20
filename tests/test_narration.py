@@ -71,7 +71,7 @@ def test_readers_get_audio_items(tmp_path, monkeypatch):
     monkeypatch.setattr(readers, "FINAL_AUDIO_DIR", test_audio_dir)
     items = readers.get_audio_items()
     assert len(items) == 2
-    filenames = [i["filename"] for i in items]
+    filenames = [i.filename for i in items]
     assert "narration_sample.mp3" in filenames
     assert "narration_test.flac" in filenames
 
@@ -79,12 +79,15 @@ def test_readers_get_audio_items(tmp_path, monkeypatch):
 def test_save_audio_from_src_data_uri(tmp_path):
     """Test saving base64 data:audio URI."""
     import base64
+
     raw = b"RIFF" + b"\x00" * 6000
     b64 = base64.b64encode(raw).decode("utf-8")
     data_uri = f"data:audio/wav;base64,{b64}"
 
     mock_page = MagicMock()
-    saved = save_audio_from_src(mock_page, data_uri, destination_dir=tmp_path, prefix="test")
+    saved = save_audio_from_src(
+        mock_page, data_uri, destination_dir=tmp_path, prefix="test"
+    )
     assert saved is not None
     saved_file = tmp_path / saved
     assert saved_file.exists()
@@ -122,7 +125,9 @@ def test_api_v1_narrate_endpoint(client, tmp_path, monkeypatch):
         "saved_files": [sample_file.name],
     }
 
-    with patch("src.factory.runninghub_bot.run_narration_bot", return_value=mock_result):
+    with patch(
+        "src.factory.runninghub_bot.run_narration_bot", return_value=mock_result
+    ):
         resp = client.post(
             "/api/v1/narrate",
             json={
@@ -160,7 +165,9 @@ def test_api_v1_narrate_deepgram_mocked(client, tmp_path, monkeypatch):
     )
     (test_audio_dir / "narration_dg_mock.mp3").write_bytes(b"mock mp3 bytes")
 
-    with patch("src.video.voice_engine.DeepgramVoiceEngine.synthesize", return_value=mock_synth):
+    with patch(
+        "src.video.voice_engine.DeepgramVoiceEngine.synthesize", return_value=mock_synth
+    ):
         resp = client.post(
             "/api/v1/narrate",
             json={
@@ -216,7 +223,10 @@ def test_api_v1_audio_mix_endpoint(client, tmp_path, monkeypatch):
         Path(output_path).write_bytes(b"mixed multitrack content")
         return Path(output_path)
 
-    with patch("src.video.audio_engine.DarkFactoryAudioEngine.mix_multitrack_documentary", side_effect=mock_mix):
+    with patch(
+        "src.video.audio_engine.DarkFactoryAudioEngine.mix_multitrack_documentary",
+        side_effect=mock_mix,
+    ):
         resp = client.post(
             "/api/v1/audio/mix",
             json={
