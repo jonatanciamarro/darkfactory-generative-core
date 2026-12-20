@@ -213,3 +213,107 @@ class CockpitStatusResponse(_FrozenDTO):
 
     kpis: KpiSnapshot
     active_tasks: dict[str, dict[str, Any]]
+
+
+# ---------------------------------------------------------------------------
+# Operational contracts: queues, media library and asset mutations (IMP-0013)
+# ---------------------------------------------------------------------------
+
+
+class StemType(str, Enum):
+    """Closed taxonomy of audio stem roles."""
+
+    VOICE = "voice"
+    OST = "ost"
+    FOLEY = "foley"
+    MASTER = "master"
+
+
+class AudioStemItem(_FrozenDTO):
+    """One audio stem exposed to the Web Audio mixer."""
+
+    name: str
+    url: str
+    size_kb: float
+    stem_type: StemType
+
+
+class AudioLibraryReport(_FrozenDTO):
+    """Grouped audio stems returned by ``readers.get_audio_library``."""
+
+    voice: list[AudioStemItem] = Field(default_factory=list)
+    ost: list[AudioStemItem] = Field(default_factory=list)
+    foley: list[AudioStemItem] = Field(default_factory=list)
+    master: list[AudioStemItem] = Field(default_factory=list)
+
+
+class VisualQueue(_FrozenDTO):
+    """One queued visual engine with its pending prompts."""
+
+    total: int
+    engine: str
+    items: list[Any] = Field(default_factory=list)
+
+
+class FoleyQueue(_FrozenDTO):
+    """RunningHub Foley queues (MMAudio + Whoosh)."""
+
+    total: int
+    engine: str
+    mmaudio: list[Any] = Field(default_factory=list)
+    whoosh: list[Any] = Field(default_factory=list)
+
+
+class VisualQueuesReport(_FrozenDTO):
+    """Contract returned by ``readers.get_visual_queues``."""
+
+    veo3_4k: VisualQueue
+    omni_flash: VisualQueue
+    runninghub_foley: FoleyQueue
+
+
+class QuarantineReportItem(_FrozenDTO):
+    """One quarantine directory with its persisted report."""
+
+    dir_name: str
+    data: dict[str, Any]
+    quarantined_at: str
+
+
+class AudioItem(_FrozenDTO):
+    """One generated narration/soundtrack file."""
+
+    filename: str
+    path: str
+    size_bytes: int
+    created_at: str
+    audio_url: str
+
+
+class AssetOperationStatus(str, Enum):
+    """Closed set of terminal states for asset mutations."""
+
+    SUCCESS = "success"
+    ERROR = "error"
+    NOT_FOUND = "not_found"
+
+
+class DeleteEpisodeResult(_FrozenDTO):
+    """Contract returned by ``readers.delete_episode_data``."""
+
+    status: AssetOperationStatus
+    video_id: str | None = None
+    deleted_files: list[str] = Field(default_factory=list)
+    count: int = 0
+    message: str | None = None
+
+
+class DeleteAssetResult(_FrozenDTO):
+    """Contract returned by ``readers.delete_single_asset``."""
+
+    status: AssetOperationStatus
+    message: str | None = None
+    category: str | None = None
+    filename: str | None = None
+    is_dir: bool | None = None
+    deleted: str | None = None

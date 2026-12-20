@@ -477,7 +477,7 @@ async def delete_episode(video_id: str):
     """Safely deletes all assets and state for an episode."""
     res = readers.delete_episode_data(video_id)
     runner.broadcast_log(
-        f"🗑️ Deleted episode dataset for '{video_id}' ({res.get('count', 0)} files removed)",
+        f"🗑️ Deleted episode dataset for '{video_id}' ({res.count} files removed)",
         "ACTION",
     )
     return res
@@ -499,14 +499,12 @@ async def reset_pipeline(req: Optional[schemas.PipelineResetRequest] = None):
 async def delete_asset(category: str, filename: str):
     """Safely deletes an individual asset file or directory."""
     res = readers.delete_single_asset(category, filename)
-    if res.get("status") == "error":
+    if res.status == schemas.AssetOperationStatus.ERROR:
         raise HTTPException(
-            status_code=400, detail=res.get("message", "Error deleting asset")
+            status_code=400, detail=res.message or "Error deleting asset"
         )
-    if res.get("status") == "not_found":
-        raise HTTPException(
-            status_code=404, detail=res.get("message", "Asset not found")
-        )
+    if res.status == schemas.AssetOperationStatus.NOT_FOUND:
+        raise HTTPException(status_code=404, detail=res.message or "Asset not found")
     runner.broadcast_log(
         f"🗑️ Deleted asset '{filename}' in category '{category}'", "ACTION"
     )
