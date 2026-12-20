@@ -53,6 +53,11 @@ O IMP-0013 já converteu os retornos do `ai_engine_suite`, do dashboard e do You
 
 **Regra de fronteira**: um `dict` é legítimo somente enquanto permanece na borda; ao entrar no domínio deve ser validado via `model_validate` e, ao sair, serializado via `model_dump()` / `to_dict()`.
 
+**Refinamento (slice 8, evidência de código)**: dentro do DOMAIN, distinguir *record* de *map*:
+- **Record** (chaves fixas, valores heterogêneos, semântica por campo) → `_FrozenDTO`.
+- **Map** (valores homogêneos, chave é o dado: artefato→path, locale→path) → manter `Mapping[K, V]` tipado; um DTO de campos explícitos só se o consumidor precisar de acesso por atributo.
+- **Documento serializado write-only** (payload grande consumido externamente via JSON, nunca por atributo em Python) → permanece `dict` na borda de serialização.
+
 ### Triagem aplicada ao estoque pendente
 
 | Alvo | Ocorrências | Classificação | Ação |
@@ -65,14 +70,18 @@ O IMP-0013 já converteu os retornos do `ai_engine_suite`, do dashboard e do You
 | `voice_router._align_audio_output` retorno | 1 | DOMAIN | Converter em `AlignmentResult` |
 | `voice_router.RoutedNarrationResult.word_timings` / `word_triggers` / `metadata` | 3 | DOMAIN | Tipar com `WordTimingDTO` / `WordTriggerDTO` / `NarrationMetadata` |
 | `knowledge_distiller.scan_available_books` | 1 | DOMAIN | Converter em `BookMetadata` |
-| `knowledge_distiller._build_*_knowledge` (5 builders persistidos) | 5 | DOMAIN (serializado na borda) | Converter em DTOs por domínio de conhecimento |
+| `knowledge_distiller._build_*_knowledge` (5 builders persistidos) | 5 | PROTOCOL/SERIALIZATION (documento write-only consumido via JSON) | Manter `dict` na borda |
+| `knowledge_distiller.scan_available_books` | 1 | DOMAIN (record) | Converter em `BookMetadata` |
+| `knowledge_distiller` master index | 1 | DOMAIN (record) | Converter em `MasterKnowledgeIndex` |
+| `knowledge_distiller.distill_all_and_save` | 1 | MAP (artefato→path) | Manter `dict[str, Path]` tipado |
 | Bridge `generate_self_certification_manifest` / `evaluate_edsa_framing` | 2 | DOMAIN | Converter em `SelfCertificationManifest` / `EdsaFramingReport` |
-| `generate_multilingual_subtitles` | 2 (`dict[str, Path]`) | DOMAIN (mapa fechado de locales) | Converter em DTO com campos explícitos por locale |
+| `generate_multilingual_subtitles` | 2 (`dict[str, Path]`) | MAP (locale→path) | Manter `dict[str, Path]` tipado |
 
 ### Ordem de entrega (slices)
 
-1. **Este slice**: `voice_router` (4 DTOs) + testes de contrato RED→GREEN.
-2. Próximos: `knowledge_distiller`, bridge `self_certification`/`edsa_framing`, `multilingual_subtitles`.
+1. **Slice 7 (entregue, PR #27)**: `voice_router` (4 DTOs) + testes de contrato RED→GREEN.
+2. **Slice 8 (em curso)**: `knowledge_distiller` (`BookMetadata`, `KnowledgeModules`, `MasterKnowledgeIndex`).
+3. Próximos: bridge `self_certification`/`edsa_framing`.
 
 ---
 
