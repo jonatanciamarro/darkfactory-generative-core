@@ -38,9 +38,8 @@ def _write_speech_bursts_wav(
         i1 = min(n, int(end_s * sr))
         if i1 > i0:
             seg_t = t[i0:i1]
-            signal[i0:i1] = (
-                0.55 * np.sin(2.0 * np.pi * 165.0 * seg_t)
-                + 0.25 * np.sin(2.0 * np.pi * 330.0 * seg_t)
+            signal[i0:i1] = 0.55 * np.sin(2.0 * np.pi * 165.0 * seg_t) + 0.25 * np.sin(
+                2.0 * np.pi * 330.0 * seg_t
             )
     pcm = np.clip(signal * 32767.0, -32768, 32767).astype(np.int16)
     with wave.open(str(path), "wb") as wf:
@@ -59,7 +58,9 @@ def _make_sample_pd_image(path: Path) -> Path:
 
 
 def test_decode_audio_pcm_and_probe_duration_wav_and_mp3(tmp_path):
-    wav_path = _write_speech_bursts_wav(tmp_path / "sample.wav", [(0.2, 1.4), (2.2, 3.3)], total_sec=3.6)
+    wav_path = _write_speech_bursts_wav(
+        tmp_path / "sample.wav", [(0.2, 1.4), (2.2, 3.3)], total_sec=3.6
+    )
     dur_wav = probe_audio_duration(wav_path)
     assert 3.5 <= dur_wav <= 3.7
 
@@ -69,7 +70,17 @@ def test_decode_audio_pcm_and_probe_duration_wav_and_mp3(tmp_path):
 
     mp3_path = tmp_path / "sample.mp3"
     subprocess.run(
-        [get_ffmpeg_binary(), "-y", "-i", str(wav_path), "-c:a", "libmp3lame", "-b:a", "128k", str(mp3_path)],
+        [
+            get_ffmpeg_binary(),
+            "-y",
+            "-i",
+            str(wav_path),
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            str(mp3_path),
+        ],
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -108,7 +119,9 @@ def test_voice_aligner_segments_by_energy_and_emits_word_triggers(tmp_path):
     assert last_word.end_sec >= 3.8
 
     triggers_by_kw = {t.keyword.lower(): t for t in result.word_triggers}
-    assert {"classified", "radar", "1983", "bunker"}.issubset(set(triggers_by_kw.keys()))
+    assert {"classified", "radar", "1983", "bunker"}.issubset(
+        set(triggers_by_kw.keys())
+    )
     assert triggers_by_kw["1983"].timestamp_sec >= 2.5
 
 
@@ -117,13 +130,18 @@ def test_voice_router_probes_real_duration_and_aligns_cosyvoice(tmp_path):
 
     audio_dir = tmp_path / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
-    real_wav = _write_speech_bursts_wav(audio_dir / "cosy_out.wav", [(0.1, 3.2)], total_sec=3.5)
+    real_wav = _write_speech_bursts_wav(
+        audio_dir / "cosy_out.wav", [(0.1, 3.2)], total_sec=3.5
+    )
 
     router = MasterVoiceRouter(
         locks_persistence_path=tmp_path / "locks.json",
         output_dir=audio_dir,
     )
-    with patch("src.factory.runninghub_bot.run_narration_bot", return_value={"saved_files": [real_wav.name]}):
+    with patch(
+        "src.factory.runninghub_bot.run_narration_bot",
+        return_value={"saved_files": [real_wav.name]},
+    ):
         res = router.synthesize_scene(
             video_id="ep_test_01",
             scene_id="scene_01",
@@ -134,7 +152,7 @@ def test_voice_router_probes_real_duration_and_aligns_cosyvoice(tmp_path):
     assert 3.4 <= res.duration_seconds <= 3.6
     assert res.subtitles_path is not None and Path(res.subtitles_path).is_file()
     assert len(res.word_timings) == 5
-    assert any(t["keyword"] == "classified" for t in res.word_triggers)
+    assert any(t.keyword == "classified" for t in res.word_triggers)
 
 
 def test_map_animator_renders_seekable_svg_html_and_mp4(tmp_path):
@@ -173,7 +191,13 @@ def test_map_animator_renders_seekable_svg_html_and_mp4(tmp_path):
     assert res.html_path is not None and Path(res.html_path).is_file()
 
     svg_text = Path(res.svg_path).read_text(encoding="utf-8")
-    for group_id in ('id="grid"', 'id="landmass"', 'id="routes"', 'id="pins"', 'id="hud"'):
+    for group_id in (
+        'id="grid"',
+        'id="landmass"',
+        'id="routes"',
+        'id="pins"',
+        'id="hud"',
+    ):
         assert group_id in svg_text
 
     html_text = Path(res.html_path).read_text(encoding="utf-8")
@@ -189,7 +213,11 @@ def test_map_animator_renders_seekable_svg_html_and_mp4(tmp_path):
 
 def test_documentary_composer_golden_slice_end_to_end(tmp_path):
     from src.video.documentary_composer import DocumentaryComposer
-    from src.video.public_domain_research import DossierFactPack, FactCitation, MediaAssetRef
+    from src.video.public_domain_research import (
+        DossierFactPack,
+        FactCitation,
+        MediaAssetRef,
+    )
 
     wav_path = _write_speech_bursts_wav(
         tmp_path / "voice.wav",
@@ -221,7 +249,9 @@ def test_documentary_composer_golden_slice_end_to_end(tmp_path):
     )
 
     composer = DocumentaryComposer(output_dir=tmp_path / "episodes")
-    with patch.object(composer.research_engine, "build_dossier", return_value=fake_pack):
+    with patch.object(
+        composer.research_engine, "build_dossier", return_value=fake_pack
+    ):
         result = composer.compose_episode(
             topic="1983 Serpukhov Radar",
             script="Classified 1983 radar telemetry detected five missiles over Serpukhov bunker.",
