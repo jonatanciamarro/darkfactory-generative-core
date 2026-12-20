@@ -1,6 +1,6 @@
 # ADR-021: Contratos DTO Pydantic v2 Imutáveis para o AI Engine Suite
 
-- **Status**: Proposto (aguardando Gate 1)
+- **Status**: Aceito e implementado (slices do dashboard e do booster entregues entre 2026-12-20)
 - **Data**: 2026-12-20
 - **Autores / Decisores**: Corp-Pipeline Orchestrator (architect) + Operador
 - **Ticket / Contexto**: `IMP-0013`

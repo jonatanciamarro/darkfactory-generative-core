@@ -125,12 +125,14 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0013: Contratos Fortemente Tipados Pydantic v2 nos Retornos de `ai_engine_suite.py`
 - **Categoria**: `QUALITY` | `GOVERNANCE`
-- **Status**: `PROPOSED`
+- **Status**: `IN_PROGRESS` (6 slices mergeados; triagem pendente para protocol/wire dicts)
 - **Data de Descoberta**: 2026-11-20
 - **Problema / Limitação Atual**: A auditoria EDD detectou múltiplos retornos de dicionários soltos (`dict`) em funções centrais como `check_engine_auth_status` e `test_flow_video`.
 - **Solução Proposta**: Criar modelos DTO imutáveis Pydantic v2 para padronizar os contratos entre os motores de vídeo e o dashboard.
+- **Progresso (2026-12-20)**: `ai_engine_suite` (7 DTOs), dashboard completo (auth, KPIs, operações, filas, áudio, quarentena, mutações de assets, daemon state, reset, tópicos, SFX) e YouTube booster (retenção, lint, capítulos, outro, playlist, codec, STEPPS, community poll, Key Moments JSON-LD) migrados com testes. Eval de tipagem: 86.6 → 87.9+ (em medição).
+- **Pendente**: triagem ADR entre `dict` de domínio e `dict` legítimo de protocolo/serialização (`google_flow_server` JSON-RPC 17, `to_dict`, headers HTTP, kwargs de subprocess); depois `voice_router` (5), `knowledge_distiller` (5), `self_certification`/`edsa_framing` do bridge (2), `multilingual_subtitles` (2).
 - **Benefícios Esperados**: Eliminação de `KeyError`, validação em tempo de compilação/teste e tipagem estrita no Mypy.
-- **Componentes Afetados**: `src/video/ai_engine_suite.py`, `src/dashboard/app.py`.
+- **Componentes Afetados**: `src/ai_engine_suite.py`, `src/dashboard/` (`app.py`, `readers.py`, `runner.py`, `schemas.py`), `src/video/youtube_booster.py`, `src/youtube_algorithm_booster.py`, `src/video/dashboard_routes.py`.
 - **Complexidade**: Média (M).
 
 ---
