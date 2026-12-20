@@ -11,9 +11,13 @@ import pytest
 from src.video.youtube_booster import (
     ChaptersAudit,
     ChapterEntry,
+    CodecReadinessAudit,
+    OutroAudit,
     RetentionAudit,
     RetentionDropoff,
     RetentionPeakWindow,
+    SeriesPlaylistMetadata,
+    SteppsAudit,
     TitleThumbnailLint,
     YouTubeAlgorithmBoosterBridge,
 )
@@ -92,3 +96,42 @@ def test_validate_youtube_chapters_reports_typed_errors(
     assert audit.valid is False
     assert any("00:00" in error for error in audit.errors)
     assert any("At least 3 chapters" in error for error in audit.errors)
+
+
+def test_outro_audit_returns_typed_contract(
+    bridge: YouTubeAlgorithmBoosterBridge,
+) -> None:
+    audit = bridge.validate_and_enforce_seamless_outro(
+        "In conclusion, thank you for watching."
+    )
+
+    assert isinstance(audit, OutroAudit)
+    assert audit.has_retention_risk is True
+    assert len(audit.exit_cues_detected) >= 1
+
+
+def test_series_playlist_metadata_returns_typed_contract(
+    bridge: YouTubeAlgorithmBoosterBridge,
+) -> None:
+    meta = bridge.generate_official_series_playlist("series_1", "Cold War Files")
+
+    assert isinstance(meta, SeriesPlaylistMetadata)
+    assert meta.is_official_series is True
+
+
+def test_codec_readiness_audit_returns_typed_contract(
+    bridge: YouTubeAlgorithmBoosterBridge,
+) -> None:
+    audit = bridge.verify_youtube_codec_readiness(3840, 2160)
+
+    assert isinstance(audit, CodecReadinessAudit)
+    assert audit.is_4k_or_1440p is True
+
+
+def test_stepps_audit_returns_typed_contract(
+    bridge: YouTubeAlgorithmBoosterBridge,
+) -> None:
+    audit = bridge.score_viral_stepps("The 1983 Soviet Glitch")
+
+    assert isinstance(audit, SteppsAudit)
+    assert 0.0 <= audit.total_score <= 100.0

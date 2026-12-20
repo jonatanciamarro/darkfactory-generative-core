@@ -129,6 +129,49 @@ class ChaptersAudit(_FrozenDTO):
     errors: list[str] = Field(default_factory=list)
 
 
+class OutroAudit(_FrozenDTO):
+    """Contract returned by ``validate_and_enforce_seamless_outro``."""
+
+    exit_cues_detected: list[str]
+    has_retention_risk: bool
+    seamless_bridge_injected: str
+    remediated_script_outro: str
+    rule: str
+
+
+class SeriesPlaylistMetadata(_FrozenDTO):
+    """Contract returned by ``generate_official_series_playlist``."""
+
+    series_id: str
+    series_title: str
+    is_official_series: bool
+    episode_position: int
+    total_episodes: int
+    next_episode_hook: str
+    youtube_studio_setting: str
+    algorithmic_benefit: str
+
+
+class CodecReadinessAudit(_FrozenDTO):
+    """Contract returned by ``verify_youtube_codec_readiness``."""
+
+    resolution: str
+    is_4k_or_1440p: bool
+    allocated_youtube_codec: str
+    recommendation: str
+
+
+class SteppsAudit(_FrozenDTO):
+    """Contract returned by ``score_viral_stepps``."""
+
+    total_score: float
+    virality_tier: str
+    social_currency: Any = None
+    triggers: Any = None
+    high_arousal_emotion: Any = None
+    primary_arousal_emotion: Any = None
+
+
 class YouTubeAlgorithmBoosterBridge:
     """Master engine connecting DarkFactory with state-of-the-art YouTube optimization."""
 
@@ -184,13 +227,15 @@ class YouTubeAlgorithmBoosterBridge:
         script_text: str,
         next_episode_title: str = "The Secret Arctic Dossier",
         next_episode_hook: str = "Click here to uncover what happened three years later in the Arctic.",
-    ) -> Dict[str, Any]:
+    ) -> OutroAudit:
         """Detects and eliminates exit cues ('in conclusion', 'thanks for watching') that cause a 30-50% retention drop."""
         if self.df_booster:
-            return self.df_booster.validate_and_enforce_seamless_outro(
-                script_text=script_text,
-                next_episode_title=next_episode_title,
-                next_episode_hook=next_episode_hook,
+            return OutroAudit.model_validate(
+                self.df_booster.validate_and_enforce_seamless_outro(
+                    script_text=script_text,
+                    next_episode_title=next_episode_title,
+                    next_episode_hook=next_episode_hook,
+                )
             )
         banned_phrases = [
             "\\bin conclusion\\b",
@@ -211,13 +256,13 @@ class YouTubeAlgorithmBoosterBridge:
                 cleaned = re.sub(p, "", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub("\\s{2,}", " ", cleaned).strip()
         bridge = f"\n\n[SEAMLESS BINGE BRIDGE]: While this file was buried in official archives, what researchers uncovered next was far more terrifying: {next_episode_hook} [TRIGGER END-SCREEN CARD: {next_episode_title}]"
-        return {
-            "exit_cues_detected": found,
-            "has_retention_risk": len(found) > 0,
-            "seamless_bridge_injected": bridge,
-            "remediated_script_outro": cleaned + bridge if found else cleaned,
-            "rule": "Never signal the end of the video; hand off seamlessly to the next episode in the same breath.",
-        }
+        return OutroAudit(
+            exit_cues_detected=found,
+            has_retention_risk=len(found) > 0,
+            seamless_bridge_injected=bridge,
+            remediated_script_outro=cleaned + bridge if found else cleaned,
+            rule="Never signal the end of the video; hand off seamlessly to the next episode in the same breath.",
+        )
 
     def generate_official_series_playlist(
         self,
@@ -226,45 +271,49 @@ class YouTubeAlgorithmBoosterBridge:
         episode_index: int = 1,
         total_episodes: int = 5,
         next_episode_hook: str = "",
-    ) -> Dict[str, Any]:
+    ) -> SeriesPlaylistMetadata:
         """Generates metadata for YouTube's 'Set as official series for this playlist' setting."""
         if self.df_booster:
-            return self.df_booster.generate_official_series_playlist_metadata(
-                series_id=series_id,
-                series_title=series_title,
-                episode_index=episode_index,
-                total_episodes=total_episodes,
-                next_episode_hook=next_episode_hook,
+            return SeriesPlaylistMetadata.model_validate(
+                self.df_booster.generate_official_series_playlist_metadata(
+                    series_id=series_id,
+                    series_title=series_title,
+                    episode_index=episode_index,
+                    total_episodes=total_episodes,
+                    next_episode_hook=next_episode_hook,
+                )
             )
-        return {
-            "series_id": series_id,
-            "series_title": series_title,
-            "is_official_series": True,
-            "episode_position": episode_index,
-            "total_episodes": total_episodes,
-            "next_episode_hook": next_episode_hook
+        return SeriesPlaylistMetadata(
+            series_id=series_id,
+            series_title=series_title,
+            is_official_series=True,
+            episode_position=episode_index,
+            total_episodes=total_episodes,
+            next_episode_hook=next_episode_hook
             or f"Episode {episode_index + 1} of {series_title}",
-            "youtube_studio_setting": "Playlists -> Playlist Settings -> Set as official series for this playlist = ON",
-            "algorithmic_benefit": "Suggested Videos & Up Next priority locking; extended binge session watch time attribution",
-        }
+            youtube_studio_setting="Playlists -> Playlist Settings -> Set as official series for this playlist = ON",
+            algorithmic_benefit="Suggested Videos & Up Next priority locking; extended binge session watch time attribution",
+        )
 
     def verify_youtube_codec_readiness(
         self, width: int = 3840, height: int = 2160, video_path: Optional[Path] = None
-    ) -> Dict[str, Any]:
+    ) -> CodecReadinessAudit:
         """Verifies if the video meets the 1440p/4K threshold to force YouTube VP09/AV01 codec allocation."""
         if self.df_booster:
-            return self.df_booster.verify_youtube_codec_readiness(
-                width=width, height=height, video_path=video_path
+            return CodecReadinessAudit.model_validate(
+                self.df_booster.verify_youtube_codec_readiness(
+                    width=width, height=height, video_path=video_path
+                )
             )
         is_4k = width >= 2560 and height >= 1440 or (width >= 3840 and height >= 2160)
-        return {
-            "resolution": f"{width}x{height}",
-            "is_4k_or_1440p": is_4k,
-            "allocated_youtube_codec": "VP09 / AV01 (Pristine Chiaroscuro)"
+        return CodecReadinessAudit(
+            resolution=f"{width}x{height}",
+            is_4k_or_1440p=is_4k,
+            allocated_youtube_codec="VP09 / AV01 (Pristine Chiaroscuro)"
             if is_4k
             else "AVC1 (Warning: Macroblocking / Shadow Crush)",
-            "recommendation": "Master and upload in 4K UHD (3840x2160) to avoid dark shadow banding and preserve film grain.",
-        }
+            recommendation="Master and upload in 4K UHD (3840x2160) to avoid dark shadow banding and preserve film grain.",
+        )
 
     def generate_self_certification_manifest(
         self, project_id: str, title: str, description: str, script_text: str = ""
@@ -306,7 +355,7 @@ class YouTubeAlgorithmBoosterBridge:
         premise: str = "",
         tags: Optional[List[str]] = None,
         has_declassified_secrets: bool = True,
-    ) -> Dict[str, Any]:
+    ) -> SteppsAudit:
         """Calcula o índice de viralidade STEPPS (Jonah Berger) para o pacote de YouTube."""
         try:
             from src.video.master_knowledge import get_master_knowledge_engine
@@ -319,17 +368,17 @@ class YouTubeAlgorithmBoosterBridge:
                 has_declassified_secrets=has_declassified_secrets,
                 high_arousal_type="dread",
             )
-            return {
-                "total_score": res.total_score,
-                "virality_tier": res.virality_tier,
-                "social_currency": res.social_currency,
-                "triggers": res.triggers,
-                "high_arousal_emotion": res.high_arousal_emotion,
-                "primary_arousal_emotion": res.primary_arousal_emotion,
-            }
+            return SteppsAudit(
+                total_score=res.total_score,
+                virality_tier=res.virality_tier,
+                social_currency=res.social_currency,
+                triggers=res.triggers,
+                high_arousal_emotion=res.high_arousal_emotion,
+                primary_arousal_emotion=res.primary_arousal_emotion,
+            )
         except Exception as e:
             logger.warning(f"Erro ao calcular STEPPS score: {e}")
-            return {"total_score": 85.0, "virality_tier": "high"}
+            return SteppsAudit(total_score=85.0, virality_tier="high")
 
     @staticmethod
     def _parse_timecode_to_sec(tc: str) -> Optional[float]:
@@ -760,12 +809,12 @@ class YouTubeAlgorithmBoosterBridge:
                 "resolution": f"{width}x{height}",
             },
             "tri_variant_thumbnails": thumbnails,
-            "official_series_playlist": series_meta,
-            "seamless_outro_audit": outro_audit,
-            "codec_readiness_audit": codec_check,
+            "official_series_playlist": series_meta.model_dump(),
+            "seamless_outro_audit": outro_audit.model_dump(),
+            "codec_readiness_audit": codec_check.model_dump(),
             "self_certification_manifest": self_cert,
             "edsa_compliance_audit": edsa_audit,
-            "stepps_virality_audit": stepps_audit,
+            "stepps_virality_audit": stepps_audit.model_dump(),
             "title_thumbnail_lint": title_thumb_lint.model_dump(),
             "copy_clarity_audit": copy_clarity_audit,
             "chapters_audit": chapters_audit.model_dump() if chapters_audit else None,

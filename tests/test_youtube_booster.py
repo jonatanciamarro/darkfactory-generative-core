@@ -37,18 +37,18 @@ def test_seamless_outro_detection_and_remediation():
         next_episode_hook="The Arctic Nuclear Submarine Incident",
     )
 
-    assert res["has_retention_risk"] is True
-    assert len(res["exit_cues_detected"]) >= 2
-    assert "SEAMLESS BINGE BRIDGE" in res["remediated_script_outro"]
-    assert "The Arctic Nuclear Submarine Incident" in res["remediated_script_outro"]
+    assert res.has_retention_risk is True
+    assert len(res.exit_cues_detected) >= 2
+    assert "SEAMLESS BINGE BRIDGE" in res.remediated_script_outro
+    assert "The Arctic Nuclear Submarine Incident" in res.remediated_script_outro
 
 
 def test_seamless_outro_clean_script():
     bridge = YouTubeAlgorithmBoosterBridge()
     clean_script = "The second hand ticked past zero. The world remained alive, saved by human judgment."
     res = bridge.validate_and_enforce_seamless_outro(clean_script)
-    assert res["has_retention_risk"] is False
-    assert len(res["exit_cues_detected"]) == 0
+    assert res.has_retention_risk is False
+    assert len(res.exit_cues_detected) == 0
 
 
 def test_official_series_playlist():
@@ -59,21 +59,21 @@ def test_official_series_playlist():
         episode_index=2,
         total_episodes=8,
     )
-    assert res["is_official_series"] is True
-    assert res["episode_position"] == 2
-    assert res["total_episodes"] == 8
-    assert "Suggested Videos" in res["algorithmic_benefit"]
+    assert res.is_official_series is True
+    assert res.episode_position == 2
+    assert res.total_episodes == 8
+    assert "Suggested Videos" in res.algorithmic_benefit
 
 
 def test_codec_readiness_4k():
     bridge = YouTubeAlgorithmBoosterBridge()
     res_4k = bridge.verify_youtube_codec_readiness(width=3840, height=2160)
-    assert res_4k["is_4k_or_1440p"] is True
-    assert "VP09 / AV01" in res_4k["allocated_youtube_codec"]
+    assert res_4k.is_4k_or_1440p is True
+    assert "VP09 / AV01" in res_4k.allocated_youtube_codec
 
     res_1080p = bridge.verify_youtube_codec_readiness(width=1920, height=1080)
-    assert res_1080p["is_4k_or_1440p"] is False
-    assert "AVC1" in res_1080p["allocated_youtube_codec"]
+    assert res_1080p.is_4k_or_1440p is False
+    assert "AVC1" in res_1080p.allocated_youtube_codec
 
 
 def test_self_certification_manifest():
