@@ -317,3 +317,102 @@ class DeleteAssetResult(_FrozenDTO):
     filename: str | None = None
     is_dir: bool | None = None
     deleted: str | None = None
+
+
+class DaemonState(BaseModel):
+    """Mutable supervisor daemon state persisted to disk.
+
+    Intentionally mutable (consumers update queues in place before saving) and
+    open to unknown keys so persisted state round-trips without data loss.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    status: str = "idle"
+    last_heartbeat: str | None = None
+    current_topic: str | None = None
+    current_topic_index: int = 0
+    completed_episodes: list[Any] = Field(default_factory=list)
+    pending_approval_queue: list[Any] = Field(default_factory=list)
+    total_productions: int = 0
+
+
+class ResetPipelineResult(_FrozenDTO):
+    """Contract returned by ``readers.reset_pipeline_data``."""
+
+    status: AssetOperationStatus
+    include_scripts: bool
+    deleted_count: int
+    deleted_items: list[str] = Field(default_factory=list)
+    daemon_state_reset: bool
+
+
+class TopicCategory(_FrozenDTO):
+    """One topic category with its label and item count."""
+
+    id: str
+    label: str
+    count: int
+
+
+class TopicSuggestion(_FrozenDTO):
+    """Structured topic blueprint exposed by the topic generator."""
+
+    topic_id: str
+    title: str
+    query: str
+    category: str
+    category_label: str
+    duration_min: int
+    duration_label: str
+    green_dollar_score: int
+    edsa_compliant: bool
+    viral_hook: str
+    logline: str
+    nolan_threads: dict[str, str]
+    key_entities: list[str]
+    retention_factor: str
+
+
+class TopicBatchResponse(_FrozenDTO):
+    """Contract returned by ``/api/topics/suggestions``."""
+
+    categories: list[TopicCategory]
+    topics: list[TopicSuggestion]
+
+
+class TopicGenerationResponse(_FrozenDTO):
+    """Contract returned by ``/api/topics/generate``."""
+
+    topics: list[TopicSuggestion]
+    source: Literal["procedural", "canonical_batch"]
+
+
+class TopicComplianceReport(_FrozenDTO):
+    """Contract returned by ``/api/topics/validate``."""
+
+    original_topic: str
+    sanitized_topic: str
+    is_green_dollar: bool
+    green_dollar_score: int
+    flagged_terms: list[str]
+    edsa_justification: str
+    recommended_duration: str
+    pacing_structure: str
+
+
+class SfxCatalogResponse(_FrozenDTO):
+    """Contract returned by ``/api/sfx/catalog``."""
+
+    total_count: int
+    categories: dict[str, int]
+    items: list[dict[str, Any]]
+
+
+class SfxSearchResponse(_FrozenDTO):
+    """Contract returned by ``/api/sfx/search``."""
+
+    query: str | None = None
+    category: str | None = None
+    count: int
+    results: list[dict[str, Any]]

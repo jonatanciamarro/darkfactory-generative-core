@@ -54,20 +54,28 @@ def _read_json_safe(path: Path) -> Optional[Any]:
         return None
 
 
-def read_daemon_state() -> Dict[str, Any]:
-    """Loads current supervisor daemon state."""
+def read_daemon_state() -> schemas.DaemonState:
+    """Loads current supervisor daemon state, tolerating corrupted payloads."""
     state = _read_json_safe(DAEMON_STATE_FILE)
     if isinstance(state, dict):
-        return state
-    return {
-        "status": "idle",
-        "last_heartbeat": None,
-        "current_topic": None,
-        "current_topic_index": 0,
-        "completed_episodes": [],
-        "pending_approval_queue": [],
-        "total_productions": 0,
-    }
+        try:
+            return schemas.DaemonState.model_validate(state)
+        except ValueError as exc:
+            logger.warning("Invalid daemon state payload, using defaults: %s", exc)
+    return schemas.DaemonState()
+
+
+def save_daemon_state(state: schemas.DaemonState | Dict[str, Any]) -> None:
+    """Saves daemon state atomically per ADR-02."""
+    DAEMON_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    payload = (
+        state.model_dump() if isinstance(state, schemas.DaemonState) else dict(state)
+    )
+    payload["last_heartbeat"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    tmp_path = DAEMON_STATE_FILE.with_suffix(f".tmp.{os.getpid()}")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    tmp_path.replace(DAEMON_STATE_FILE)
 
 
 def get_auth_status() -> schemas.AuthStatusResponse:
@@ -175,16 +183,6 @@ def get_auth_status() -> schemas.AuthStatusResponse:
     )
 
 
-def save_daemon_state(state: Dict[str, Any]) -> None:
-    """Saves daemon state atomically per ADR-02."""
-    DAEMON_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    state["last_heartbeat"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    tmp_path = DAEMON_STATE_FILE.with_suffix(f".tmp.{os.getpid()}")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=2, ensure_ascii=False)
-    tmp_path.replace(DAEMON_STATE_FILE)
-
-
 def get_kpis() -> schemas.KpiSnapshot:
     """Calculates top-level cockpit KPIs."""
     daemon_state = read_daemon_state()
@@ -221,7 +219,7 @@ def get_kpis() -> schemas.KpiSnapshot:
         else round((green_dollar_count / max(1, len(certs))) * 100, 1)
     )
 
-    pending_queue = daemon_state.get("pending_approval_queue", [])
+    pending_queue = daemon_state.pending_approval_queue
     if not pending_queue and completed_count > 0:
         # Default active demo item if video exists
         pending_queue = [v.stem for v in videos]
@@ -277,17 +275,15 @@ def get_kpis() -> schemas.KpiSnapshot:
     )
 
     return schemas.KpiSnapshot(
-        total_productions=daemon_state.get("total_productions", completed_count),
+        total_productions=daemon_state.total_productions or completed_count,
         completed_episodes=completed_count,
         pending_approvals=len(pending_queue),
         quarantined_count=len(quarantined),
         scripts_count=len(scripts),
         green_dollar_rate=green_rate,
-        daemon_status=daemon_state.get("status", "idle"),
-        daemon_last_heartbeat=daemon_state.get("last_heartbeat"),
-        current_topic=daemon_state.get(
-            "current_topic", "1983 Soviet nuclear false alarm incident"
-        ),
+        daemon_status=daemon_state.status,
+        daemon_last_heartbeat=daemon_state.last_heartbeat,
+        current_topic=daemon_state.current_topic,
         google_flow_quota=schemas.FlowQuotaStatus(
             omni_used=14,
             omni_limit=100,
@@ -758,17 +754,13 @@ def delete_episode_data(video_id: str) -> schemas.DeleteEpisodeResult:
                 return item.get("video_id") == video_id or item.get("id") == video_id
             return False
 
-        queue = daemon_state.get("pending_approval_queue", [])
-        if isinstance(queue, list):
-            daemon_state["pending_approval_queue"] = [
-                it for it in queue if not _is_match(it)
-            ]
+        daemon_state.pending_approval_queue = [
+            it for it in daemon_state.pending_approval_queue if not _is_match(it)
+        ]
 
-        completed = daemon_state.get("completed_episodes", [])
-        if isinstance(completed, list):
-            daemon_state["completed_episodes"] = [
-                it for it in completed if not _is_match(it)
-            ]
+        daemon_state.completed_episodes = [
+            it for it in daemon_state.completed_episodes if not _is_match(it)
+        ]
 
         save_daemon_state(daemon_state)
     except Exception as exc:
@@ -879,7 +871,7 @@ def delete_single_asset(category: str, filename: str) -> schemas.DeleteAssetResu
     )
 
 
-def reset_pipeline_data(include_scripts: bool = True) -> Dict[str, Any]:
+def reset_pipeline_data(include_scripts: bool = True) -> schemas.ResetPipelineResult:
     """Safely purges generated pipeline files and resets darkfactory_daemon_state.json to initial factory state.
 
     Preserves data/models, data/luts, data/templates.
@@ -943,24 +935,24 @@ def reset_pipeline_data(include_scripts: bool = True) -> Dict[str, Any]:
                     logger.warning(f"Error removing script {script_file}: {exc}")
 
     # Reset darkfactory_daemon_state.json to initial factory state
-    initial_daemon_state = {
-        "status": "idle",
-        "last_heartbeat": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "current_topic": None,
-        "current_topic_index": 0,
-        "completed_episodes": [],
-        "pending_approval_queue": [],
-        "total_productions": 0,
-    }
+    initial_daemon_state = schemas.DaemonState(
+        status="idle",
+        last_heartbeat=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        current_topic=None,
+        current_topic_index=0,
+        completed_episodes=[],
+        pending_approval_queue=[],
+        total_productions=0,
+    )
     try:
         save_daemon_state(initial_daemon_state)
     except Exception as exc:
         logger.warning(f"Error saving initial daemon state: {exc}")
 
-    return {
-        "status": "success",
-        "include_scripts": include_scripts,
-        "deleted_count": len(deleted_items),
-        "deleted_items": deleted_items,
-        "daemon_state_reset": True,
-    }
+    return schemas.ResetPipelineResult(
+        status=schemas.AssetOperationStatus.SUCCESS,
+        include_scripts=include_scripts,
+        deleted_count=len(deleted_items),
+        deleted_items=deleted_items,
+        daemon_state_reset=True,
+    )

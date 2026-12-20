@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from src.dashboard import readers, runner
+from src.dashboard import readers, runner, schemas
 
 logger = logging.getLogger("darkfactory.video.dashboard_routes")
 
@@ -22,9 +22,12 @@ router = APIRouter()
 
 # ── Audio & Narration Models ─────────────────────────
 
+
 class NarrationRequest(BaseModel):
     script: str
-    emotion: Optional[str] = "Speak with controlled urgency and rising dread, deep baritone documentary tone, sharp articulation."
+    emotion: Optional[str] = (
+        "Speak with controlled urgency and rising dread, deep baritone documentary tone, sharp articulation."
+    )
     speed: Optional[float] = 1.0
     account: Optional[Any] = 1
     engine: Optional[str] = "auto"  # "auto", "deepgram", "cosyvoice", or "kokoro"
@@ -42,7 +45,6 @@ class NarrationResponse(BaseModel):
     cost_usd: Optional[float] = None
 
 
-
 class NarrationItem(BaseModel):
     filename: str
     path: str
@@ -52,6 +54,7 @@ class NarrationItem(BaseModel):
 
 
 # ── Music & Soundtrack Models ───────────────────────
+
 
 class MusicRequest(BaseModel):
     preset: Optional[str] = "hans_zimmer_tension"
@@ -72,8 +75,8 @@ class MusicResponse(BaseModel):
     size_bytes: Optional[int] = None
 
 
-
 # ── 3-Stem Multitrack Audio Mix Models ──────────────
+
 
 class AudioMixRequest(BaseModel):
     voice_file: str
@@ -95,12 +98,15 @@ class AudioMixResponse(BaseModel):
 
 # ── MiniMax H3 Cinematic Video Models ───────────────
 
+
 class MiniMaxH3VideoRequest(BaseModel):
     prompt: str
     reference_image: Optional[str] = None
     duration_sec: Optional[float] = 10.0
     camera_movement: Optional[str] = "Slow cinematic push-in dolly track forward"
-    lighting: Optional[str] = "Volumetric cinematic rim lighting, atmospheric shadows, 2.39:1 letterbox"
+    lighting: Optional[str] = (
+        "Volumetric cinematic rim lighting, atmospheric shadows, 2.39:1 letterbox"
+    )
     use_runninghub: Optional[bool] = True
 
 
@@ -118,6 +124,7 @@ class MiniMaxH3VideoResponse(BaseModel):
 
 
 # ── HyperFrames & YouTube Closed-Loop Models ────────
+
 
 class MotionOverlayRequest(BaseModel):
     template: str = "tactical_hud"
@@ -240,7 +247,6 @@ class YouTubeLintResponse(BaseModel):
     chapters_audit: Optional[Dict[str, Any]] = None
     retention_audit: Optional[Dict[str, Any]] = None
     shorts_candidates: List[Dict[str, Any]] = []
-
 
 
 # ── Sprint 7-9: Documentary Map Sync, Foley & Storyboard Schemas ──
@@ -445,6 +451,7 @@ class ShortsRepurposeResponse(BaseModel):
 
 # --- app.py L1004-L1457 ---
 
+
 @router.post("/api/v1/narrate", response_model=NarrationResponse)
 @router.post("/api/narration/generate", response_model=NarrationResponse)
 async def generate_narration_endpoint(req: NarrationRequest):
@@ -454,11 +461,14 @@ async def generate_narration_endpoint(req: NarrationRequest):
     start_time = time.time()
     engine_choice = (getattr(req, "engine", "auto") or "auto").lower()
     has_deepgram_key = bool(os.getenv("DEEPGRAM_API_KEY", "").strip())
-    use_deepgram = engine_choice == "deepgram" or (engine_choice == "auto" and has_deepgram_key)
+    use_deepgram = engine_choice == "deepgram" or (
+        engine_choice == "auto" and has_deepgram_key
+    )
 
     if use_deepgram:
         try:
             from src.video.voice_engine import DeepgramVoiceEngine
+
             engine = DeepgramVoiceEngine(output_dir=readers.FINAL_AUDIO_DIR)
             if engine.is_available:
                 synth = await asyncio.to_thread(
@@ -478,7 +488,9 @@ async def generate_narration_endpoint(req: NarrationRequest):
                     cost_usd=synth.estimated_cost_usd,
                 )
         except Exception as dg_err:
-            logger.warning("Deepgram synthesis failed: %s. Tentando fallback...", dg_err)
+            logger.warning(
+                "Deepgram synthesis failed: %s. Tentando fallback...", dg_err
+            )
             if engine_choice == "deepgram":
                 return NarrationResponse(
                     success=False,
@@ -488,6 +500,7 @@ async def generate_narration_endpoint(req: NarrationRequest):
 
     # Fallback ou execução explícita via RunningHub CosyVoice
     from src.factory.runninghub_bot import run_narration_bot
+
     try:
         res = await asyncio.to_thread(
             run_narration_bot,
@@ -556,7 +569,11 @@ async def get_audio_file(filename: str):
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Arquivo de áudio não encontrado")
     ext = path.suffix.lower()
-    media_type = "audio/mpeg" if ext == ".mp3" else ("audio/flac" if ext == ".flac" else "audio/wav")
+    media_type = (
+        "audio/mpeg"
+        if ext == ".mp3"
+        else ("audio/flac" if ext == ".flac" else "audio/wav")
+    )
     return FileResponse(path, media_type=media_type, filename=path.name)
 
 
@@ -568,15 +585,24 @@ async def get_video_file(filename: str):
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido")
     if Path(safe_name).suffix.lower() not in ALLOWED_VIDEO_EXTS:
         raise HTTPException(status_code=400, detail="Formato de vídeo não suportado")
-    for base_dir in (readers.FINAL_VIDEOS_DIR, readers.OUTPUT_DIR, readers.DATA_DIR / "final" / "shorts"):
+    for base_dir in (
+        readers.FINAL_VIDEOS_DIR,
+        readers.OUTPUT_DIR,
+        readers.DATA_DIR / "final" / "shorts",
+    ):
         candidate = base_dir / safe_name
         if candidate.is_file():
-            media = "video/quicktime" if candidate.suffix.lower() == ".mov" else "video/mp4"
-            return FileResponse(str(candidate), media_type=media, filename=candidate.name)
+            media = (
+                "video/quicktime" if candidate.suffix.lower() == ".mov" else "video/mp4"
+            )
+            return FileResponse(
+                str(candidate), media_type=media, filename=candidate.name
+            )
     raise HTTPException(status_code=404, detail="Arquivo de vídeo não encontrado")
 
 
 # ── MiniMax Music 3 & Soundtrack Endpoints ──────────
+
 
 @router.post("/api/v1/music/generate", response_model=MusicResponse)
 @router.post("/api/music/generate", response_model=MusicResponse)
@@ -614,6 +640,7 @@ async def generate_music_endpoint(req: MusicRequest):
 
 # ── 3-Stem Multitrack Documentary Audio Mix ─────────
 
+
 @router.post("/api/v1/audio/mix", response_model=AudioMixResponse)
 @router.post("/api/audio/mix", response_model=AudioMixResponse)
 async def mix_audio_endpoint(req: AudioMixRequest):
@@ -623,15 +650,28 @@ async def mix_audio_endpoint(req: AudioMixRequest):
     audio_engine = DarkFactoryAudioEngine()
     v_path = readers.FINAL_AUDIO_DIR / req.voice_file
     if not v_path.exists():
-        staging_v = Path(readers.BASE_DIR) / "data" / "staging" / "narration" / req.voice_file
+        staging_v = (
+            Path(readers.BASE_DIR) / "data" / "staging" / "narration" / req.voice_file
+        )
         if staging_v.exists():
             v_path = staging_v
         else:
-            raise HTTPException(status_code=404, detail=f"Arquivo de narração não encontrado: {req.voice_file}")
+            raise HTTPException(
+                status_code=404,
+                detail=f"Arquivo de narração não encontrado: {req.voice_file}",
+            )
 
-    m_path = (readers.FINAL_AUDIO_DIR / req.soundtrack_file) if req.soundtrack_file else None
+    m_path = (
+        (readers.FINAL_AUDIO_DIR / req.soundtrack_file) if req.soundtrack_file else None
+    )
     if m_path and not m_path.exists():
-        staging_m = Path(readers.BASE_DIR) / "data" / "staging" / "soundtracks" / req.soundtrack_file
+        staging_m = (
+            Path(readers.BASE_DIR)
+            / "data"
+            / "staging"
+            / "soundtracks"
+            / req.soundtrack_file
+        )
         if staging_m.exists():
             m_path = staging_m
 
@@ -668,6 +708,7 @@ async def mix_audio_endpoint(req: AudioMixRequest):
 
 # ── MiniMax H3 Cinematic V2 Turbo Endpoint ──────────
 
+
 @router.post("/api/v1/video/minimax_h3", response_model=MiniMaxH3VideoResponse)
 @router.post("/api/video/minimax_h3", response_model=MiniMaxH3VideoResponse)
 async def generate_minimax_h3_endpoint(req: MiniMaxH3VideoRequest):
@@ -679,8 +720,10 @@ async def generate_minimax_h3_endpoint(req: MiniMaxH3VideoRequest):
     engine = MiniMaxH3VideoEngine()
     formatted_prompt = engine.build_cinematic_prompt(
         subject=req.prompt,
-        camera_movement=req.camera_movement or "Slow cinematic push-in dolly track forward",
-        lighting=req.lighting or "Volumetric cinematic rim lighting, atmospheric shadows, 2.39:1 letterbox",
+        camera_movement=req.camera_movement
+        or "Slow cinematic push-in dolly track forward",
+        lighting=req.lighting
+        or "Volumetric cinematic rim lighting, atmospheric shadows, 2.39:1 letterbox",
     )
     try:
         res = await asyncio.to_thread(
@@ -712,7 +755,10 @@ async def generate_minimax_h3_endpoint(req: MiniMaxH3VideoRequest):
 
 # ── HyperFrames Motion Overlay & YouTube Lint ───────
 
-def _validate_workspace_file(path_str: str, allowed_exts: set[str], label: str = "path") -> Path:
+
+def _validate_workspace_file(
+    path_str: str, allowed_exts: set[str], label: str = "path"
+) -> Path:
     """Restrict user-supplied API file paths strictly inside workspace data/safe boundaries."""
     if not path_str or not str(path_str).strip():
         raise HTTPException(status_code=400, detail=f"Missing {label}.")
@@ -725,7 +771,13 @@ def _validate_workspace_file(path_str: str, allowed_exts: set[str], label: str =
             status_code=400,
             detail=f"Path traversal forbidden for {label}: path must reside inside workspace.",
         )
-    if rel.parts and rel.parts[0].lower() in {"src", ".git", ".agents", "venv", ".venv"}:
+    if rel.parts and rel.parts[0].lower() in {
+        "src",
+        ".git",
+        ".agents",
+        "venv",
+        ".venv",
+    }:
         raise HTTPException(
             status_code=400,
             detail=f"Access forbidden for {label}: protected directory '{rel.parts[0]}'.",
@@ -792,11 +844,13 @@ async def render_motion_overlay_endpoint(req: MotionOverlayRequest):
             personality=req.personality,
             run_qa_gate=req.run_qa_gate,
         )
-    return MotionOverlayResponse(**{
-        k: v
-        for k, v in res.to_dict().items()
-        if k in MotionOverlayResponse.model_fields
-    })
+    return MotionOverlayResponse(
+        **{
+            k: v
+            for k, v in res.to_dict().items()
+            if k in MotionOverlayResponse.model_fields
+        }
+    )
 
 
 @router.post("/api/v1/video/motion-qa", response_model=MotionQAResponse)
@@ -805,11 +859,15 @@ async def audit_motion_qa_endpoint(req: MotionQARequest):
     from src.video.motion_qa import MotionQAInspector
 
     target = _validate_workspace_file(
-        req.video_path, {".mp4", ".mov", ".webm", ".mkv", ".avi"}, "video_path for Motion QA"
+        req.video_path,
+        {".mp4", ".mov", ".webm", ".mkv", ".avi"},
+        "video_path for Motion QA",
     )
     telemetry_dir = (readers.BASE_DIR / "data" / "staging" / "telemetry").resolve()
     telemetry_dir.mkdir(parents=True, exist_ok=True)
-    sheet_path = (telemetry_dir / f"{target.stem}_qa_sheet.png") if req.generate_sheet else None
+    sheet_path = (
+        (telemetry_dir / f"{target.stem}_qa_sheet.png") if req.generate_sheet else None
+    )
 
     inspector = MotionQAInspector()
     report = await asyncio.to_thread(
@@ -835,16 +893,22 @@ async def build_cadence_blueprint_endpoint(req: CadenceBlueprintRequest):
     from src.video.pacing_analyzer import CinematicPacingAnalyzer
 
     vid_target = _validate_workspace_file(
-        req.video_path, {".mp4", ".mov", ".webm", ".mkv", ".avi"}, "video_path for Cadence Blueprint"
+        req.video_path,
+        {".mp4", ".mov", ".webm", ".mkv", ".avi"},
+        "video_path for Cadence Blueprint",
     )
 
     beats: list[float] = []
     est_bpm: Optional[float] = None
     if req.audio_path:
         aud_target = _validate_workspace_file(
-            req.audio_path, {".wav", ".mp3", ".flac", ".aac", ".m4a"}, "audio_path for transient extraction"
+            req.audio_path,
+            {".wav", ".mp3", ".flac", ".aac", ".m4a"},
+            "audio_path for transient extraction",
         )
-        audio_analysis = await asyncio.to_thread(DarkFactoryAudioEngine().analyze_audio_transients, aud_target)
+        audio_analysis = await asyncio.to_thread(
+            DarkFactoryAudioEngine().analyze_audio_transients, aud_target
+        )
         beats = audio_analysis.beat_timestamps
         est_bpm = audio_analysis.estimated_bpm
 
@@ -852,7 +916,9 @@ async def build_cadence_blueprint_endpoint(req: CadenceBlueprintRequest):
     report = await asyncio.to_thread(analyzer.analyze_pacing, vid_target)
     telemetry_dir = (readers.BASE_DIR / "data" / "staging" / "telemetry").resolve()
     telemetry_dir.mkdir(parents=True, exist_ok=True)
-    out_json = (telemetry_dir / f"{vid_target.stem}.cadence.json") if req.save_json else None
+    out_json = (
+        (telemetry_dir / f"{vid_target.stem}.cadence.json") if req.save_json else None
+    )
     blueprint = await asyncio.to_thread(
         analyzer.export_cadence_blueprint,
         report=report,
@@ -873,7 +939,9 @@ async def svg_deconstruct_endpoint(req: SVGDeconstructRequest):
     from src.video.svg_deconstructor import RasterToAnimatedSVG
 
     img_target = _validate_workspace_file(
-        req.image_path, {".png", ".jpg", ".jpeg", ".webp", ".bmp"}, "image_path for SVG deconstruction"
+        req.image_path,
+        {".png", ".jpg", ".jpeg", ".webp", ".bmp"},
+        "image_path for SVG deconstruction",
     )
     telemetry_dir = (readers.BASE_DIR / "data" / "staging" / "telemetry").resolve()
     telemetry_dir.mkdir(parents=True, exist_ok=True)
@@ -897,13 +965,19 @@ async def lint_youtube_package_endpoint(req: YouTubeLintRequest):
     from src.video.youtube_booster import YouTubeAlgorithmBoosterBridge
 
     bridge = YouTubeAlgorithmBoosterBridge()
-    lint_res = bridge.lint_title_thumbnail_pair(title=req.title, thumbnail_text=req.thumbnail_text)
+    lint_res = bridge.lint_title_thumbnail_pair(
+        title=req.title, thumbnail_text=req.thumbnail_text
+    )
     chapters_res = (
-        bridge.validate_youtube_chapters(req.chapters, total_duration_sec=req.total_duration_sec)
+        bridge.validate_youtube_chapters(
+            req.chapters, total_duration_sec=req.total_duration_sec
+        )
         if req.chapters is not None
         else None
     )
-    retention_res = bridge.parse_retention_csv(req.retention_csv) if req.retention_csv else None
+    retention_res = (
+        bridge.parse_retention_csv(req.retention_csv) if req.retention_csv else None
+    )
     shorts = bridge.extract_shorts_candidates(
         retention_report=retention_res,
         total_duration_sec=req.total_duration_sec,
@@ -918,20 +992,25 @@ async def lint_youtube_package_endpoint(req: YouTubeLintRequest):
 
 # --- app.py L1489-L1752 ---
 
+
 @router.post("/api/v1/video/map-animate", response_model=MapAnimateResponse)
 async def map_animate_endpoint(req: MapAnimateRequest):
     """Renderiza mapa vetorial editorial (SVG + HTML/GSAP + MP4) em modo offline."""
     from src.video.map_animator import MapAnimator, MapPin, MapRoute, THEATER_PRESETS
 
     if not req.title.strip():
-        raise HTTPException(status_code=400, detail="Title cannot be empty or whitespace-only.")
+        raise HTTPException(
+            status_code=400, detail="Title cannot be empty or whitespace-only."
+        )
     if req.theater not in THEATER_PRESETS:
         raise HTTPException(
             status_code=400,
             detail=f"Unknown theater '{req.theater}'. Valid: {sorted(THEATER_PRESETS)}",
         )
 
-    map_dir = (readers.BASE_DIR / "data" / "final" / "motion_overlays" / "maps").resolve()
+    map_dir = (
+        readers.BASE_DIR / "data" / "final" / "motion_overlays" / "maps"
+    ).resolve()
     animator = MapAnimator(output_dir=map_dir)
     pins = [
         MapPin(
@@ -980,7 +1059,10 @@ async def compose_dossier_endpoint(req: ComposeDossierRequest):
     from src.video.map_animator import THEATER_PRESETS
 
     if not req.topic.strip() or not req.script.strip():
-        raise HTTPException(status_code=400, detail="Topic and script cannot be empty or whitespace-only.")
+        raise HTTPException(
+            status_code=400,
+            detail="Topic and script cannot be empty or whitespace-only.",
+        )
     audio_target = _validate_workspace_file(
         req.narration_audio_path,
         {".wav", ".flac", ".mp3", ".m4a", ".aac", ".ogg"},
@@ -1019,7 +1101,9 @@ async def build_foley_track_endpoint(req: FoleyTrackRequest):
     """Sintetiza e mixa efeitos sonoros CC0 locais num stem WAV sincronizado."""
     from src.video.foley_library import FoleyCue, FoleyLibrary
 
-    foley_dir = (readers.BASE_DIR / "data" / "final" / "audio" / "foley_stems").resolve()
+    foley_dir = (
+        readers.BASE_DIR / "data" / "final" / "audio" / "foley_stems"
+    ).resolve()
     lib = FoleyLibrary(output_dir=foley_dir)
     catalog = lib.list_catalog()
 
@@ -1051,17 +1135,17 @@ async def build_foley_track_endpoint(req: FoleyTrackRequest):
 
 
 @router.get("/api/sfx/catalog")
-async def get_sfx_catalog_endpoint():
+async def get_sfx_catalog_endpoint() -> schemas.SfxCatalogResponse:
     """Retorna o inventário completo de efeitos sonoros YouTube & Cinematic."""
     from src.video.sfx_manager import SFXManager
 
     manager = SFXManager()
     catalog = manager.load_catalog()
-    return {
-        "total_count": catalog.total_count,
-        "categories": catalog.categories,
-        "items": [item.model_dump() for item in catalog.items[:100]],
-    }
+    return schemas.SfxCatalogResponse(
+        total_count=catalog.total_count,
+        categories=catalog.categories,
+        items=[item.model_dump() for item in catalog.items[:100]],
+    )
 
 
 @router.get("/api/sfx/search")
@@ -1069,18 +1153,18 @@ async def search_sfx_endpoint(
     q: Optional[str] = None,
     category: Optional[str] = None,
     limit: int = 50,
-):
+) -> schemas.SfxSearchResponse:
     """Busca efeitos sonoros por palavra-chave ou categoria."""
     from src.video.sfx_manager import SFXManager
 
     manager = SFXManager()
     results = manager.search(query=q, category=category, limit=min(limit, 100))
-    return {
-        "query": q,
-        "category": category,
-        "count": len(results),
-        "results": [item.model_dump() for item in results],
-    }
+    return schemas.SfxSearchResponse(
+        query=q,
+        category=category,
+        count=len(results),
+        results=[item.model_dump() for item in results],
+    )
 
 
 @router.get("/api/sfx/preview/{sfx_id}")
@@ -1094,7 +1178,9 @@ async def preview_sfx_endpoint(sfx_id: str):
         raise HTTPException(status_code=404, detail=f"SFX not found: {sfx_id}")
 
     media_type = "audio/wav" if audio_path.suffix.lower() == ".wav" else "audio/mpeg"
-    return FileResponse(path=str(audio_path), media_type=media_type, filename=audio_path.name)
+    return FileResponse(
+        path=str(audio_path), media_type=media_type, filename=audio_path.name
+    )
 
 
 @router.post("/api/v1/video/reverse-engineer", response_model=VideoReverseResponse)
@@ -1122,14 +1208,19 @@ async def reverse_engineer_video_endpoint(req: VideoReverseRequest):
 # ── Sprint 9: Storyboard Compiler & Dual Monetization Pack ─
 
 
-@router.post("/api/v1/video/storyboard-compile", response_model=StoryboardCompileResponse)
+@router.post(
+    "/api/v1/video/storyboard-compile", response_model=StoryboardCompileResponse
+)
 async def compile_storyboard_endpoint(req: StoryboardCompileRequest):
     """Compila roteiro em storyboard auditado com colisão 0.5s e orçamento unit economics."""
     from src.video.map_animator import THEATER_PRESETS
     from src.video.storyboard_compiler import StoryboardCompiler
 
     if not req.title.strip() or not req.script.strip():
-        raise HTTPException(status_code=400, detail="Title and script cannot be empty or whitespace-only.")
+        raise HTTPException(
+            status_code=400,
+            detail="Title and script cannot be empty or whitespace-only.",
+        )
     if req.theater not in THEATER_PRESETS:
         raise HTTPException(
             status_code=400,
@@ -1152,13 +1243,18 @@ async def compile_storyboard_endpoint(req: StoryboardCompileRequest):
     return StoryboardCompileResponse(**res.to_dict())
 
 
-@router.post("/api/v1/youtube/render-monetization-pack", response_model=MonetizationPackResponse)
+@router.post(
+    "/api/v1/youtube/render-monetization-pack", response_model=MonetizationPackResponse
+)
 async def render_monetization_pack_endpoint(req: MonetizationPackRequest):
     """Renderiza 3 thumbnails JPEG 1280x720 otimizadas para CTR no YouTube."""
     from src.video.youtube_booster import YouTubeAlgorithmBoosterBridge
 
     if not req.project_id.strip() or not req.title.strip():
-        raise HTTPException(status_code=400, detail="project_id and title cannot be empty or whitespace-only.")
+        raise HTTPException(
+            status_code=400,
+            detail="project_id and title cannot be empty or whitespace-only.",
+        )
 
     backdrop_target = None
     if req.backdrop_path:
@@ -1187,7 +1283,11 @@ async def render_monetization_pack_endpoint(req: MonetizationPackRequest):
         backdrop_path=backdrop_target,
     )
 
-    master_ctx = {"master_video_path": master_target.as_posix()} if master_target is not None else None
+    master_ctx = (
+        {"master_video_path": master_target.as_posix()}
+        if master_target is not None
+        else None
+    )
 
     return MonetizationPackResponse(
         success=True,
@@ -1214,8 +1314,8 @@ def _get_video_render_semaphore():
     return sem
 
 
-
 # --- app.py L1753-L1820 ---
+
 
 @router.post("/api/v1/video/repurpose-short", response_model=ShortsRepurposeResponse)
 async def repurpose_short_endpoint(req: ShortsRepurposeRequest):
@@ -1225,7 +1325,9 @@ async def repurpose_short_endpoint(req: ShortsRepurposeRequest):
     from src.video.shorts_repurposer import ShortsRepurposerEngine
 
     if not req.title.strip():
-        raise HTTPException(status_code=400, detail="title cannot be empty or whitespace-only.")
+        raise HTTPException(
+            status_code=400, detail="title cannot be empty or whitespace-only."
+        )
 
     style_key = (req.style or "editorial_karaoke").strip().lower()
     if style_key not in CAPTION_STYLES:
@@ -1283,4 +1385,3 @@ async def repurpose_short_endpoint(req: ShortsRepurposeRequest):
         raise HTTPException(status_code=500, detail=f"Video engine error: {exc}")
 
     return ShortsRepurposeResponse(**res.to_dict())
-
