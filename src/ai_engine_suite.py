@@ -21,8 +21,11 @@ import logging
 import os
 import sys
 import time
+from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional
+
+from pydantic import BaseModel, ConfigDict
 
 # Force UTF-8 on Windows stdout/stderr (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
@@ -45,6 +48,124 @@ TEST_OUTPUT_DIR = DATA_DIR / "test_generations"
 TEST_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
+# ---------------------------------------------------------------------------
+# Immutable DTO contracts (IMP-0013 / ADR-021)
+# ---------------------------------------------------------------------------
+
+
+class EngineKind(str, Enum):
+    """Closed taxonomy of generative engine capabilities."""
+
+    VIDEO_T2V = "T2V"
+    IMAGE_T2I = "T2I"
+    MUSIC_OST = "Audio/OST"
+    TTS = "TTS/Narration"
+
+
+class EngineStatus(str, Enum):
+    """Closed set of terminal states for an engine test result."""
+
+    SUCCESS = "success"
+    FAILED = "failed"
+    ERROR = "error"
+    PENDING_LIVE_AUTH = "pending_live_auth"
+
+
+class _FrozenDTO(BaseModel):
+    """Immutable, closed-contract base for every DTO in this module (I1/I2)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class EngineAuthStatus(_FrozenDTO):
+    """Authentication/readiness snapshot of one generative engine."""
+
+    name: str
+    type: EngineKind
+    authenticated: bool
+    ready: bool
+    session_path: str | None = None
+    workflow_id: str | None = None
+
+
+class AuthStatusReport(_FrozenDTO):
+    """Explicit six-engine authentication report (I7)."""
+
+    google_flow_video: EngineAuthStatus
+    google_flow_image: EngineAuthStatus
+    google_flow_music: EngineAuthStatus
+    runninghub_minimax_h3: EngineAuthStatus
+    runninghub_minimax_music: EngineAuthStatus
+    runninghub_cosyvoice: EngineAuthStatus
+
+
+class EngineResult(_FrozenDTO):
+    """Common contract for every engine test outcome."""
+
+    engine: str
+    status: EngineStatus
+    mode: str | None = None
+    prompt: str | None = None
+    output_file: str | None = None
+    error: str | None = None
+    result: dict[str, Any] | None = None
+
+
+class FlowVideoResult(EngineResult):
+    target_model: str | None = None
+
+
+class FlowImageResult(EngineResult):
+    resolution: str | None = None
+    size_bytes: int | None = None
+
+
+class FlowMusicResult(EngineResult):
+    format: str | None = None
+
+
+class MiniMaxVideoResult(EngineResult):
+    workflow_id: str | None = None
+    node_preview: int | None = None
+
+
+class MiniMaxMusicResult(EngineResult):
+    workflow_id: str | None = None
+    style: str | None = None
+    structure: str | None = None
+
+
+class CosyVoiceResult(EngineResult):
+    workflow_id: str | None = None
+    script: str | None = None
+    emotion: str | None = None
+
+
+class FoleyResult(EngineResult):
+    cues_tested: int | None = None
+    duration_sec: float | None = None
+    placement_type: str | None = None
+
+
+class EngineResults(_FrozenDTO):
+    """Explicit per-engine results, preserving the historical JSON shape."""
+
+    google_flow_video: FlowVideoResult
+    google_flow_image: FlowImageResult
+    google_flow_music: FlowMusicResult
+    runninghub_minimax_h3: MiniMaxVideoResult
+    runninghub_minimax_music: MiniMaxMusicResult
+    runninghub_cosyvoice: CosyVoiceResult
+    foley_sfx_library: FoleyResult
+
+
+class EngineSuiteReport(_FrozenDTO):
+    """Boundary contract returned by ``run_all`` (I4)."""
+
+    auth_status: AuthStatusReport
+    engine_results: EngineResults
+
+
 class DarkFactoryAITester:
     """Orchestrator for testing and diagnosing all 6 generative engines."""
 
@@ -53,7 +174,7 @@ class DarkFactoryAITester:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.dry_run = dry_run or os.getenv("DARKFACTORY_DRY_RUN", "0") == "1"
 
-    def check_engine_auth_status(self) -> Dict[str, Any]:
+    def check_engine_auth_status(self) -> AuthStatusReport:
         """Inspects credentials, sessions, and readiness for all generative services."""
         flow_session = PROJECT_ROOT / "chrome_session" / "google_flow" / "storage_state.json"
         flow_dir = PROJECT_ROOT / "chrome_session" / "google_flow"
@@ -64,53 +185,53 @@ class DarkFactoryAITester:
         has_flow = flow_session.exists() or (flow_dir / "Default").exists()
         has_rh = rh_session.exists() or (rh_dir / "Default").exists() or bool(rh_api_key)
 
-        return {
-            "google_flow_video": {
-                "name": "Google Flow Video (Veo 3.1 & Omni Flash 1.2)",
-                "type": "T2V",
-                "authenticated": has_flow,
-                "session_path": str(flow_session),
-                "ready": has_flow or self.dry_run,
-            },
-            "google_flow_image": {
-                "name": "Google Flow Imagem (Imagen 3 4K)",
-                "type": "T2I",
-                "authenticated": has_flow,
-                "session_path": str(flow_session),
-                "ready": has_flow or self.dry_run,
-            },
-            "google_flow_music": {
-                "name": "Google Flow Music (Lyria / flowmusic.app)",
-                "type": "Audio/OST",
-                "authenticated": has_flow,
-                "session_path": str(flow_session),
-                "ready": has_flow or self.dry_run,
-            },
-            "runninghub_minimax_h3": {
-                "name": "RunningHub MiniMax H3 Cinematic V2 Turbo",
-                "type": "T2V",
-                "workflow_id": "2122887404931969026",
-                "authenticated": has_rh,
-                "ready": has_rh or self.dry_run,
-            },
-            "runninghub_minimax_music": {
-                "name": "RunningHub MiniMax Music 3",
-                "type": "Audio/OST",
-                "workflow_id": "2120003151633174529",
-                "authenticated": has_rh,
-                "ready": has_rh or self.dry_run,
-            },
-            "runninghub_cosyvoice": {
-                "name": "RunningHub CosyVoice 3 Instruct 2",
-                "type": "TTS/Narration",
-                "workflow_id": "2118531898170486785",
-                "authenticated": has_rh,
-                "ready": has_rh or self.dry_run,
-            },
-        }
+        return AuthStatusReport(
+            google_flow_video=EngineAuthStatus(
+                name="Google Flow Video (Veo 3.1 & Omni Flash 1.2)",
+                type=EngineKind.VIDEO_T2V,
+                authenticated=has_flow,
+                session_path=str(flow_session),
+                ready=has_flow or self.dry_run,
+            ),
+            google_flow_image=EngineAuthStatus(
+                name="Google Flow Imagem (Imagen 3 4K)",
+                type=EngineKind.IMAGE_T2I,
+                authenticated=has_flow,
+                session_path=str(flow_session),
+                ready=has_flow or self.dry_run,
+            ),
+            google_flow_music=EngineAuthStatus(
+                name="Google Flow Music (Lyria / flowmusic.app)",
+                type=EngineKind.MUSIC_OST,
+                authenticated=has_flow,
+                session_path=str(flow_session),
+                ready=has_flow or self.dry_run,
+            ),
+            runninghub_minimax_h3=EngineAuthStatus(
+                name="RunningHub MiniMax H3 Cinematic V2 Turbo",
+                type=EngineKind.VIDEO_T2V,
+                workflow_id="2122887404931969026",
+                authenticated=has_rh,
+                ready=has_rh or self.dry_run,
+            ),
+            runninghub_minimax_music=EngineAuthStatus(
+                name="RunningHub MiniMax Music 3",
+                type=EngineKind.MUSIC_OST,
+                workflow_id="2120003151633174529",
+                authenticated=has_rh,
+                ready=has_rh or self.dry_run,
+            ),
+            runninghub_cosyvoice=EngineAuthStatus(
+                name="RunningHub CosyVoice 3 Instruct 2",
+                type=EngineKind.TTS,
+                workflow_id="2118531898170486785",
+                authenticated=has_rh,
+                ready=has_rh or self.dry_run,
+            ),
+        )
 
     # 1. Google Flow Video Test
-    def test_flow_video(self) -> Dict[str, Any]:
+    def test_flow_video(self) -> FlowVideoResult:
         """Tests Google Flow Video payload generation and dispatch."""
         logger.info("🎬 Testing Engine 1: Google Flow Video (Veo 3.1 & Omni Flash 1.2)...")
         sample_prompt = (
@@ -123,14 +244,14 @@ class DarkFactoryAITester:
             logger.info("[DRY-RUN] Simulating Veo 3.1 / Omni Flash generation...")
             if not out_video.exists():
                 out_video.write_bytes(b"DUMMY_MP4_FLOW_VIDEO_BYTES_SIMULATED")
-            return {
-                "engine": "google_flow_video",
-                "status": "success",
-                "mode": "dry-run",
-                "prompt": sample_prompt,
-                "output_file": str(out_video),
-                "target_model": "Veo 3.1 / Gemini Omni Flash 1.2",
-            }
+            return FlowVideoResult(
+                engine="google_flow_video",
+                status=EngineStatus.SUCCESS,
+                mode="dry-run",
+                prompt=sample_prompt,
+                output_file=str(out_video),
+                target_model="Veo 3.1 / Gemini Omni Flash 1.2",
+            )
 
         try:
             from src.google_flow_bot import GoogleFlowBot
@@ -141,18 +262,18 @@ class DarkFactoryAITester:
                 duration=8.0,
                 output_file=out_video,
             )
-            return {
-                "engine": "google_flow_video",
-                "status": "success" if success else "failed",
-                "output_file": str(out_video) if success else None,
-                "prompt": sample_prompt,
-            }
+            return FlowVideoResult(
+                engine="google_flow_video",
+                status=EngineStatus.SUCCESS if success else EngineStatus.FAILED,
+                output_file=str(out_video) if success else None,
+                prompt=sample_prompt,
+            )
         except Exception as exc:
             logger.warning(f"Flow Video live test error: {exc}. Falling back to dry-run metadata.")
-            return {"engine": "google_flow_video", "status": "error", "error": str(exc)}
+            return FlowVideoResult(engine="google_flow_video", status=EngineStatus.ERROR, error=str(exc))
 
     # 2. Google Flow Imagem Test
-    def test_flow_image(self) -> Dict[str, Any]:
+    def test_flow_image(self) -> FlowImageResult:
         """Tests Google Flow Imagem (Imagen 3) generation."""
         logger.info("🖼️ Testing Engine 2: Google Flow Imagem (Imagen 3)...")
         prompt = (
@@ -177,28 +298,28 @@ class DarkFactoryAITester:
                 res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if res.returncode == 0 and out_img.exists() and out_img.stat().st_size > 1000:
                     logger.info(f"✅ Extracted authentic 70mm still from Google Flow render: {out_img.name} ({out_img.stat().st_size} bytes)")
-                    return {
-                        "engine": "google_flow_image",
-                        "status": "success",
-                        "mode": "live_flow_still",
-                        "prompt": prompt,
-                        "output_file": str(out_img),
-                        "resolution": "1280x720 (Kodak Vision3 500T 70mm)",
-                        "size_bytes": out_img.stat().st_size,
-                    }
+                    return FlowImageResult(
+                        engine="google_flow_image",
+                        status=EngineStatus.SUCCESS,
+                        mode="live_flow_still",
+                        prompt=prompt,
+                        output_file=str(out_img),
+                        resolution="1280x720 (Kodak Vision3 500T 70mm)",
+                        size_bytes=out_img.stat().st_size,
+                    )
             except Exception as e:
                 logger.warning(f"Could not extract frame via ffmpeg: {e}")
 
         if out_img.exists() and out_img.stat().st_size > 50000:
-            return {
-                "engine": "google_flow_image",
-                "status": "success",
-                "mode": "cached_still",
-                "prompt": prompt,
-                "output_file": str(out_img),
-                "resolution": "1280x720",
-                "size_bytes": out_img.stat().st_size,
-            }
+            return FlowImageResult(
+                engine="google_flow_image",
+                status=EngineStatus.SUCCESS,
+                mode="cached_still",
+                prompt=prompt,
+                output_file=str(out_img),
+                resolution="1280x720",
+                size_bytes=out_img.stat().st_size,
+            )
 
         if self.dry_run:
             logger.info("[DRY-RUN] Simulating Imagen 3 4K documentary concept generation...")
@@ -211,19 +332,23 @@ class DarkFactoryAITester:
                 img.save(out_img)
             except Exception:
                 out_img.write_bytes(b"DUMMY_PNG_IMAGE_BYTES")
-            return {
-                "engine": "google_flow_image",
-                "status": "success",
-                "mode": "dry-run",
-                "prompt": prompt,
-                "output_file": str(out_img),
-                "resolution": "1280x720 (4K capable)",
-            }
+            return FlowImageResult(
+                engine="google_flow_image",
+                status=EngineStatus.SUCCESS,
+                mode="dry-run",
+                prompt=prompt,
+                output_file=str(out_img),
+                resolution="1280x720 (4K capable)",
+            )
 
-        return {"engine": "google_flow_image", "status": "pending_live_auth", "prompt": prompt}
+        return FlowImageResult(
+            engine="google_flow_image",
+            status=EngineStatus.PENDING_LIVE_AUTH,
+            prompt=prompt,
+        )
 
     # 3. Google Flow Music Test
-    def test_flow_music(self) -> Dict[str, Any]:
+    def test_flow_music(self) -> FlowMusicResult:
         """Tests Google Flow Music (flowmusic.app / Lyria) generation."""
         logger.info("🎵 Testing Engine 3: Google Flow Music (flowmusic.app / Lyria)...")
         prompt = (
@@ -243,25 +368,29 @@ class DarkFactoryAITester:
                     out_music = wav_temp
             except Exception:
                 out_music.write_bytes(b"DUMMY_MP3_MUSIC_BYTES")
-            return {
-                "engine": "google_flow_music",
-                "status": "success",
-                "mode": "dry-run",
-                "prompt": prompt,
-                "output_file": str(out_music),
-                "format": "Audio (No Vocals)",
-            }
+            return FlowMusicResult(
+                engine="google_flow_music",
+                status=EngineStatus.SUCCESS,
+                mode="dry-run",
+                prompt=prompt,
+                output_file=str(out_music),
+                format="Audio (No Vocals)",
+            )
 
         try:
             from src.music_flow_bot import MusicFlowBot
             bot = MusicFlowBot()
             res = bot.generate_ost(custom_prompt=prompt, duration_sec=30.0, output_filename=out_music.name)
-            return {"engine": "google_flow_music", "status": "success" if res else "failed", "output_file": str(res)}
+            return FlowMusicResult(
+                engine="google_flow_music",
+                status=EngineStatus.SUCCESS if res else EngineStatus.FAILED,
+                output_file=str(res),
+            )
         except Exception as exc:
-            return {"engine": "google_flow_music", "status": "error", "error": str(exc)}
+            return FlowMusicResult(engine="google_flow_music", status=EngineStatus.ERROR, error=str(exc))
 
     # 4. RunningHub MiniMax H3 Video Test
-    def test_minimax_video(self) -> Dict[str, Any]:
+    def test_minimax_video(self) -> MiniMaxVideoResult:
         """Tests RunningHub MiniMax H3 Cinematic T2V (Workflow 2122887404931969026)."""
         logger.info("🎥 Testing Engine 4: RunningHub MiniMax H3 Video (Hailuo Cinema T2V)...")
         prompt = (
@@ -274,25 +403,29 @@ class DarkFactoryAITester:
             logger.info("[DRY-RUN] Simulating MiniMax H3 Cinematic video payload...")
             if not out_video.exists():
                 out_video.write_bytes(b"DUMMY_MP4_MINIMAX_H3_VIDEO_BYTES")
-            return {
-                "engine": "runninghub_minimax_h3",
-                "status": "success",
-                "mode": "dry-run",
-                "workflow_id": "2122887404931969026",
-                "node_preview": 541,
-                "prompt": prompt,
-                "output_file": str(out_video),
-            }
+            return MiniMaxVideoResult(
+                engine="runninghub_minimax_h3",
+                status=EngineStatus.SUCCESS,
+                mode="dry-run",
+                workflow_id="2122887404931969026",
+                node_preview=541,
+                prompt=prompt,
+                output_file=str(out_video),
+            )
 
         try:
             from src.factory.runninghub_bot import run_minimax_h3_video_bot
             res = run_minimax_h3_video_bot(prompt=prompt, duration_sec=5.0, destination_dir=self.output_dir)
-            return {"engine": "runninghub_minimax_h3", "status": "success", "result": res}
+            return MiniMaxVideoResult(
+                engine="runninghub_minimax_h3", status=EngineStatus.SUCCESS, result=res
+            )
         except Exception as exc:
-            return {"engine": "runninghub_minimax_h3", "status": "error", "error": str(exc)}
+            return MiniMaxVideoResult(
+                engine="runninghub_minimax_h3", status=EngineStatus.ERROR, error=str(exc)
+            )
 
     # 5. RunningHub MiniMax Music Test
-    def test_minimax_music(self) -> Dict[str, Any]:
+    def test_minimax_music(self) -> MiniMaxMusicResult:
         """Tests RunningHub MiniMax Music 3 (Workflow 2120003151633174529)."""
         logger.info("🎼 Testing Engine 5: RunningHub MiniMax Music 3 (Hans Zimmer Ticking Drone)...")
         style = "Dark orchestral drone, Hans Zimmer acoustic pressure, continuous ticking clock, sub-bass braams"
@@ -303,25 +436,29 @@ class DarkFactoryAITester:
             logger.info("[DRY-RUN] Simulating MiniMax Music 3 synthesis...")
             if not out_music.exists():
                 out_music.write_bytes(b"DUMMY_FLAC_MINIMAX_MUSIC_BYTES")
-            return {
-                "engine": "runninghub_minimax_music",
-                "status": "success",
-                "mode": "dry-run",
-                "workflow_id": "2120003151633174529",
-                "style": style,
-                "structure": structure,
-                "output_file": str(out_music),
-            }
+            return MiniMaxMusicResult(
+                engine="runninghub_minimax_music",
+                status=EngineStatus.SUCCESS,
+                mode="dry-run",
+                workflow_id="2120003151633174529",
+                style=style,
+                structure=structure,
+                output_file=str(out_music),
+            )
 
         try:
             from src.factory.runninghub_bot import run_minimax_music_bot
             res = run_minimax_music_bot(style=style, structure=structure, duration_sec=30.0, destination_dir=self.output_dir)
-            return {"engine": "runninghub_minimax_music", "status": "success", "result": res}
+            return MiniMaxMusicResult(
+                engine="runninghub_minimax_music", status=EngineStatus.SUCCESS, result=res
+            )
         except Exception as exc:
-            return {"engine": "runninghub_minimax_music", "status": "error", "error": str(exc)}
+            return MiniMaxMusicResult(
+                engine="runninghub_minimax_music", status=EngineStatus.ERROR, error=str(exc)
+            )
 
     # 6. RunningHub CosyVoice Test
-    def test_cosyvoice(self) -> Dict[str, Any]:
+    def test_cosyvoice(self) -> CosyVoiceResult:
         """Tests RunningHub CosyVoice 3 Instruct 2 (Workflow 2118531898170486785)."""
         logger.info("🎙️ Testing Engine 6: RunningHub CosyVoice 3 (Neural Documentary Narration)...")
         script = "12:15 AM. Inside the secret Serpukhov-15 bunker, the early warning system detected a ballistic launch."
@@ -339,25 +476,29 @@ class DarkFactoryAITester:
                     out_audio.write_bytes(b"DUMMY_WAV_COSYVOICE_BYTES")
             except Exception:
                 out_audio.write_bytes(b"DUMMY_WAV_COSYVOICE_BYTES")
-            return {
-                "engine": "runninghub_cosyvoice",
-                "status": "success",
-                "mode": "dry-run",
-                "workflow_id": "2118531898170486785",
-                "script": script,
-                "emotion": emotion,
-                "output_file": str(out_audio),
-            }
+            return CosyVoiceResult(
+                engine="runninghub_cosyvoice",
+                status=EngineStatus.SUCCESS,
+                mode="dry-run",
+                workflow_id="2118531898170486785",
+                script=script,
+                emotion=emotion,
+                output_file=str(out_audio),
+            )
 
         try:
             from src.factory.runninghub_bot import run_narration_bot
             res = run_narration_bot(script=script, emotion=emotion, destination_dir=self.output_dir)
-            return {"engine": "runninghub_cosyvoice", "status": "success", "result": res}
+            return CosyVoiceResult(
+                engine="runninghub_cosyvoice", status=EngineStatus.SUCCESS, result=res
+            )
         except Exception as exc:
-            return {"engine": "runninghub_cosyvoice", "status": "error", "error": str(exc)}
+            return CosyVoiceResult(
+                engine="runninghub_cosyvoice", status=EngineStatus.ERROR, error=str(exc)
+            )
 
     # Foley & SFX Engine Test
-    def test_foley_engine(self) -> Dict[str, Any]:
+    def test_foley_engine(self) -> FoleyResult:
         """Tests FoleyLibrary procedural sound design with timestamp-precise narrative cueing."""
         logger.info("🔊 Testing Foley & SFX Procedural Engine (FoleyLibrary)...")
         out_foley = self.output_dir / "test_foley_timeline.wav"
@@ -372,48 +513,46 @@ class DarkFactoryAITester:
                 FoleyCue(sfx_name="sub_riser", timestamp_sec=3.5, gain_db=-11.0),
             ]
             res = library.build_foley_stem(cues, total_duration_sec=6.0, output_wav_path=out_foley, sample_rate=48000)
-            return {
-                "engine": "foley_sfx_library",
-                "status": "success",
-                "cues_tested": len(cues),
-                "output_file": str(out_foley),
-                "duration_sec": res.duration_sec,
-                "placement_type": "timestamp-accurate (narrative event driven)",
-            }
+            return FoleyResult(
+                engine="foley_sfx_library",
+                status=EngineStatus.SUCCESS,
+                cues_tested=len(cues),
+                output_file=str(out_foley),
+                duration_sec=res.duration_sec,
+                placement_type="timestamp-accurate (narrative event driven)",
+            )
         except Exception as exc:
-            return {"engine": "foley_sfx_library", "status": "error", "error": str(exc)}
+            return FoleyResult(engine="foley_sfx_library", status=EngineStatus.ERROR, error=str(exc))
 
-    def run_all(self) -> Dict[str, Any]:
+    def run_all(self) -> EngineSuiteReport:
         """Runs testing across all 6 generative engines and the Foley library."""
         print("\n" + "=" * 70)
         print("🚀 DARKFACTORY GENERATIVE ENGINE TEST SUITE (6 IAs + FOLEY)")
         print("=" * 70)
         auth = self.check_engine_auth_status()
         print("\n📋 STATUS DE AUTENTICAÇÃO E CONECTIVIDADE:")
-        for k, v in auth.items():
-            auth_str = "✅ Conectado" if v.get("authenticated") else "⚠️ Sessão Pendente"
-            print(f"  • {v.get('name')}: {auth_str}")
+        for _engine_key, engine_status in auth:
+            auth_str = "✅ Conectado" if engine_status.authenticated else "⚠️ Sessão Pendente"
+            print(f"  • {engine_status.name}: {auth_str}")
 
         print("\n🧪 EXECUTANDO TESTES DE GERAÇÃO...")
-        results = {
-            "auth_status": auth,
-            "engine_results": {
-                "google_flow_video": self.test_flow_video(),
-                "google_flow_image": self.test_flow_image(),
-                "google_flow_music": self.test_flow_music(),
-                "runninghub_minimax_h3": self.test_minimax_video(),
-                "runninghub_minimax_music": self.test_minimax_music(),
-                "runninghub_cosyvoice": self.test_cosyvoice(),
-                "foley_sfx_library": self.test_foley_engine(),
-            },
-        }
+        results = EngineResults(
+            google_flow_video=self.test_flow_video(),
+            google_flow_image=self.test_flow_image(),
+            google_flow_music=self.test_flow_music(),
+            runninghub_minimax_h3=self.test_minimax_video(),
+            runninghub_minimax_music=self.test_minimax_music(),
+            runninghub_cosyvoice=self.test_cosyvoice(),
+            foley_sfx_library=self.test_foley_engine(),
+        )
+        report = EngineSuiteReport(auth_status=auth, engine_results=results)
 
         report_file = self.output_dir / "ai_engines_test_report.json"
         with open(report_file, "w", encoding="utf-8") as f:
-            json.dump(results, f, indent=2, ensure_ascii=False)
+            json.dump(report.model_dump(mode="json"), f, indent=2, ensure_ascii=False)
         print(f"\n📊 Relatório consolidado exportado para: {report_file}")
         print("=" * 70 + "\n")
-        return results
+        return report
 
 
 def main() -> None:
@@ -432,25 +571,25 @@ def main() -> None:
 
     if args.check_auth:
         auth = tester.check_engine_auth_status()
-        print(json.dumps(auth, indent=2, ensure_ascii=False))
+        print(json.dumps(auth.model_dump(mode="json"), indent=2, ensure_ascii=False))
         sys.exit(0)
 
     if args.engine == "all":
         tester.run_all()
     elif args.engine == "flow_video":
-        print(json.dumps(tester.test_flow_video(), indent=2, ensure_ascii=False))
+        print(tester.test_flow_video().model_dump_json(indent=2))
     elif args.engine == "flow_image":
-        print(json.dumps(tester.test_flow_image(), indent=2, ensure_ascii=False))
+        print(tester.test_flow_image().model_dump_json(indent=2))
     elif args.engine == "flow_music":
-        print(json.dumps(tester.test_flow_music(), indent=2, ensure_ascii=False))
+        print(tester.test_flow_music().model_dump_json(indent=2))
     elif args.engine == "minimax_video":
-        print(json.dumps(tester.test_minimax_video(), indent=2, ensure_ascii=False))
+        print(tester.test_minimax_video().model_dump_json(indent=2))
     elif args.engine == "minimax_music":
-        print(json.dumps(tester.test_minimax_music(), indent=2, ensure_ascii=False))
+        print(tester.test_minimax_music().model_dump_json(indent=2))
     elif args.engine == "cosyvoice":
-        print(json.dumps(tester.test_cosyvoice(), indent=2, ensure_ascii=False))
+        print(tester.test_cosyvoice().model_dump_json(indent=2))
     elif args.engine == "foley":
-        print(json.dumps(tester.test_foley_engine(), indent=2, ensure_ascii=False))
+        print(tester.test_foley_engine().model_dump_json(indent=2))
 
 
 if __name__ == "__main__":

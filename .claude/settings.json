@@ -1,0 +1,131 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py session_start || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py session_start || py .agents/orchestration/hooks/run_hook.py session_start || python3 .agents/orchestration/hooks/run_hook.py session_start || python .agents/orchestration/hooks/run_hook.py session_start",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py proactive_advisor || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py proactive_advisor || py .agents/orchestration/hooks/run_hook.py proactive_advisor || python3 .agents/orchestration/hooks/run_hook.py proactive_advisor || python .agents/orchestration/hooks/run_hook.py proactive_advisor",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || py .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || python3 .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || python .agents/orchestration/hooks/run_hook.py pre_tool_security_guard",
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || py .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || python3 .agents/orchestration/hooks/run_hook.py pre_tool_security_guard || python .agents/orchestration/hooks/run_hook.py pre_tool_security_guard",
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || py .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || python3 .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || python .agents/orchestration/hooks/run_hook.py post_tool_auto_healer",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || py .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || python3 .agents/orchestration/hooks/run_hook.py post_tool_auto_healer || python .agents/orchestration/hooks/run_hook.py post_tool_auto_healer",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py session_turnover_gate || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py session_turnover_gate || py .agents/orchestration/hooks/run_hook.py session_turnover_gate || python3 .agents/orchestration/hooks/run_hook.py session_turnover_gate || python .agents/orchestration/hooks/run_hook.py session_turnover_gate",
+            "timeout": 60
+          },
+          {
+            "type": "mcp_tool",
+            "server": "corporate-engineer",
+            "tool": "hook_quality_gate",
+            "input": { "include_wiring": true },
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "matcher": "auto|manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py session_start || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py session_start || py .agents/orchestration/hooks/run_hook.py session_start || python3 .agents/orchestration/hooks/run_hook.py session_start || python .agents/orchestration/hooks/run_hook.py session_start",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "auto|manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py pre_compact_context || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py pre_compact_context || py .agents/orchestration/hooks/run_hook.py pre_compact_context || python3 .agents/orchestration/hooks/run_hook.py pre_compact_context || python .agents/orchestration/hooks/run_hook.py pre_compact_context",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.venv/Scripts/python.exe .agents/orchestration/hooks/run_hook.py notification || \"${CLAUDE_PROJECT_DIR}\"/.venv/bin/python .agents/orchestration/hooks/run_hook.py notification || py .agents/orchestration/hooks/run_hook.py notification || python3 .agents/orchestration/hooks/run_hook.py notification || python .agents/orchestration/hooks/run_hook.py notification",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

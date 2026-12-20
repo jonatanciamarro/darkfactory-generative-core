@@ -1,25 +1,38 @@
 {
   "topic": "Stanislav Petrov",
   "slug": "stanislav_petrov",
-  "facts": [],
+  "facts": [
+    {
+      "statement": "Stanislav Yevgrafovich Petrov was a Russian lieutenant colonel of the Soviet Air Defence Forces who played a key role in the 1983 Soviet nuclear false alarm incident. On 26 September 1983, Petrov was the duty officer at the command center for the Oko nuclear early-warning system when the system reported that a missile had been launched from the United States, followed by up to four more. Petrov correctly judged the reports to be a false alarm.",
+      "source": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Stanislav_Petrov"
+    }
+  ],
   "media_assets": [
     {
-      "title": "The Ten O'Clock News on KTVU Fox 2 : KTVU : April 4, 2016 10:00pm-11:01pm PDT",
-      "url": "https://archive.org/details/KTVU_20160405_050000_The_Ten_OClock_News_on_KTVU_Fox_2",
-      "license_name": "publicdomain",
-      "source": "internet_archive",
+      "title": "File:2023 Warszawa Ogród Sprawiedliwych, Stanisław Jewgrafowicz Pietrow.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8e/2023_Warszawa_Ogr%C3%B3d_Sprawiedliwych%2C_Stanis%C5%82aw_Jewgrafowicz_Pietrow.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "license_name": "CC0",
+      "source": "wikimedia_commons",
       "local_path": null
     },
     {
-      "title": "EmpLemon (COMPLETE YouTube Channel Mirror/Archive)",
-      "url": "https://archive.org/details/emplemon-complete-archive-youtube",
-      "license_name": "publicdomain",
-      "source": "internet_archive",
+      "title": "File:Father Stanislav Petrov.png",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Father_Stanislav_Petrov.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "license_name": "Public domain",
+      "source": "wikimedia_commons",
       "local_path": null
     },
     {
-      "title": "ABC World News : KGO : April 2, 2016 5:30pm-6:01pm PDT",
-      "url": "https://archive.org/details/KGO_20160403_003000_ABC_World_News",
+      "title": "File:Stanislav Petrov memorial stone.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Stanislav_Petrov_memorial_stone.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "license_name": "Public domain",
+      "source": "wikimedia_commons",
+      "local_path": null
+    },
+    {
+      "title": "РИК \"Россия 24\" : RUSSIA24 : January 22, 2023 11:30am-12:01pm MSK",
+      "url": "https://archive.org/details/RUSSIA24_20230122_083000_RIK_Rossiya_24",
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
@@ -32,39 +45,48 @@
       "local_path": null
     },
     {
-      "title": "Чрезвычайное происшествие : NTV : August 19, 2025 1:25pm-2:01pm MSK",
-      "url": "https://archive.org/details/NTV_20250819_102500_Chrezvichainoe_proisshestvie",
+      "title": "The Ten O'Clock News on KTVU Fox 2 : KTVU : April 27, 2016 10:00pm-11:01pm PDT",
+      "url": "https://archive.org/details/KTVU_20160428_050000_The_Ten_OClock_News_on_KTVU_Fox_2",
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
     },
     {
-      "title": "РИК \"Россия 24\" : RUSSIA24 : June 11, 2025 6:00pm-6:31pm MSK",
-      "url": "https://archive.org/details/RUSSIA24_20250611_150000_RIK_Rossiya_24",
+      "title": "KTVU Mornings Weekend Edition : KTVU : July 30, 2016 7:00am-10:01am PDT",
+      "url": "https://archive.org/details/KTVU_20160730_140000_KTVU_Mornings_Weekend_Edition",
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
     },
     {
-      "title": "Вести : RUSSIA1 : October 2, 2026 3:00am-3:30am MSK",
-      "url": "https://archive.org/details/RUSSIA1_20261002_000000_Vesti",
+      "title": "Alameda Sheriff's Deputies Lied in Reports About Beating of Stanislav Petrov",
+      "url": "https://archive.org/details/AlamedaSheriffsbeating2015Nov",
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
     },
     {
-      "title": "Вести. Дежурная часть : RUSSIA24 : November 15, 2026 6:22am-7:00am MSK",
-      "url": "https://archive.org/details/RUSSIA24_20261115_032200_Vesti._Dezhurnaya_chast",
+      "title": "ABC7 News 4:00PM : KGO : November 26, 2015 4:00pm-5:01pm PST",
+      "url": "https://archive.org/details/KGO_20151127_000000_ABC7_News_400PM",
+      "license_name": "publicdomain",
+      "source": "internet_archive",
+      "local_path": null
+    },
+    {
+      "title": "Churches And Monasteries Religious Tourism In Veliko Tarnovo",
+      "url": "https://archive.org/details/churches-and-monasteries-religious-tourism-in-veliko-tarnovo",
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
     }
   ],
   "cache_files": [
-    "C:/Users/WDAGUtilityAccount/Downloads/Nova pasta (2)/darkfactory-generative-core/data/raw/research_cache/stanislav_petrov_internet_archive.json",
-    "C:/Users/WDAGUtilityAccount/Downloads/Nova pasta (2)/darkfactory-generative-core/data/raw/research_cache/stanislav_petrov_nasa.json"
+    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_wikipedia.json",
+    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_wikimedia.json",
+    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_internet_archive.json",
+    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_nasa.json"
   ],
-  "output_file": "C:/Users/WDAGUtilityAccount/Downloads/Nova pasta (2)/darkfactory-generative-core/data/processed/research_dossiers/stanislav_petrov.json",
+  "output_file": "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/processed/research_dossiers/stanislav_petrov.json",
   "used_local_fallback": false,
-  "generated_at": "2026-11-23T23:43:12.596667+00:00"
+  "generated_at": "2026-12-20T04:41:44.330025+00:00"
 }

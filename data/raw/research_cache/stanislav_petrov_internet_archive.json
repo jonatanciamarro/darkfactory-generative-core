@@ -1,7 +1,7 @@
 {
   "responseHeader": {
     "status": 0,
-    "QTime": 140,
+    "QTime": 40,
     "params": {
       "query": "(((text:Stanislav OR text:Stanislav OR text__reviews:Stanislav)(text:Petrov OR text:Petrov OR text__reviews:Petrov)) OR (text:&quot;Stanislav Petrov&quot; OR text:&quot;Stanislav Petrov&quot; OR text__reviews:&quot;Stanislav Petrov&quot;)) AND (mediatype:movies OR mediatype:image OR mediatype:texts)",
       "qin": "(Stanislav Petrov) AND (mediatype:movies OR mediatype:image OR mediatype:texts)",
@@ -16,36 +16,37 @@
     "start": 0,
     "docs": [
       {
-        "identifier": "KTVU_20160405_050000_The_Ten_OClock_News_on_KTVU_Fox_2",
-        "title": "The Ten O'Clock News on KTVU Fox 2 : KTVU : April 4, 2016 10:00pm-11:01pm PDT"
+        "identifier": "RUSSIA24_20230122_083000_RIK_Rossiya_24",
+        "title": "РИК \"Россия 24\" : RUSSIA24 : January 22, 2023 11:30am-12:01pm MSK"
       },
       {
-        "identifier": "emplemon-complete-archive-youtube",
-        "title": "EmpLemon (COMPLETE YouTube Channel Mirror/Archive)"
-      },
-      {
-        "identifier": "KGO_20160403_003000_ABC_World_News",
-        "title": "ABC World News : KGO : April 2, 2016 5:30pm-6:01pm PDT"
+        "identifier": "the-national-gallery-of-bulgaria-15-works-in-which-bulgarian-painting-took-shape-es",
+        "licenseurl": "https://creativecommons.org/licenses/by-nd/4.0/",
+        "title": "Galería Nacional de Bulgaria: 15 obras con las que se formó la pintura búlgara"
       },
       {
         "identifier": "KSTS_20160329_130000_NoticieroTelemundo_48_Primera_Edicion",
         "title": "NoticieroTelemundo 48 Primera Edicion : KSTS : March 29, 2016 6:00am-7:01am PDT"
       },
       {
-        "identifier": "NTV_20250819_102500_Chrezvichainoe_proisshestvie",
-        "title": "Чрезвычайное происшествие : NTV : August 19, 2025 1:25pm-2:01pm MSK"
+        "identifier": "KTVU_20160428_050000_The_Ten_OClock_News_on_KTVU_Fox_2",
+        "title": "The Ten O'Clock News on KTVU Fox 2 : KTVU : April 27, 2016 10:00pm-11:01pm PDT"
       },
       {
-        "identifier": "RUSSIA24_20250611_150000_RIK_Rossiya_24",
-        "title": "РИК \"Россия 24\" : RUSSIA24 : June 11, 2025 6:00pm-6:31pm MSK"
+        "identifier": "KTVU_20160730_140000_KTVU_Mornings_Weekend_Edition",
+        "title": "KTVU Mornings Weekend Edition : KTVU : July 30, 2016 7:00am-10:01am PDT"
       },
       {
-        "identifier": "RUSSIA1_20261002_000000_Vesti",
-        "title": "Вести : RUSSIA1 : October 2, 2026 3:00am-3:30am MSK"
+        "identifier": "AlamedaSheriffsbeating2015Nov",
+        "title": "Alameda Sheriff's Deputies Lied in Reports About Beating of Stanislav Petrov"
       },
       {
-        "identifier": "RUSSIA24_20261115_032200_Vesti._Dezhurnaya_chast",
-        "title": "Вести. Дежурная часть : RUSSIA24 : November 15, 2026 6:22am-7:00am MSK"
+        "identifier": "KGO_20151127_000000_ABC7_News_400PM",
+        "title": "ABC7 News 4:00PM : KGO : November 26, 2015 4:00pm-5:01pm PST"
+      },
+      {
+        "identifier": "churches-and-monasteries-religious-tourism-in-veliko-tarnovo",
+        "title": "Churches And Monasteries Religious Tourism In Veliko Tarnovo"
       }
     ]
   }
