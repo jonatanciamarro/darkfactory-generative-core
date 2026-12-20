@@ -18,7 +18,6 @@ src/video/knowledge/*.json
 """
 
 from __future__ import annotations
-
 import json
 import logging
 import os
@@ -26,6 +25,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, ConfigDict
 
 try:
     import pypdf
@@ -34,21 +34,65 @@ except ImportError:
         import PyPDF2 as pypdf
     except ImportError:
         pypdf = None
-
 logger = logging.getLogger("darkfactory.video.knowledge_distiller")
-
-DEFAULT_BOOKS_DIR = Path(r"C:\Users\WDAGUtilityAccount\Downloads\Nova pasta\darkfactory\livros")
+DEFAULT_BOOKS_DIR = Path(
+    "C:\\Users\\WDAGUtilityAccount\\Downloads\\Nova pasta\\darkfactory\\livros"
+)
 KNOWLEDGE_STORE_DIR = Path(__file__).resolve().parent / "knowledge"
+
+
+# ---------------------------------------------------------------------------
+# Immutable domain DTO contracts (IMP-0013 / ADR-022)
+# ---------------------------------------------------------------------------
+
+
+class _FrozenDTO(BaseModel):
+    """Immutable, closed-contract base for the knowledge distiller DTOs."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class BookMetadata(_FrozenDTO):
+    """Metadata of one PDF book discovered in the knowledge library."""
+
+    filename: str
+    stem: str
+    pages: int
+    title: str
+    size_bytes: int
+    path: str
+
+
+class KnowledgeModules(_FrozenDTO):
+    """Canonical knowledge-vault module files by domain."""
+
+    editing: str
+    retention: str
+    storytelling: str
+    virality: str
+    growth: str
+
+
+class MasterKnowledgeIndex(_FrozenDTO):
+    """Typed contract for the unified knowledge-vault index artifact."""
+
+    version: str
+    system: str
+    source_directory: str
+    books_count: int
+    modules: KnowledgeModules
+    status: str
 
 
 @dataclass
 class DistilledBookSummary:
     """Resumo estruturado de um livro destilado para uso em código e agentes."""
+
     book_id: str
     filename: str
     title: str
     authors: List[str]
-    core_domain: str  # editing, storytelling, retention, virality, conversion, ai_systems
+    core_domain: str
     total_pages: int
     executive_principles: List[str]
     quantitative_rules: Dict[str, Any]
@@ -60,17 +104,18 @@ class DistilledBookSummary:
 class MasterKnowledgeDistiller:
     """Motor de extração, estruturação e consulta do conhecimento dos livros."""
 
-    def __init__(self, books_dir: Optional[Path] = None, output_dir: Optional[Path] = None):
+    def __init__(
+        self, books_dir: Optional[Path] = None, output_dir: Optional[Path] = None
+    ) -> None:
         self.books_dir = Path(books_dir) if books_dir else DEFAULT_BOOKS_DIR
         self.output_dir = Path(output_dir) if output_dir else KNOWLEDGE_STORE_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-    def scan_available_books(self) -> List[Dict[str, Any]]:
+    def scan_available_books(self) -> list[BookMetadata]:
         """Varre o diretório de livros e retorna metadados básicos."""
         if not self.books_dir.exists():
             logger.warning(f"Diretório de livros não encontrado: {self.books_dir}")
             return []
-
         pdf_files = sorted(list(self.books_dir.glob("*.pdf")))
         results = []
         for pdf in pdf_files:
@@ -79,15 +124,21 @@ class MasterKnowledgeDistiller:
                     continue
                 reader = pypdf.PdfReader(str(pdf))
                 pages_count = len(reader.pages)
-                title = reader.metadata.title if (reader.metadata and reader.metadata.title) else pdf.stem
-                results.append({
-                    "filename": pdf.name,
-                    "stem": pdf.stem,
-                    "pages": pages_count,
-                    "title": str(title),
-                    "size_bytes": pdf.stat().st_size,
-                    "path": str(pdf),
-                })
+                title = (
+                    reader.metadata.title
+                    if reader.metadata and reader.metadata.title
+                    else pdf.stem
+                )
+                results.append(
+                    BookMetadata(
+                        filename=pdf.name,
+                        stem=pdf.stem,
+                        pages=pages_count,
+                        title=str(title),
+                        size_bytes=pdf.stat().st_size,
+                        path=str(pdf),
+                    )
+                )
             except Exception as e:
                 logger.error(f"Erro ao ler PDF {pdf.name}: {e}")
         return results
@@ -98,51 +149,42 @@ class MasterKnowledgeDistiller:
         com as regras quantitativas, heurísticas de montagem e checklists de IA.
         """
         generated_files: Dict[str, Path] = {}
-
-        # 1. Walter Murch: Editing & Montagem
         murch_data = self._build_murch_knowledge()
         p1 = self._save_json("walter_murch_editing.json", murch_data)
         generated_files["walter_murch"] = p1
-
-        # 2. MrBeast Production Bible: Retenção & Pacing
         mrbeast_data = self._build_mrbeast_knowledge()
         p2 = self._save_json("mrbeast_production.json", mrbeast_data)
         generated_files["mrbeast"] = p2
-
-        # 3. Lisa Cron: Wired for Story (Neuro-Storytelling)
         cron_data = self._build_cron_knowledge()
         p3 = self._save_json("lisa_cron_story.json", cron_data)
         generated_files["lisa_cron"] = p3
-
-        # 4. Jonah Berger & Brendan Kane & Derek Thompson: Virality, STEPPS & MAYA
         viral_data = self._build_virality_knowledge()
         p4 = self._save_json("viral_retention_stepps.json", viral_data)
         generated_files["virality"] = p4
-
-        # 5. Derral Eves & Alex Hormozi: YouTube Formula & Audience Conversion
         growth_data = self._build_growth_knowledge()
         p5 = self._save_json("youtube_growth_packaging.json", growth_data)
         generated_files["growth"] = p5
-
-        # 6. Catálogo Master Unificado
-        master_index = {
-            "version": "1.0.0",
-            "system": "DarkFactory Knowledge Vault",
-            "source_directory": str(self.books_dir),
-            "books_count": len(self.scan_available_books()),
-            "modules": {
-                "editing": "walter_murch_editing.json",
-                "retention": "mrbeast_production.json",
-                "storytelling": "lisa_cron_story.json",
-                "virality": "viral_retention_stepps.json",
-                "growth": "youtube_growth_packaging.json",
-            },
-            "status": "ready",
-        }
-        p_index = self._save_json("master_knowledge_index.json", master_index)
+        master_index = MasterKnowledgeIndex(
+            version="1.0.0",
+            system="DarkFactory Knowledge Vault",
+            source_directory=str(self.books_dir),
+            books_count=len(self.scan_available_books()),
+            modules=KnowledgeModules(
+                editing="walter_murch_editing.json",
+                retention="mrbeast_production.json",
+                storytelling="lisa_cron_story.json",
+                virality="viral_retention_stepps.json",
+                growth="youtube_growth_packaging.json",
+            ),
+            status="ready",
+        )
+        p_index = self._save_json(
+            "master_knowledge_index.json", master_index.model_dump()
+        )
         generated_files["index"] = p_index
-
-        logger.info(f"Distilação de conhecimento concluída. {len(generated_files)} arquivos gerados.")
+        logger.info(
+            f"Distilação de conhecimento concluída. {len(generated_files)} arquivos gerados."
+        )
         return generated_files
 
     def _save_json(self, filename: str, data: Dict[str, Any]) -> Path:
@@ -152,10 +194,6 @@ class MasterKnowledgeDistiller:
             json.dump(data, f, indent=2, ensure_ascii=False)
         tmp_path.replace(target_path)
         return target_path
-
-    # =========================================================================
-    # CONSTRUTORES DE CONHECIMENTO CANÔNICO BASEADO NOS LIVROS REAIS
-    # =========================================================================
 
     def _build_murch_knowledge(self) -> Dict[str, Any]:
         """Walter Murch: In the Blink of an Eye & Suddenly Something Clicked."""
@@ -168,12 +206,30 @@ class MasterKnowledgeDistiller:
             "the_rule_of_six": {
                 "description": "Hierarquia inegociável de Walter Murch para decidir onde cortar. Se um corte violar um nível inferior para salvar um superior, o corte deve ser feito.",
                 "weights": {
-                    "emotion": {"weight_percent": 51.0, "criterion": "Fidelidade à emoção visceral do momento. O corte reflete o estado psicológico exato da cena?"},
-                    "story": {"weight_percent": 23.0, "criterion": "Avanço da história. Cada corte impulsiona o entendimento narrativo ou responde/cria uma dúvida?"},
-                    "rhythm": {"weight_percent": 10.0, "criterion": "Ritmo musical e cadência. O corte ocorre no pulso rítmico correto (compasso visual)?"},
-                    "eye_trace": {"weight_percent": 7.0, "criterion": "Rastreamento ocular. Onde o olho do espectador estava no Shot A vs onde ele deve pousar instantaneamente no Shot B?"},
-                    "two_dimensional_plane": {"weight_percent": 5.0, "criterion": "Gramática planar 2D. Respeito ao eixo de 180 graus e planos vetoriais da tela."},
-                    "three_dimensional_space": {"weight_percent": 4.0, "criterion": "Continuidade espacial física 3D real dos personagens/objetos."},
+                    "emotion": {
+                        "weight_percent": 51.0,
+                        "criterion": "Fidelidade à emoção visceral do momento. O corte reflete o estado psicológico exato da cena?",
+                    },
+                    "story": {
+                        "weight_percent": 23.0,
+                        "criterion": "Avanço da história. Cada corte impulsiona o entendimento narrativo ou responde/cria uma dúvida?",
+                    },
+                    "rhythm": {
+                        "weight_percent": 10.0,
+                        "criterion": "Ritmo musical e cadência. O corte ocorre no pulso rítmico correto (compasso visual)?",
+                    },
+                    "eye_trace": {
+                        "weight_percent": 7.0,
+                        "criterion": "Rastreamento ocular. Onde o olho do espectador estava no Shot A vs onde ele deve pousar instantaneamente no Shot B?",
+                    },
+                    "two_dimensional_plane": {
+                        "weight_percent": 5.0,
+                        "criterion": "Gramática planar 2D. Respeito ao eixo de 180 graus e planos vetoriais da tela.",
+                    },
+                    "three_dimensional_space": {
+                        "weight_percent": 4.0,
+                        "criterion": "Continuidade espacial física 3D real dos personagens/objetos.",
+                    },
                 },
             },
             "the_blink_theory": {
@@ -200,19 +256,30 @@ class MasterKnowledgeDistiller:
         """MrBeast: How To Succeed At MrBeast Production (Manual Interno Confidencial)."""
         return {
             "source_books": [
-                "How To Succeed At MrBeast Production (Internal MrBeast Production Manual)",
+                "How To Succeed At MrBeast Production (Internal MrBeast Production Manual)"
             ],
             "core_philosophy": "O espectador não é seu amigo; ele quer uma desculpa para clicar fora a cada segundo. Nosso trabalho é eliminar 100% de tempo morto e fornecer estímulos visuais e narrativos contínuos.",
             "first_minute_retention_law": {
                 "description": "O primeiro minuto determina 80% do sucesso do vídeo no algoritmo de recomendação do YouTube.",
                 "rules": [
-                    {"second_0_to_15": "Cumprir a promessa do título e da miniatura imediatamente. Zero introduções genéricas ou logotipos."},
-                    {"second_15_to_30": "Estabelecer a escala colossal ou o perigo iminente. Subir o valor percebido da aposta."},
-                    {"second_30_to_60": "Apresentar a mecânica ou a primeira grande virada. Garantir que o espectador entenda o que está em jogo."},
-                    {"second_60_rehook": "Re-ancorar a premissa central exatamente em 0:50 a 1:10 para evitar a queda comum de 1 minuto."},
+                    {
+                        "second_0_to_15": "Cumprir a promessa do título e da miniatura imediatamente. Zero introduções genéricas ou logotipos."
+                    },
+                    {
+                        "second_15_to_30": "Estabelecer a escala colossal ou o perigo iminente. Subir o valor percebido da aposta."
+                    },
+                    {
+                        "second_30_to_60": "Apresentar a mecânica ou a primeira grande virada. Garantir que o espectador entenda o que está em jogo."
+                    },
+                    {
+                        "second_60_rehook": "Re-ancorar a premissa central exatamente em 0:50 a 1:10 para evitar a queda comum de 1 minuto."
+                    },
                 ],
                 "max_shot_duration_first_60s": 4.2,
-                "stimulus_density_per_minute": {"min_visual_changes": 12, "recommended": 15},
+                "stimulus_density_per_minute": {
+                    "min_visual_changes": 12,
+                    "recommended": 15,
+                },
             },
             "golden_production_rules": [
                 "Zero Dead Air: Se não adiciona tensão, informação crucial ou humor/dramatismo, corte imediatamente.",
@@ -229,7 +296,11 @@ class MasterKnowledgeDistiller:
                 "pacing_target_first_minute_msl": 3.2,
                 "rehook_timestamp_range": [50.0, 70.0],
                 "banned_phrases": [
-                    "em conclusão", "para resumir", "obrigado por assistir", "no próximo vídeo", "espero que tenham gostado",
+                    "em conclusão",
+                    "para resumir",
+                    "obrigado por assistir",
+                    "no próximo vídeo",
+                    "espero que tenham gostado",
                 ],
             },
         }
@@ -238,7 +309,7 @@ class MasterKnowledgeDistiller:
         """Lisa Cron: Wired for Story (The Writer's Guide to Using Brain Science to Hook Readers)."""
         return {
             "source_books": [
-                "Wired for Story: The Writer's Guide to Using Brain Science to Hook Readers (Lisa Cron)",
+                "Wired for Story: The Writer's Guide to Using Brain Science to Hook Readers (Lisa Cron)"
             ],
             "core_philosophy": "O cérebro humano não processa histórias para entretenimento passivo; evoluímos histórias como simulações biológicas de sobrevivência. Se a história não ativar os mecanismos neurais de antecipação e resolução de perigo, o cérebro se desliga.",
             "neuroscience_principles": {
@@ -347,16 +418,19 @@ class MasterKnowledgeDistiller:
 
 def main():
     """Ponto de entrada CLI para executar a destilação de conhecimento."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+    )
     distiller = MasterKnowledgeDistiller()
     books = distiller.scan_available_books()
     print(f"\n[DarkFactory] Varredura de Livros: {len(books)} PDFs encontrados.")
     for b in books:
-        print(f"  • {b['filename']} ({b['pages']} págs)")
-
+        print(f"  • {b.filename} ({b.pages} págs)")
     print("\n[DarkFactory] Iniciando extração e síntese canônica...")
     outputs = distiller.distill_all_and_save()
-    print(f"\n[DarkFactory] Concluído com sucesso! {len(outputs)} bases de conhecimento salvas em:")
+    print(
+        f"\n[DarkFactory] Concluído com sucesso! {len(outputs)} bases de conhecimento salvas em:"
+    )
     for k, p in outputs.items():
         print(f"  [{k}] -> {p.name}")
 
