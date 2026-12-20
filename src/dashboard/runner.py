@@ -16,7 +16,9 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, AsyncGenerator, Dict, List, Optional
+from typing import AsyncGenerator, Dict, List, Optional
+
+from . import schemas
 
 logger = logging.getLogger("DarkFactoryRunner")
 
@@ -91,13 +93,15 @@ def terminate_task(task_name: str) -> bool:
     return False
 
 
-def _run_cmd_background(task_name: str, cmd: List[str], cwd: Optional[Path] = None) -> None:
+def _run_cmd_background(
+    task_name: str, cmd: List[str], cwd: Optional[Path] = None
+) -> None:
     """Internal target for threading to spawn and monitor process output."""
     broadcast_log(f"🚀 Spawning [{task_name}]: {' '.join(cmd)}", "INFO")
     _task_meta[task_name] = {
         "command": cmd,
         "started_at": datetime.datetime.now().isoformat(),
-        "status": "running"
+        "status": "running",
     }
 
     try:
@@ -114,7 +118,7 @@ def _run_cmd_background(task_name: str, cmd: List[str], cwd: Optional[Path] = No
             encoding="utf-8",
             errors="replace",
             bufsize=1,
-            env=env
+            env=env,
         )
         _running_tasks[task_name] = proc
 
@@ -142,11 +146,16 @@ def _run_cmd_background(task_name: str, cmd: List[str], cwd: Optional[Path] = No
         _running_tasks.pop(task_name, None)
 
 
-def execute_topic_production(topic: str, dry_run: bool = False) -> Dict[str, Any]:
+def execute_topic_production(
+    topic: str, dry_run: bool = False
+) -> schemas.OperationResult:
     """Launches full episode production cycle for a chosen topic."""
     task_name = "full_production_cycle"
     if is_task_running(task_name):
-        return {"status": "error", "message": "A production cycle is already in progress."}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.ERROR,
+            message="A production cycle is already in progress.",
+        )
 
     # Use run_pilot_pipeline or daemon cycle
     script_path = BASE_DIR / "run_pilot_pipeline.py"
@@ -161,14 +170,21 @@ def execute_topic_production(topic: str, dry_run: bool = False) -> Dict[str, Any
 
     t = threading.Thread(target=_run_cmd_background, args=(task_name, cmd), daemon=True)
     t.start()
-    return {"status": "started", "task_name": task_name, "topic": topic}
+    return schemas.OperationResult(
+        status=schemas.OperationStatus.STARTED,
+        task_name=task_name,
+        topic=topic,
+    )
 
 
-def execute_phase(phase: int, topic: Optional[str] = None) -> Dict[str, Any]:
+def execute_phase(phase: int, topic: Optional[str] = None) -> schemas.OperationResult:
     """Executes a single modular pipeline phase via the canonical orchestrator."""
     task_name = f"phase_{phase}_execution"
     if is_task_running(task_name):
-        return {"status": "error", "message": f"Phase {phase} is already executing."}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.ERROR,
+            message=f"Phase {phase} is already executing.",
+        )
 
     default_topic = topic or "1983 Soviet nuclear false alarm incident"
     script_path = BASE_DIR / "run_pilot_pipeline.py"
@@ -182,81 +198,152 @@ def execute_phase(phase: int, topic: Optional[str] = None) -> Dict[str, Any]:
     }
     target_phase = phase_map.get(phase)
     if not target_phase:
-        return {"status": "error", "message": f"Invalid phase {phase}"}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.ERROR,
+            message=f"Invalid phase {phase}",
+        )
 
     if script_path.exists():
-        cmd = [PYTHON_EXE, str(script_path), "--phase", target_phase, "--topic", default_topic]
+        cmd = [
+            PYTHON_EXE,
+            str(script_path),
+            "--phase",
+            target_phase,
+            "--topic",
+            default_topic,
+        ]
     else:
         # Fallback to direct script invocation if pipeline script missing
         if phase == 1:
-            cmd = [PYTHON_EXE, str(SRC_DIR / "research_engine.py"), "--topic", default_topic]
+            cmd = [
+                PYTHON_EXE,
+                str(SRC_DIR / "research_engine.py"),
+                "--topic",
+                default_topic,
+            ]
         elif phase == 2:
-            cmd = [PYTHON_EXE, str(SRC_DIR / "nolan_director.py"), "--topic", default_topic]
+            cmd = [
+                PYTHON_EXE,
+                str(SRC_DIR / "nolan_director.py"),
+                "--topic",
+                default_topic,
+            ]
         elif phase == 3:
             cmd = [PYTHON_EXE, str(SRC_DIR / "render_pilot_video.py")]
         elif phase == 4:
             cmd = [PYTHON_EXE, str(SRC_DIR / "audio_mixer_master.py")]
         elif phase == 5:
-            cmd = [PYTHON_EXE, str(SRC_DIR / "youtube_algorithm_booster.py"), "--topic", default_topic]
+            cmd = [
+                PYTHON_EXE,
+                str(SRC_DIR / "youtube_algorithm_booster.py"),
+                "--topic",
+                default_topic,
+            ]
 
     t = threading.Thread(target=_run_cmd_background, args=(task_name, cmd), daemon=True)
     t.start()
-    return {"status": "started", "task_name": task_name, "phase": phase}
+    return schemas.OperationResult(
+        status=schemas.OperationStatus.STARTED,
+        task_name=task_name,
+        phase=phase,
+    )
 
 
-def control_daemon(action: str) -> Dict[str, Any]:
+def control_daemon(action: str) -> schemas.OperationResult:
     """Controls the 24/7 background supervisor daemon."""
     task_name = "supervisor_daemon_24_7"
 
     if action == "start":
         if is_task_running(task_name):
-            return {"status": "already_running", "message": "Daemon 24/7 is already active."}
+            return schemas.OperationResult(
+                status=schemas.OperationStatus.ALREADY_RUNNING,
+                message="Daemon 24/7 is already active.",
+            )
         cmd = [PYTHON_EXE, str(SRC_DIR / "daemon_darkfactory.py")]
-        t = threading.Thread(target=_run_cmd_background, args=(task_name, cmd), daemon=True)
+        t = threading.Thread(
+            target=_run_cmd_background, args=(task_name, cmd), daemon=True
+        )
         t.start()
-        return {"status": "started", "message": "Daemon 24/7 launched in continuous mode."}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.STARTED,
+            message="Daemon 24/7 launched in continuous mode.",
+        )
 
     elif action == "stop":
         if not is_task_running(task_name):
-            return {"status": "not_running", "message": "Daemon 24/7 is not currently running."}
+            return schemas.OperationResult(
+                status=schemas.OperationStatus.NOT_RUNNING,
+                message="Daemon 24/7 is not currently running.",
+            )
         success = terminate_task(task_name)
-        return {"status": "stopped" if success else "failed", "message": "Daemon termination requested."}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.STOPPED
+            if success
+            else schemas.OperationStatus.FAILED,
+            message="Daemon termination requested.",
+        )
 
     elif action == "run_once":
         if is_task_running(task_name):
-            return {"status": "error", "message": "Daemon is already running."}
+            return schemas.OperationResult(
+                status=schemas.OperationStatus.ERROR,
+                message="Daemon is already running.",
+            )
         cmd = [PYTHON_EXE, str(SRC_DIR / "daemon_darkfactory.py"), "--once"]
-        t = threading.Thread(target=_run_cmd_background, args=(task_name, cmd), daemon=True)
+        t = threading.Thread(
+            target=_run_cmd_background, args=(task_name, cmd), daemon=True
+        )
         t.start()
-        return {"status": "started", "message": "Daemon single-cycle execution started."}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.STARTED,
+            message="Daemon single-cycle execution started.",
+        )
 
-    return {"status": "error", "message": f"Unknown action: {action}"}
+    return schemas.OperationResult(
+        status=schemas.OperationStatus.ERROR,
+        message=f"Unknown action: {action}",
+    )
 
 
 async def run_narration_task(
     script: str,
     emotion: Optional[str] = None,
     speed: float = 1.0,
-) -> Dict[str, Any]:
+) -> schemas.NarrationTaskResult:
     """Starts CosyVoice Account 4 narration generation in a background thread."""
     import uuid
 
     task_name = f"narration-{uuid.uuid4().hex[:8]}"
-    cmd = [PYTHON_EXE, "-m", "src.factory.runninghub_bot", "--account", "4", "--script", script]
+    cmd = [
+        PYTHON_EXE,
+        "-m",
+        "src.factory.runninghub_bot",
+        "--account",
+        "4",
+        "--script",
+        script,
+    ]
     if emotion:
         cmd.extend(["--emotion", emotion])
     if speed != 1.0:
         cmd.extend(["--speed", str(speed)])
     t = threading.Thread(target=_run_cmd_background, args=(task_name, cmd), daemon=True)
     t.start()
-    return {"success": True, "message": "CosyVoice narration task started", "task_id": task_name}
+    return schemas.NarrationTaskResult(
+        success=True,
+        message="CosyVoice narration task started",
+        task_id=task_name,
+    )
 
 
-def launch_auth_login(target: str = "all") -> Dict[str, Any]:
+def launch_auth_login(target: str = "all") -> schemas.OperationResult:
     """Launches headful browser login window for the operator on their desktop."""
     task_name = f"auth_gate_login_{target}"
     if is_task_running(task_name):
-        return {"status": "already_running", "message": f"Login interativo ({target}) já está em execução no desktop."}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.ALREADY_RUNNING,
+            message=f"Login interativo ({target}) já está em execução no desktop.",
+        )
 
     flag = "--login-all"
     if target in ("flow", "google"):
@@ -267,7 +354,10 @@ def launch_auth_login(target: str = "all") -> Dict[str, Any]:
         flag = "--login-flowmusic"
 
     auth_script = SRC_DIR / "auth_gate.py"
-    broadcast_log(f"🔑 [AUTH GATE] Abrindo janela de login interativa ({target}) no desktop...", "ACTION")
+    broadcast_log(
+        f"🔑 [AUTH GATE] Abrindo janela de login interativa ({target}) no desktop...",
+        "ACTION",
+    )
 
     # In Windows environment, spawn visible desktop console window natively.
     # CREATE_NEW_CONSOLE opens a new visible terminal; we invoke Python
@@ -288,20 +378,25 @@ def launch_auth_login(target: str = "all") -> Dict[str, Any]:
                 "status": "running",
                 "target": target,
             }
-            broadcast_log("✅ Janela do navegador Chromium e console abertos no desktop do operador.", "SUCCESS")
-            return {
-                "status": "started",
-                "target": target,
-                "message": "Janela do navegador aberta no seu computador. Faça seu login na janela e a sessão será salva automaticamente.",
-            }
+            broadcast_log(
+                "✅ Janela do navegador Chromium e console abertos no desktop do operador.",
+                "SUCCESS",
+            )
+            return schemas.OperationResult(
+                status=schemas.OperationStatus.STARTED,
+                target=target,
+                message="Janela do navegador aberta no seu computador. Faça seu login na janela e a sessão será salva automaticamente.",
+            )
         except Exception as exc:
-            broadcast_log(f"Aviso ao abrir janela visível ({exc}). Usando thread padrão.", "WARN")
+            broadcast_log(
+                f"Aviso ao abrir janela visível ({exc}). Usando thread padrão.", "WARN"
+            )
 
     cmd = [PYTHON_EXE, str(auth_script), flag]
     t = threading.Thread(target=_run_cmd_background, args=(task_name, cmd), daemon=True)
     t.start()
-    return {
-        "status": "started",
-        "target": target,
-        "message": "Processo de login iniciado.",
-    }
+    return schemas.OperationResult(
+        status=schemas.OperationStatus.STARTED,
+        target=target,
+        message="Processo de login iniciado.",
+    )

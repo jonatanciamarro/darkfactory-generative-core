@@ -2,56 +2,214 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from enum import Enum
+from typing import Any, Dict, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _FrozenDTO(BaseModel):
+    """Immutable, closed-contract base for dashboard response DTOs (IMP-0013)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
 
 class TopicTriggerRequest(BaseModel):
     """Payload to trigger an autonomous production cycle on a given historical topic."""
+
     topic: str = Field(..., min_length=3, description="Historical topic or mystery")
-    dry_run: bool = Field(default=False, description="Simulate without real GPU/API costs")
-    narrative_style: str = Field(default="nolan_crosscut", description="Narrative pacing archetype")
+    dry_run: bool = Field(
+        default=False, description="Simulate without real GPU/API costs"
+    )
+    narrative_style: str = Field(
+        default="nolan_crosscut", description="Narrative pacing archetype"
+    )
 
 
 class ApprovalActionRequest(BaseModel):
     """Payload to approve or quarantine a documentary in the 1-Click queue."""
+
     video_id: str = Field(..., description="Episode/Video identifier")
-    action: str = Field(..., description="'publish_unlisted' | 'publish_public' | 'reject_quarantine'")
-    quarantine_notes: Optional[str] = Field(default=None, description="Reason if quarantined")
-    selected_thumbnail: Optional[str] = Field(default="variant_a", description="Selected A/B/C thumbnail variant")
+    action: str = Field(
+        ..., description="'publish_unlisted' | 'publish_public' | 'reject_quarantine'"
+    )
+    quarantine_notes: Optional[str] = Field(
+        default=None, description="Reason if quarantined"
+    )
+    selected_thumbnail: Optional[str] = Field(
+        default="variant_a", description="Selected A/B/C thumbnail variant"
+    )
 
 
 class PhaseRunRequest(BaseModel):
     """Payload to trigger a single modular pipeline phase."""
-    phase: int = Field(..., ge=1, le=5, description="Phase number (1: Research, 2: Script, 3: Video, 4: Audio, 5: SEO/Pub)")
+
+    phase: int = Field(
+        ...,
+        ge=1,
+        le=5,
+        description="Phase number (1: Research, 2: Script, 3: Video, 4: Audio, 5: SEO/Pub)",
+    )
     topic: Optional[str] = Field(default=None, description="Topic override")
-    options: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Additional phase flags")
+    options: Optional[Dict[str, Any]] = Field(
+        default_factory=dict, description="Additional phase flags"
+    )
 
 
 class DaemonControlRequest(BaseModel):
     """Payload to control the 24/7 autonomous supervisor daemon."""
+
     action: str = Field(..., description="'start' | 'stop' | 'restart' | 'run_once'")
 
 
 class ScreenplaySaveRequest(BaseModel):
     """Payload to manually edit or update a screenplay script."""
+
     topic: str
     screenplay_data: Dict[str, Any]
 
 
 class AuthLoginRequest(BaseModel):
     """Payload to trigger interactive headful login for AI platforms."""
-    target: str = Field(default="all", description="'all' | 'flow' | 'runninghub' | 'flowmusic'")
+
+    target: str = Field(
+        default="all", description="'all' | 'flow' | 'runninghub' | 'flowmusic'"
+    )
 
 
 class TopicGenerateRequest(BaseModel):
     """Payload to request automatically generated compliant topics."""
-    category: Optional[str] = Field(default=None, description="Optional category filter")
-    count: int = Field(default=4, ge=1, le=12, description="Number of suggestions to return")
-    seed_concept: Optional[str] = Field(default=None, description="Optional custom keyword to generate from")
+
+    category: Optional[str] = Field(
+        default=None, description="Optional category filter"
+    )
+    count: int = Field(
+        default=4, ge=1, le=12, description="Number of suggestions to return"
+    )
+    seed_concept: Optional[str] = Field(
+        default=None, description="Optional custom keyword to generate from"
+    )
 
 
 class PipelineResetRequest(BaseModel):
     """Payload for resetting pipeline data."""
-    include_scripts: bool = Field(default=True, description="Whether to also purge JSON scripts in scripts/")
 
+    include_scripts: bool = Field(
+        default=True, description="Whether to also purge JSON scripts in scripts/"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Response contracts (IMP-0013): frozen, closed and JSON-compatible with the SPA
+# ---------------------------------------------------------------------------
+
+
+class AuthEngineStatus(_FrozenDTO):
+    """Authentication/readiness snapshot of one AI platform."""
+
+    name: str
+    authenticated: bool
+    session_file: str
+    url: str
+    status_label: str
+
+
+class AuthStatusResponse(_FrozenDTO):
+    """Persistent pre-flight authentication report for the three AI platforms."""
+
+    google_flow: AuthEngineStatus
+    runninghub: AuthEngineStatus
+    flowmusic: AuthEngineStatus
+    all_authenticated: bool
+    preflight_gate_status: Literal["READY", "PENDING_LOGIN"]
+
+
+class OperationStatus(str, Enum):
+    """Closed set of terminal states for dashboard operations."""
+
+    STARTED = "started"
+    ALREADY_RUNNING = "already_running"
+    NOT_RUNNING = "not_running"
+    STOPPED = "stopped"
+    FAILED = "failed"
+    ERROR = "error"
+    SAVED = "saved"
+    QUARANTINED = "quarantined"
+    SUCCESS = "success"
+
+
+class OperationResult(_FrozenDTO):
+    """Contract returned by dashboard operation endpoints."""
+
+    status: OperationStatus
+    message: str = ""
+    task_name: str | None = None
+    topic: str | None = None
+    phase: int | None = None
+    target: str | None = None
+    file: str | None = None
+    action: str | None = None
+    video_id: str | None = None
+
+
+class NarrationTaskResult(_FrozenDTO):
+    """Contract returned when a background narration task is enqueued."""
+
+    success: bool
+    message: str
+    task_id: str
+
+
+class FlowQuotaStatus(_FrozenDTO):
+    """Google Flow generation quota snapshot."""
+
+    omni_used: int
+    omni_limit: int
+    veo_used: int
+    veo_limit: int
+    status: str
+
+
+class GoldenStandardStatus(_FrozenDTO):
+    """Telemetry of one canonical production standard."""
+
+    name: str
+    desc: str
+    status: str
+    active: bool
+    badge_color: str
+
+
+class GoldenStandardsReport(_FrozenDTO):
+    """The six canonical production standards."""
+
+    standard_1_auth: GoldenStandardStatus
+    standard_2_dual_shot: GoldenStandardStatus
+    standard_3_cosyvoice: GoldenStandardStatus
+    standard_4_flowmusic: GoldenStandardStatus
+    standard_5_cc0_foley: GoldenStandardStatus
+    standard_6_rh_gpu_saver: GoldenStandardStatus
+
+
+class KpiSnapshot(_FrozenDTO):
+    """Typed cockpit KPIs returned by ``readers.get_kpis``."""
+
+    total_productions: int
+    completed_episodes: int
+    pending_approvals: int
+    quarantined_count: int
+    scripts_count: int
+    green_dollar_rate: float
+    daemon_status: str
+    daemon_last_heartbeat: str | None = None
+    current_topic: str | None = None
+    google_flow_quota: FlowQuotaStatus
+    auth_status: AuthStatusResponse
+    golden_standards: GoldenStandardsReport
+
+
+class CockpitStatusResponse(_FrozenDTO):
+    """Boundary contract of the ``/api/status`` cockpit endpoint."""
+
+    kpis: KpiSnapshot
+    active_tasks: dict[str, dict[str, Any]]

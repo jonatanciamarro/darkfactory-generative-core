@@ -19,7 +19,12 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 
 from . import readers, runner, schemas
@@ -44,7 +49,9 @@ DATA_DIR = BASE_DIR / "data"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifecycle manager for startup telemetry and graceful shutdown."""
-    runner.broadcast_log("🎬 DarkFactory Cinema Dashboard starting on http://localhost:8502", "SYSTEM")
+    runner.broadcast_log(
+        "🎬 DarkFactory Cinema Dashboard starting on http://localhost:8502", "SYSTEM"
+    )
     yield
     runner.broadcast_log("🛑 DarkFactory Cinema Dashboard shutting down.", "SYSTEM")
     for task_name in list(runner._running_tasks.keys()):
@@ -72,15 +79,23 @@ app.add_middleware(
 async def dashboard_access_token_middleware(request: Request, call_next):
     """Enforce optional Bearer / X-Dashboard-Token auth on mutable API routes."""
     expected_token = (os.getenv("DASHBOARD_ACCESS_TOKEN") or "").strip()
-    if expected_token and request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/"):
+    if (
+        expected_token
+        and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and request.url.path.startswith("/api/")
+    ):
         auth_header = request.headers.get("Authorization", "").strip()
-        bearer_token = auth_header[7:].strip() if auth_header[:7].lower() == "bearer " else ""
+        bearer_token = (
+            auth_header[7:].strip() if auth_header[:7].lower() == "bearer " else ""
+        )
         header_token = request.headers.get("X-Dashboard-Token", "").strip()
         supplied = bearer_token or header_token
         if not supplied or not hmac.compare_digest(supplied, expected_token):
             return JSONResponse(
                 status_code=401,
-                content={"detail": "Unauthorized: invalid or missing dashboard access token"},
+                content={
+                    "detail": "Unauthorized: invalid or missing dashboard access token"
+                },
             )
     return await call_next(request)
 
@@ -93,6 +108,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 # ── SPA Entry Point ──────────────────────────────────
 
+
 @app.get("/", response_class=HTMLResponse)
 async def serve_index():
     """Serves the Single Page Application."""
@@ -104,8 +120,9 @@ async def serve_index():
 
 # ── Cockpit Status & Telemetry ────────────────────────
 
+
 @app.get("/api/status")
-async def get_status():
+async def get_status() -> schemas.CockpitStatusResponse:
     """Full system telemetry: KPIs, daemon state, quota, and active tasks."""
     kpis = readers.get_kpis()
     active_tasks = {
@@ -120,14 +137,17 @@ async def get_status():
 
 # ── Pre-Flight Authentication & AI Accounts Gate ──────
 
+
 @app.get("/api/auth/status")
-async def get_auth_status_endpoint():
+async def get_auth_status_endpoint() -> schemas.AuthStatusResponse:
     """Returns persistent auth status for Google Flow and RunningHub."""
     return readers.get_auth_status()
 
 
 @app.post("/api/auth/login")
-async def trigger_auth_login_endpoint(req: Optional[schemas.AuthLoginRequest] = None):
+async def trigger_auth_login_endpoint(
+    req: Optional[schemas.AuthLoginRequest] = None,
+) -> schemas.OperationResult:
     """Triggers the headful browser window on the operator's desktop for 1-time login."""
     target = req.target if req else "all"
     res = runner.launch_auth_login(target=target)
@@ -136,6 +156,7 @@ async def trigger_auth_login_endpoint(req: Optional[schemas.AuthLoginRequest] = 
 
 # ── Screenplay & Nolan Director ───────────────────────
 
+
 @app.get("/api/screenplays")
 async def list_screenplays():
     """Retrieves all generated Nolan screenplays and research dossiers."""
@@ -143,20 +164,28 @@ async def list_screenplays():
 
 
 @app.post("/api/screenplay")
-async def save_screenplay(req: schemas.ScreenplaySaveRequest):
+async def save_screenplay(
+    req: schemas.ScreenplaySaveRequest,
+) -> schemas.OperationResult:
     """Saves or updates a screenplay JSON file atomically."""
-    target_file = DATA_DIR / "scripts" / f"nolan_{req.topic.lower().replace(' ', '_')[:30]}.json"
+    target_file = (
+        DATA_DIR / "scripts" / f"nolan_{req.topic.lower().replace(' ', '_')[:30]}.json"
+    )
     target_file.parent.mkdir(parents=True, exist_ok=True)
     import json
+
     tmp = target_file.with_suffix(f".tmp.{os.getpid()}")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(req.screenplay_data, f, indent=2, ensure_ascii=False)
     tmp.replace(target_file)
     runner.broadcast_log(f"💾 Screenplay for '{req.topic}' saved successfully.", "INFO")
-    return {"status": "saved", "file": target_file.name}
+    return schemas.OperationResult(
+        status=schemas.OperationStatus.SAVED, file=target_file.name
+    )
 
 
 # ── Visual Queues & Prompts ───────────────────────────
+
 
 @app.get("/api/visual-queues")
 async def list_visual_queues():
@@ -166,6 +195,7 @@ async def list_visual_queues():
 
 # ── Sound Lab & Audio Library ─────────────────────────
 
+
 @app.get("/api/audio-library")
 async def list_audio_library():
     """Groups available stems (Voice, OST Lyria, Foley, Master) for Web Audio mixer."""
@@ -174,6 +204,7 @@ async def list_audio_library():
 
 # ── 1-Click Approval Queue & Lançamento ───────────────
 
+
 @app.get("/api/approval-queue")
 async def list_approval_queue():
     """Lists ready documentaries with A/B/C thumbnails, SEO package, and Green Dollar pre-flight."""
@@ -181,52 +212,82 @@ async def list_approval_queue():
 
 
 @app.post("/api/approval-action")
-async def handle_approval_action(req: schemas.ApprovalActionRequest):
+async def handle_approval_action(
+    req: schemas.ApprovalActionRequest,
+) -> schemas.OperationResult:
     """Executes publication decision: Unlisted, Public, or Quarantine."""
     daemon_state = readers.read_daemon_state()
     queue = daemon_state.get("pending_approval_queue", [])
 
     if req.action == "publish_unlisted":
-        runner.broadcast_log(f"🚀 Publishing episode '{req.video_id}' as UNLISTED on YouTube...", "ACTION")
+        runner.broadcast_log(
+            f"🚀 Publishing episode '{req.video_id}' as UNLISTED on YouTube...",
+            "ACTION",
+        )
         # Update state
-        daemon_state["completed_episodes"].append({
-            "video_id": req.video_id,
-            "published_at": str(os.path.getmtime(DATA_DIR / "output")),
-            "visibility": "unlisted",
-            "selected_thumbnail": req.selected_thumbnail
-        })
+        daemon_state["completed_episodes"].append(
+            {
+                "video_id": req.video_id,
+                "published_at": str(os.path.getmtime(DATA_DIR / "output")),
+                "visibility": "unlisted",
+                "selected_thumbnail": req.selected_thumbnail,
+            }
+        )
         if req.video_id in queue:
             queue.remove(req.video_id)
         readers.save_daemon_state(daemon_state)
-        return {"status": "success", "action": "published_unlisted", "video_id": req.video_id}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.SUCCESS,
+            action="published_unlisted",
+            video_id=req.video_id,
+        )
 
     elif req.action == "publish_public":
-        runner.broadcast_log(f"🌟 Publishing episode '{req.video_id}' as PUBLIC on YouTube!", "ACTION")
-        daemon_state["completed_episodes"].append({
-            "video_id": req.video_id,
-            "visibility": "public",
-            "selected_thumbnail": req.selected_thumbnail
-        })
+        runner.broadcast_log(
+            f"🌟 Publishing episode '{req.video_id}' as PUBLIC on YouTube!", "ACTION"
+        )
+        daemon_state["completed_episodes"].append(
+            {
+                "video_id": req.video_id,
+                "visibility": "public",
+                "selected_thumbnail": req.selected_thumbnail,
+            }
+        )
         if req.video_id in queue:
             queue.remove(req.video_id)
         readers.save_daemon_state(daemon_state)
-        return {"status": "success", "action": "published_public", "video_id": req.video_id}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.SUCCESS,
+            action="published_public",
+            video_id=req.video_id,
+        )
 
     elif req.action == "reject_quarantine":
-        runner.broadcast_log(f"⚠️ Moving '{req.video_id}' to Quarantine. Notes: {req.quarantine_notes}", "WARN")
+        runner.broadcast_log(
+            f"⚠️ Moving '{req.video_id}' to Quarantine. Notes: {req.quarantine_notes}",
+            "WARN",
+        )
         q_dir = DATA_DIR / "quarantine" / f"rejected_{req.video_id}"
         q_dir.mkdir(parents=True, exist_ok=True)
         import json
+
         with open(q_dir / "quarantine_report.json", "w", encoding="utf-8") as f:
-            json.dump({
-                "video_id": req.video_id,
-                "reason": req.quarantine_notes or "Rejected by human reviewer via Dashboard",
-                "timestamp": str(os.path.getmtime(q_dir))
-            }, f, indent=2)
+            json.dump(
+                {
+                    "video_id": req.video_id,
+                    "reason": req.quarantine_notes
+                    or "Rejected by human reviewer via Dashboard",
+                    "timestamp": str(os.path.getmtime(q_dir)),
+                },
+                f,
+                indent=2,
+            )
         if req.video_id in queue:
             queue.remove(req.video_id)
         readers.save_daemon_state(daemon_state)
-        return {"status": "quarantined", "video_id": req.video_id}
+        return schemas.OperationResult(
+            status=schemas.OperationStatus.QUARANTINED, video_id=req.video_id
+        )
 
     raise HTTPException(status_code=400, detail=f"Unknown action: {req.action}")
 
@@ -269,11 +330,14 @@ async def download_package(video_id: str):
     return StreamingResponse(
         zip_buffer,
         media_type="application/zip",
-        headers={"Content-Disposition": f"attachment; filename=darkfactory_{video_id}_package.zip"}
+        headers={
+            "Content-Disposition": f"attachment; filename=darkfactory_{video_id}_package.zip"
+        },
     )
 
 
 # ── Quarantine & Discard Inspection ───────────────────
+
 
 @app.get("/api/quarantine")
 async def list_quarantine():
@@ -283,8 +347,9 @@ async def list_quarantine():
 
 # ── Modular Execution & Daemon Control ────────────────
 
+
 @app.post("/api/run-phase")
-async def run_phase(req: schemas.PhaseRunRequest):
+async def run_phase(req: schemas.PhaseRunRequest) -> schemas.OperationResult:
     """Executes an individual pipeline phase."""
     res = runner.execute_phase(req.phase, req.topic)
     return res
@@ -292,16 +357,14 @@ async def run_phase(req: schemas.PhaseRunRequest):
 
 # ── YouTube-Compliant Topic Generator (15-30 min) ─────
 
+
 @app.get("/api/topics/suggestions")
 async def get_topic_suggestions(category: Optional[str] = None, count: int = 4):
     """Retrieves curated and categorized YouTube-compliant documentary themes for 15-30 min."""
     engine = TopicGeneratorEngine()
     categories = engine.get_categories()
     topics = engine.get_batch(count=count, category=category)
-    return {
-        "categories": categories,
-        "topics": [t.to_dict() for t in topics]
-    }
+    return {"categories": categories, "topics": [t.to_dict() for t in topics]}
 
 
 @app.post("/api/topics/generate")
@@ -310,15 +373,9 @@ async def generate_topics_endpoint(req: schemas.TopicGenerateRequest):
     engine = TopicGeneratorEngine()
     if req.seed_concept:
         blueprint = engine.generate_procedural_suggestion(req.seed_concept)
-        return {
-            "topics": [blueprint.to_dict()],
-            "source": "procedural"
-        }
+        return {"topics": [blueprint.to_dict()], "source": "procedural"}
     topics = engine.get_batch(count=req.count, category=req.category)
-    return {
-        "topics": [t.to_dict() for t in topics],
-        "source": "canonical_batch"
-    }
+    return {"topics": [t.to_dict() for t in topics], "source": "canonical_batch"}
 
 
 @app.post("/api/topics/validate")
@@ -330,20 +387,21 @@ async def validate_topic_endpoint(payload: dict):
 
 
 @app.post("/api/trigger-topic")
-async def trigger_topic(req: schemas.TopicTriggerRequest):
+async def trigger_topic(req: schemas.TopicTriggerRequest) -> schemas.OperationResult:
     """Initiates a full autonomous production cycle on a given topic."""
     res = runner.execute_topic_production(req.topic, dry_run=req.dry_run)
     return res
 
 
 @app.post("/api/daemon-control")
-async def daemon_control(req: schemas.DaemonControlRequest):
+async def daemon_control(req: schemas.DaemonControlRequest) -> schemas.OperationResult:
     """Controls the 24/7 background supervisor daemon."""
     res = runner.control_daemon(req.action)
     return res
 
 
 # ── Real-Time SSE Log Streaming ───────────────────────
+
 
 @app.get("/api/stream-logs")
 async def stream_logs():
@@ -355,11 +413,12 @@ async def stream_logs():
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
-        }
+        },
     )
 
 
 # ── Media Serving Endpoints ───────────────────────────
+
 
 @app.get("/api/media/audio/{filename}")
 async def serve_audio(filename: str):
@@ -412,11 +471,15 @@ async def serve_broll(filename: str):
 
 # ── Asset Management & Pipeline Cleanup ───────────────
 
+
 @app.delete("/api/episodes/{video_id}")
 async def delete_episode(video_id: str):
     """Safely deletes all assets and state for an episode."""
     res = readers.delete_episode_data(video_id)
-    runner.broadcast_log(f"🗑️ Deleted episode dataset for '{video_id}' ({res.get('count', 0)} files removed)", "ACTION")
+    runner.broadcast_log(
+        f"🗑️ Deleted episode dataset for '{video_id}' ({res.get('count', 0)} files removed)",
+        "ACTION",
+    )
     return res
 
 
@@ -425,7 +488,10 @@ async def reset_pipeline(req: Optional[schemas.PipelineResetRequest] = None):
     """Safely purges generated pipeline files and resets daemon state."""
     include_scripts = req.include_scripts if req is not None else True
     res = readers.reset_pipeline_data(include_scripts=include_scripts)
-    runner.broadcast_log(f"🔄 Pipeline data reset complete (include_scripts={include_scripts}, {res.get('deleted_count', 0)} items purged).", "ACTION")
+    runner.broadcast_log(
+        f"🔄 Pipeline data reset complete (include_scripts={include_scripts}, {res.get('deleted_count', 0)} items purged).",
+        "ACTION",
+    )
     return res
 
 
@@ -434,9 +500,14 @@ async def delete_asset(category: str, filename: str):
     """Safely deletes an individual asset file or directory."""
     res = readers.delete_single_asset(category, filename)
     if res.get("status") == "error":
-        raise HTTPException(status_code=400, detail=res.get("message", "Error deleting asset"))
+        raise HTTPException(
+            status_code=400, detail=res.get("message", "Error deleting asset")
+        )
     if res.get("status") == "not_found":
-        raise HTTPException(status_code=404, detail=res.get("message", "Asset not found"))
-    runner.broadcast_log(f"🗑️ Deleted asset '{filename}' in category '{category}'", "ACTION")
+        raise HTTPException(
+            status_code=404, detail=res.get("message", "Asset not found")
+        )
+    runner.broadcast_log(
+        f"🗑️ Deleted asset '{filename}' in category '{category}'", "ACTION"
+    )
     return res
-
