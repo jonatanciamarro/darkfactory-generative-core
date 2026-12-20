@@ -157,6 +157,38 @@ class KeyMomentsJsonLd(_FrozenDTO):
     has_part: list[dict[str, Any]] = Field(alias="hasPart")
 
 
+class OutroAudit(_FrozenDTO):
+    """Seamless outro validation result."""
+
+    exit_cues_detected: list[str]
+    has_retention_risk: bool
+    seamless_bridge_injected: str
+    remediated_script_outro: str
+    rule: str
+
+
+class SeriesPlaylistMetadata(_FrozenDTO):
+    """Official series playlist metadata."""
+
+    series_id: str
+    series_title: str
+    is_official_series: bool
+    episode_position: int
+    total_episodes: int
+    next_episode_hook: str
+    youtube_studio_setting: str
+    algorithmic_benefit: str
+
+
+class CodecReadinessAudit(_FrozenDTO):
+    """YouTube codec allocation readiness."""
+
+    resolution: str
+    is_4k_or_1440p: bool
+    allocated_youtube_codec: str
+    recommendation: str
+
+
 class YouTubeAlgorithmBooster:
     """Orchestrates advanced distribution and algorithm-pleasing features for YouTube."""
 
@@ -884,7 +916,7 @@ class YouTubeAlgorithmBooster:
         script_text: str,
         next_episode_title: str = "The Next Classified Dossier",
         next_episode_hook: str = "Click here to uncover what happened three years later in the Arctic.",
-    ) -> dict[str, Any]:
+    ) -> OutroAudit:
         """Detects and eliminates exit cues ('in conclusion', 'thanks for watching') that cause a 30-50% retention drop.
 
         Enforces the seamless handoff (Binge Bridge) directly into the next episode.
@@ -916,15 +948,15 @@ class YouTubeAlgorithmBooster:
         cleaned_script = re.sub("\\s{2,}", " ", cleaned_script).strip()
         seamless_bridge = f"\n\n[SEAMLESS BINGE BRIDGE]: While this file was buried in official archives, what researchers uncovered next was far more terrifying: {next_episode_hook} [TRIGGER END-SCREEN CARD: {next_episode_title}]"
         has_retention_risk = len(found_exit_cues) > 0
-        return {
-            "exit_cues_detected": found_exit_cues,
-            "has_retention_risk": has_retention_risk,
-            "seamless_bridge_injected": seamless_bridge,
-            "remediated_script_outro": cleaned_script + seamless_bridge
+        return OutroAudit(
+            exit_cues_detected=found_exit_cues,
+            has_retention_risk=has_retention_risk,
+            seamless_bridge_injected=seamless_bridge,
+            remediated_script_outro=cleaned_script + seamless_bridge
             if has_retention_risk
             else cleaned_script,
-            "rule": "Never signal the end of the video; hand off seamlessly to the next episode in the same breath.",
-        }
+            rule="Never signal the end of the video; hand off seamlessly to the next episode in the same breath.",
+        )
 
     def generate_official_series_playlist_metadata(
         self,
@@ -933,26 +965,26 @@ class YouTubeAlgorithmBooster:
         episode_index: int = 1,
         total_episodes: int = 5,
         next_episode_hook: str = "",
-    ) -> dict[str, Any]:
+    ) -> SeriesPlaylistMetadata:
         """Generates metadata for YouTube's 'Set as official series for this playlist' setting.
 
         Locks the recommendation algorithm to suggest the next episodic installment in Up Next/Autoplay.
         """
-        return {
-            "series_id": series_id,
-            "series_title": series_title,
-            "is_official_series": True,
-            "episode_position": episode_index,
-            "total_episodes": total_episodes,
-            "next_episode_hook": next_episode_hook
+        return SeriesPlaylistMetadata(
+            series_id=series_id,
+            series_title=series_title,
+            is_official_series=True,
+            episode_position=episode_index,
+            total_episodes=total_episodes,
+            next_episode_hook=next_episode_hook
             or f"Episode {episode_index + 1} of {series_title}",
-            "youtube_studio_setting": "Playlists -> Playlist Settings -> Set as official series for this playlist = ON",
-            "algorithmic_benefit": "Suggested Videos & Up Next priority locking; extended binge session watch time attribution",
-        }
+            youtube_studio_setting="Playlists -> Playlist Settings -> Set as official series for this playlist = ON",
+            algorithmic_benefit="Suggested Videos & Up Next priority locking; extended binge session watch time attribution",
+        )
 
     def verify_youtube_codec_readiness(
         self, width: int = 3840, height: int = 2160, video_path: Path | None = None
-    ) -> dict[str, Any]:
+    ) -> CodecReadinessAudit:
         """Verifies if the video meets the 1440p/4K threshold to force YouTube VP09/AV01 codec allocation."""
         if video_path and video_path.exists():
             try:
@@ -986,12 +1018,12 @@ class YouTubeAlgorithmBooster:
             if is_4k_or_1440p
             else "AVC1 (Warning: Macroblocking / Shadow Crush)"
         )
-        return {
-            "resolution": f"{width}x{height}",
-            "is_4k_or_1440p": is_4k_or_1440p,
-            "allocated_youtube_codec": expected_codec,
-            "recommendation": "Master and upload in 4K UHD (3840x2160) to avoid dark shadow banding and preserve film grain.",
-        }
+        return CodecReadinessAudit(
+            resolution=f"{width}x{height}",
+            is_4k_or_1440p=is_4k_or_1440p,
+            allocated_youtube_codec=expected_codec,
+            recommendation="Master and upload in 4K UHD (3840x2160) to avoid dark shadow banding and preserve film grain.",
+        )
 
     def generate_triple_thumbnail_package(
         self, base_thumb: Path | None
@@ -1111,9 +1143,9 @@ class YouTubeAlgorithmBooster:
             "multilingual_audio_tracks": audio_tracks,
             "interactive_elements": cards_blueprint,
             "thumbnail_ab_test_package": thumb_variants,
-            "official_series_playlist": series_playlist_metadata,
-            "seamless_outro_validation": seamless_outro_check,
-            "codec_readiness_guard": codec_check,
+            "official_series_playlist": series_playlist_metadata.model_dump(),
+            "seamless_outro_validation": seamless_outro_check.model_dump(),
+            "codec_readiness_guard": codec_check.model_dump(),
             "pinned_engagement_comment": pinned_comment,
             "community_tab_poll": community_poll.model_dump(),
             "shorts_distribution": {

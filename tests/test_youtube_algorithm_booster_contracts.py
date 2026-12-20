@@ -7,8 +7,11 @@ returned as bare dicts. These tests go GREEN once the frozen DTOs exist.
 from __future__ import annotations
 
 from src.youtube_algorithm_booster import (
+    CodecReadinessAudit,
     CommunityPostBlueprint,
     KeyMomentsJsonLd,
+    OutroAudit,
+    SeriesPlaylistMetadata,
     YouTubeAlgorithmBooster,
 )
 
@@ -47,3 +50,16 @@ def test_key_moments_json_ld_returns_typed_dto() -> None:
     assert len(dumped["hasPart"]) == 2
     assert dumped["hasPart"][0]["startOffset"] == 0
     assert dumped["hasPart"][0]["endOffset"] == 60
+
+
+def test_mirrored_audits_return_typed_contracts() -> None:
+    booster = YouTubeAlgorithmBooster()
+
+    assert isinstance(
+        booster.validate_and_enforce_seamless_outro("In conclusion."), OutroAudit
+    )
+    assert isinstance(
+        booster.generate_official_series_playlist_metadata("s1", "Series"),
+        SeriesPlaylistMetadata,
+    )
+    assert isinstance(booster.verify_youtube_codec_readiness(), CodecReadinessAudit)

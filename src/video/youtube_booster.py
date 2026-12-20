@@ -230,12 +230,15 @@ class YouTubeAlgorithmBoosterBridge:
     ) -> OutroAudit:
         """Detects and eliminates exit cues ('in conclusion', 'thanks for watching') that cause a 30-50% retention drop."""
         if self.df_booster:
+            delegated = self.df_booster.validate_and_enforce_seamless_outro(
+                script_text=script_text,
+                next_episode_title=next_episode_title,
+                next_episode_hook=next_episode_hook,
+            )
             return OutroAudit.model_validate(
-                self.df_booster.validate_and_enforce_seamless_outro(
-                    script_text=script_text,
-                    next_episode_title=next_episode_title,
-                    next_episode_hook=next_episode_hook,
-                )
+                delegated.model_dump()
+                if isinstance(delegated, BaseModel)
+                else delegated
             )
         banned_phrases = [
             "\\bin conclusion\\b",
@@ -274,14 +277,17 @@ class YouTubeAlgorithmBoosterBridge:
     ) -> SeriesPlaylistMetadata:
         """Generates metadata for YouTube's 'Set as official series for this playlist' setting."""
         if self.df_booster:
+            delegated = self.df_booster.generate_official_series_playlist_metadata(
+                series_id=series_id,
+                series_title=series_title,
+                episode_index=episode_index,
+                total_episodes=total_episodes,
+                next_episode_hook=next_episode_hook,
+            )
             return SeriesPlaylistMetadata.model_validate(
-                self.df_booster.generate_official_series_playlist_metadata(
-                    series_id=series_id,
-                    series_title=series_title,
-                    episode_index=episode_index,
-                    total_episodes=total_episodes,
-                    next_episode_hook=next_episode_hook,
-                )
+                delegated.model_dump()
+                if isinstance(delegated, BaseModel)
+                else delegated
             )
         return SeriesPlaylistMetadata(
             series_id=series_id,
@@ -300,10 +306,13 @@ class YouTubeAlgorithmBoosterBridge:
     ) -> CodecReadinessAudit:
         """Verifies if the video meets the 1440p/4K threshold to force YouTube VP09/AV01 codec allocation."""
         if self.df_booster:
+            delegated = self.df_booster.verify_youtube_codec_readiness(
+                width=width, height=height, video_path=video_path
+            )
             return CodecReadinessAudit.model_validate(
-                self.df_booster.verify_youtube_codec_readiness(
-                    width=width, height=height, video_path=video_path
-                )
+                delegated.model_dump()
+                if isinstance(delegated, BaseModel)
+                else delegated
             )
         is_4k = width >= 2560 and height >= 1440 or (width >= 3840 and height >= 2160)
         return CodecReadinessAudit(
