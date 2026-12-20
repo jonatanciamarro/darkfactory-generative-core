@@ -123,9 +123,7 @@ def test_build_master_youtube_package(tmp_path):
 
 
 def test_cli_runner_integration(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "src.video.youtube_booster.YOUTUBE_PACKAGES_DIR", tmp_path
-    )
+    monkeypatch.setattr("src.video.youtube_booster.YOUTUBE_PACKAGES_DIR", tmp_path)
     out_file = run_youtube_booster_cli(
         title="Test CLI Episode",
         description="CLI Description for test.",
@@ -151,12 +149,12 @@ def test_parse_retention_csv_extracts_dropoffs_and_peaks():
     bridge = YouTubeAlgorithmBoosterBridge()
     report = bridge.parse_retention_csv(csv_data)
 
-    assert report["sample_count"] == 7
-    assert report["hook_30s_retention_pct"] == pytest.approx(82.5)
-    assert report["avg_retention_pct"] > 70.0
-    assert len(report["dropoff_events"]) >= 2
-    assert any(d["timestamp_sec"] == 60 for d in report["dropoff_events"])
-    assert len(report["peak_windows"]) >= 1
+    assert report.sample_count == 7
+    assert report.hook_30s_retention_pct == pytest.approx(82.5)
+    assert report.avg_retention_pct > 70.0
+    assert len(report.dropoff_events) >= 2
+    assert any(d.timestamp_sec == 60 for d in report.dropoff_events)
+    assert len(report.peak_windows) >= 1
 
 
 def test_lint_title_thumbnail_pair_flags_overlap_and_rewards_complementarity():
@@ -168,19 +166,19 @@ def test_lint_title_thumbnail_pair_flags_overlap_and_rewards_complementarity():
         title="The Secret Operation That Changed Everything In Berlin",
         thumbnail_text="The Secret Operation Changed Everything Berlin",
     )
-    assert bad["passed"] is False
-    assert bad["overlap_ratio"] >= 0.5
-    assert bad["thumbnail_word_count"] > 4
-    assert len(bad["issues"]) >= 1
+    assert bad.passed is False
+    assert bad.overlap_ratio >= 0.5
+    assert bad.thumbnail_word_count > 4
+    assert len(bad.issues) >= 1
 
     good = bridge.lint_title_thumbnail_pair(
         title="The Forgotten 1961 Berlin Tunnel Protocol",
         thumbnail_text="LEAKED BLUEPRINT",
     )
-    assert good["passed"] is True
-    assert good["overlap_ratio"] == 0.0
-    assert good["thumbnail_word_count"] == 2
-    assert good["score"] >= 80.0
+    assert good.passed is True
+    assert good.overlap_ratio == 0.0
+    assert good.thumbnail_word_count == 2
+    assert good.score >= 80.0
 
 
 def test_validate_youtube_chapters_rules():
@@ -190,13 +188,13 @@ def test_validate_youtube_chapters_rules():
 
     valid_block = "00:00 Declassified Hook\n01:25 The Hidden Subway Shaft\n04:10 Midnight Discovery"
     ok = bridge.validate_youtube_chapters(valid_block, total_duration_sec=360.0)
-    assert ok["valid"] is True
-    assert ok["chapter_count"] == 3
+    assert ok.valid is True
+    assert ok.chapter_count == 3
 
     invalid_no_zero = "00:15 Late Start\n01:00 Middle\n02:00 End"
     bad = bridge.validate_youtube_chapters(invalid_no_zero, total_duration_sec=360.0)
-    assert bad["valid"] is False
-    assert any("00:00" in err for err in bad["errors"])
+    assert bad.valid is False
+    assert any("00:00" in err for err in bad.errors)
 
 
 def test_extract_shorts_candidates_returns_15_to_58s_windows():
@@ -204,11 +202,28 @@ def test_extract_shorts_candidates_returns_15_to_58s_windows():
 
     bridge = YouTubeAlgorithmBoosterBridge()
     segments = [
-        {"start_sec": 10.0, "end_sec": 55.0, "tension_score": 0.94, "label": "Vault Breach"},
-        {"start_sec": 90.0, "end_sec": 120.0, "tension_score": 0.72, "label": "Microfilm Clue"},
-        {"start_sec": 180.0, "end_sec": 225.0, "tension_score": 0.89, "label": "Submarine Intercept"},
+        {
+            "start_sec": 10.0,
+            "end_sec": 55.0,
+            "tension_score": 0.94,
+            "label": "Vault Breach",
+        },
+        {
+            "start_sec": 90.0,
+            "end_sec": 120.0,
+            "tension_score": 0.72,
+            "label": "Microfilm Clue",
+        },
+        {
+            "start_sec": 180.0,
+            "end_sec": 225.0,
+            "tension_score": 0.89,
+            "label": "Submarine Intercept",
+        },
     ]
-    shorts = bridge.extract_shorts_candidates(timeline_segments=segments, total_duration_sec=260.0, max_candidates=2)
+    shorts = bridge.extract_shorts_candidates(
+        timeline_segments=segments, total_duration_sec=260.0, max_candidates=2
+    )
     assert len(shorts) == 2
     assert shorts[0]["duration_sec"] <= 58.0
     assert shorts[0]["duration_sec"] >= 15.0
