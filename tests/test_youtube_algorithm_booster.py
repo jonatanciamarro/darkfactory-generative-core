@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Unit tests for DarkFactory YouTube Algorithm & Distribution Optimizer."""
+
 import json
 import sys
 from pathlib import Path
@@ -41,7 +42,17 @@ def test_multilingual_localizations_generation():
     for lang, meta in localizations.items():
         assert len(meta["title"]) <= 100
         assert len(meta["description"]) <= 5000
-        assert any(keyword in meta["description"] for keyword in ["RECREACIÓN", "RECONSTITUIÇÃO", "REKONSTRUKTION", "歴史アーカイブ再現", "역사적 아카이브 재구성", "历史档案还原"])
+        assert any(
+            keyword in meta["description"]
+            for keyword in [
+                "RECREACIÓN",
+                "RECONSTITUIÇÃO",
+                "REKONSTRUKTION",
+                "歴史アーカイブ再現",
+                "역사적 아카이브 재구성",
+                "历史档案还原",
+            ]
+        )
 
 
 def test_multilingual_subtitles_generation(tmp_path):
@@ -54,7 +65,9 @@ def test_multilingual_subtitles_generation(tmp_path):
     )
 
     out_subs = tmp_path / "subs_out"
-    tracks = booster.generate_multilingual_subtitles(base_srt_file=dummy_srt, output_dir=out_subs)
+    tracks = booster.generate_multilingual_subtitles(
+        base_srt_file=dummy_srt, output_dir=out_subs
+    )
 
     assert "en" in tracks
     assert "es" in tracks
@@ -115,7 +128,9 @@ def test_build_complete_algorithm_package(tmp_path):
     booster = YouTubeAlgorithmBooster(booster_dir=pkg_dir)
 
     dummy_srt = tmp_path / "sample.srt"
-    dummy_srt.write_text("1\n00:00:00,000 --> 00:00:02,000\nHello world\n", encoding="utf-8")
+    dummy_srt.write_text(
+        "1\n00:00:00,000 --> 00:00:02,000\nHello world\n", encoding="utf-8"
+    )
 
     package = booster.build_complete_algorithm_package(
         project_id="pilot_test",
@@ -129,7 +144,10 @@ def test_build_complete_algorithm_package(tmp_path):
     assert package["algorithm_score"] >= 95
     assert "localizations" in package
     assert "subtitles_tracks" in package
-    assert package["shorts_related_video_link"]["target_master_video_id"] == "yt_test_id_999"
+    assert (
+        package["shorts_related_video_link"]["target_master_video_id"]
+        == "yt_test_id_999"
+    )
 
     saved_pkg_file = pkg_dir / "pilot_test_algorithm_package.json"
     assert saved_pkg_file.exists()
@@ -207,24 +225,32 @@ def test_multilingual_dubbing_manifest(tmp_path):
 
 def test_pinned_engagement_comment():
     booster = YouTubeAlgorithmBooster()
-    comment_en = booster.generate_pinned_engagement_comment("test_proj", "The 1983 Soviet Glitch", "en")
+    comment_en = booster.generate_pinned_engagement_comment(
+        "test_proj", "The 1983 Soviet Glitch", "en"
+    )
     assert "HISTORICAL DILEMMA" in comment_en
     assert "Subscribe to DarkFactory" in comment_en
 
-    comment_pt = booster.generate_pinned_engagement_comment("test_proj", "The 1983 Soviet Glitch", "pt-BR")
+    comment_pt = booster.generate_pinned_engagement_comment(
+        "test_proj", "The 1983 Soviet Glitch", "pt-BR"
+    )
     assert "DILEMA HISTÓRICO" in comment_pt
     assert "Tenente-Coronel Petrov" in comment_pt
 
-    comment_ja = booster.generate_pinned_engagement_comment("test_proj", "The 1983 Soviet Glitch", "ja")
+    comment_ja = booster.generate_pinned_engagement_comment(
+        "test_proj", "The 1983 Soviet Glitch", "ja"
+    )
     assert "ペトロフ中佐" in comment_ja
 
 
 def test_community_post_blueprint():
     booster = YouTubeAlgorithmBooster()
-    poll = booster.generate_community_post_blueprint("test_proj", "The 1983 Soviet Glitch")
-    assert poll["poll_type"] == "INTERACTIVE_DEBATE_POLL"
-    assert len(poll["options"]) == 4
-    assert any("Petrov" in opt for opt in poll["options"])
+    poll = booster.generate_community_post_blueprint(
+        "test_proj", "The 1983 Soviet Glitch"
+    )
+    assert poll.poll_type == "INTERACTIVE_DEBATE_POLL"
+    assert len(poll.options) == 4
+    assert any("Petrov" in opt for opt in poll.options)
 
 
 def test_top_hashtags():
@@ -249,10 +275,10 @@ def test_google_search_key_moments_json_ld():
         chapters=chapters,
         video_url="https://youtu.be/test_key_moments",
     )
-    assert json_ld["@type"] == "VideoObject"
-    assert len(json_ld["hasPart"]) == len(chapters)
-    assert json_ld["hasPart"][0]["@type"] == "Clip"
-    assert json_ld["hasPart"][0]["startOffset"] == 0
+    assert json_ld.type == "VideoObject"
+    assert len(json_ld.has_part) == len(chapters)
+    assert json_ld.has_part[0]["@type"] == "Clip"
+    assert json_ld.has_part[0]["startOffset"] == 0
 
 
 def test_seamless_outro_validation():
@@ -290,4 +316,3 @@ def test_codec_readiness_check():
     res_1080p = booster.verify_youtube_codec_readiness(width=1920, height=1080)
     assert res_1080p["is_4k_or_1440p"] is False
     assert "AVC1" in res_1080p["allocated_youtube_codec"]
-
