@@ -129,10 +129,10 @@ async def get_status() -> schemas.CockpitStatusResponse:
         name: runner._task_meta.get(name, {"status": "running"})
         for name in runner._running_tasks.keys()
     }
-    return {
-        "kpis": kpis,
-        "active_tasks": active_tasks,
-    }
+    return schemas.CockpitStatusResponse(
+        kpis=kpis,
+        active_tasks=active_tasks,
+    )
 
 
 # ── Pre-Flight Authentication & AI Accounts Gate ──────
@@ -217,7 +217,7 @@ async def handle_approval_action(
 ) -> schemas.OperationResult:
     """Executes publication decision: Unlisted, Public, or Quarantine."""
     daemon_state = readers.read_daemon_state()
-    queue = daemon_state.get("pending_approval_queue", [])
+    queue = daemon_state.pending_approval_queue
 
     if req.action == "publish_unlisted":
         runner.broadcast_log(
@@ -225,7 +225,7 @@ async def handle_approval_action(
             "ACTION",
         )
         # Update state
-        daemon_state["completed_episodes"].append(
+        daemon_state.completed_episodes.append(
             {
                 "video_id": req.video_id,
                 "published_at": str(os.path.getmtime(DATA_DIR / "output")),
@@ -246,7 +246,7 @@ async def handle_approval_action(
         runner.broadcast_log(
             f"🌟 Publishing episode '{req.video_id}' as PUBLIC on YouTube!", "ACTION"
         )
-        daemon_state["completed_episodes"].append(
+        daemon_state.completed_episodes.append(
             {
                 "video_id": req.video_id,
                 "visibility": "public",
@@ -359,31 +359,46 @@ async def run_phase(req: schemas.PhaseRunRequest) -> schemas.OperationResult:
 
 
 @app.get("/api/topics/suggestions")
-async def get_topic_suggestions(category: Optional[str] = None, count: int = 4):
+async def get_topic_suggestions(
+    category: Optional[str] = None, count: int = 4
+) -> schemas.TopicBatchResponse:
     """Retrieves curated and categorized YouTube-compliant documentary themes for 15-30 min."""
     engine = TopicGeneratorEngine()
     categories = engine.get_categories()
     topics = engine.get_batch(count=count, category=category)
-    return {"categories": categories, "topics": [t.to_dict() for t in topics]}
+    return schemas.TopicBatchResponse(
+        categories=[schemas.TopicCategory.model_validate(c) for c in categories],
+        topics=[schemas.TopicSuggestion.model_validate(t.to_dict()) for t in topics],
+    )
 
 
 @app.post("/api/topics/generate")
-async def generate_topics_endpoint(req: schemas.TopicGenerateRequest):
+async def generate_topics_endpoint(
+    req: schemas.TopicGenerateRequest,
+) -> schemas.TopicGenerationResponse:
     """Generates a fresh batch of compliant topics or a procedural suggestion from a seed concept."""
     engine = TopicGeneratorEngine()
     if req.seed_concept:
         blueprint = engine.generate_procedural_suggestion(req.seed_concept)
-        return {"topics": [blueprint.to_dict()], "source": "procedural"}
+        return schemas.TopicGenerationResponse(
+            topics=[schemas.TopicSuggestion.model_validate(blueprint.to_dict())],
+            source="procedural",
+        )
     topics = engine.get_batch(count=req.count, category=req.category)
-    return {"topics": [t.to_dict() for t in topics], "source": "canonical_batch"}
+    return schemas.TopicGenerationResponse(
+        topics=[schemas.TopicSuggestion.model_validate(t.to_dict()) for t in topics],
+        source="canonical_batch",
+    )
 
 
 @app.post("/api/topics/validate")
-async def validate_topic_endpoint(payload: dict):
+async def validate_topic_endpoint(payload: dict) -> schemas.TopicComplianceReport:
     """Validates custom topic text against YouTube Advertiser-Friendly Guidelines (EDSA)."""
     topic_text = payload.get("topic", "")
     engine = TopicGeneratorEngine()
-    return engine.validate_topic_compliance(topic_text)
+    return schemas.TopicComplianceReport.model_validate(
+        engine.validate_topic_compliance(topic_text)
+    )
 
 
 @app.post("/api/trigger-topic")
@@ -489,7 +504,7 @@ async def reset_pipeline(req: Optional[schemas.PipelineResetRequest] = None):
     include_scripts = req.include_scripts if req is not None else True
     res = readers.reset_pipeline_data(include_scripts=include_scripts)
     runner.broadcast_log(
-        f"🔄 Pipeline data reset complete (include_scripts={include_scripts}, {res.get('deleted_count', 0)} items purged).",
+        f"🔄 Pipeline data reset complete (include_scripts={include_scripts}, {res.deleted_count} items purged).",
         "ACTION",
     )
     return res
