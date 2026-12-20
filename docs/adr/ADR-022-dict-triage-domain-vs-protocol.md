@@ -1,6 +1,6 @@
 # ADR-022: Triagem de `dict`s Remanescentes — Domínio vs. Protocolo/Wire
 
-- **Status**: Aceito e implementado (slice `voice_router` entregue em 2026-12-20, PR #27; próximos alvos: `knowledge_distiller`, bridge `self_certification`/`edsa_framing`, `multilingual_subtitles`)
+- **Status**: Aceito e implementado (slices `voice_router` no PR #27 e `knowledge_distiller` no PR #28, 2026-12-20; próximo alvo: bridge `self_certification`/`edsa_framing`)
 - **Data**: 2026-12-20
 - **Autores / Decisores**: Corp-Pipeline Orchestrator (architect) + Operador
 - **Ticket / Contexto**: `IMP-0013` (continuação após 6 slices mergeados)
