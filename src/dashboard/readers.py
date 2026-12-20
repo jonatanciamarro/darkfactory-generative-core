@@ -15,6 +15,8 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
+from . import schemas
+
 logger = logging.getLogger("DarkFactoryReaders")
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -68,7 +70,7 @@ def read_daemon_state() -> Dict[str, Any]:
     }
 
 
-def get_auth_status() -> Dict[str, Any]:
+def get_auth_status() -> schemas.AuthStatusResponse:
     """Returns persistent auth status for Google Flow and RunningHub."""
     flow_dir = BASE_DIR / "chrome_session" / "google_flow"
     flow_state = flow_dir / "storage_state.json"
@@ -79,7 +81,8 @@ def get_auth_status() -> Dict[str, Any]:
                 state_data = json.load(f)
             cookies = state_data.get("cookies", [])
             flow_ok = any(
-                c.get("name") in ("SID", "__Secure-1PSID", "__Secure-3PSID") and "google" in c.get("domain", "")
+                c.get("name") in ("SID", "__Secure-1PSID", "__Secure-3PSID")
+                and "google" in c.get("domain", "")
                 for c in cookies
             )
         except Exception:
@@ -97,7 +100,8 @@ def get_auth_status() -> Dict[str, Any]:
                 state_data = json.load(f)
             cookies = state_data.get("cookies", [])
             rh_ok = any(
-                "runninghub" in c.get("domain", "").lower() or "token" in c.get("name", "").lower()
+                "runninghub" in c.get("domain", "").lower()
+                or "token" in c.get("name", "").lower()
                 for c in cookies
             )
         except Exception:
@@ -117,7 +121,12 @@ def get_auth_status() -> Dict[str, Any]:
                 state_data = json.load(f)
             cookies = state_data.get("cookies", [])
             fm_ok = any(
-                "flowmusic" in c.get("domain", "").lower() and ("token" in c.get("name", "").lower() or "auth" in c.get("name", "").lower() or "session" in c.get("name", "").lower())
+                "flowmusic" in c.get("domain", "").lower()
+                and (
+                    "token" in c.get("name", "").lower()
+                    or "auth" in c.get("name", "").lower()
+                    or "session" in c.get("name", "").lower()
+                )
                 for c in cookies
             )
             if not fm_ok:
@@ -137,31 +146,33 @@ def get_auth_status() -> Dict[str, Any]:
     elif (fm_dir / "Default").exists():
         fm_ok = True
 
-    return {
-        "google_flow": {
-            "name": "Google Flow (Veo 3.1 & Omni Flash 1.2)",
-            "authenticated": flow_ok,
-            "session_file": str(flow_state),
-            "url": "https://flow.google.com",
-            "status_label": "AUTENTICADO" if flow_ok else "REQUER LOGIN",
-        },
-        "runninghub": {
-            "name": "RunningHub (CosyVoice, MiniMax H3, MiniMax Music)",
-            "authenticated": rh_ok,
-            "session_file": str(rh_state),
-            "url": "https://www.runninghub.ai",
-            "status_label": "AUTENTICADO" if rh_ok else "REQUER LOGIN",
-        },
-        "flowmusic": {
-            "name": "Flow Music (Hans Zimmer & Lyria OST)",
-            "authenticated": fm_ok,
-            "session_file": str(fm_state),
-            "url": "https://www.flowmusic.app",
-            "status_label": "AUTENTICADO" if fm_ok else "REQUER LOGIN",
-        },
-        "all_authenticated": flow_ok and rh_ok and fm_ok,
-        "preflight_gate_status": "READY" if (flow_ok and rh_ok and fm_ok) else "PENDING_LOGIN",
-    }
+    return schemas.AuthStatusResponse(
+        google_flow=schemas.AuthEngineStatus(
+            name="Google Flow (Veo 3.1 & Omni Flash 1.2)",
+            authenticated=flow_ok,
+            session_file=str(flow_state),
+            url="https://flow.google.com",
+            status_label="AUTENTICADO" if flow_ok else "REQUER LOGIN",
+        ),
+        runninghub=schemas.AuthEngineStatus(
+            name="RunningHub (CosyVoice, MiniMax H3, MiniMax Music)",
+            authenticated=rh_ok,
+            session_file=str(rh_state),
+            url="https://www.runninghub.ai",
+            status_label="AUTENTICADO" if rh_ok else "REQUER LOGIN",
+        ),
+        flowmusic=schemas.AuthEngineStatus(
+            name="Flow Music (Hans Zimmer & Lyria OST)",
+            authenticated=fm_ok,
+            session_file=str(fm_state),
+            url="https://www.flowmusic.app",
+            status_label="AUTENTICADO" if fm_ok else "REQUER LOGIN",
+        ),
+        all_authenticated=flow_ok and rh_ok and fm_ok,
+        preflight_gate_status="READY"
+        if (flow_ok and rh_ok and fm_ok)
+        else "PENDING_LOGIN",
+    )
 
 
 def save_daemon_state(state: Dict[str, Any]) -> None:
@@ -174,29 +185,41 @@ def save_daemon_state(state: Dict[str, Any]) -> None:
     tmp_path.replace(DAEMON_STATE_FILE)
 
 
-def get_kpis() -> Dict[str, Any]:
+def get_kpis() -> schemas.KpiSnapshot:
     """Calculates top-level cockpit KPIs."""
     daemon_state = read_daemon_state()
-    
+
     # Count outputs
     videos = list(OUTPUT_DIR.glob("*.mp4")) if OUTPUT_DIR.exists() else []
     completed_count = len(videos)
-    
+
     # Scripts count
     scripts = list(SCRIPTS_DIR.glob("*.json")) if SCRIPTS_DIR.exists() else []
-    
+
     # Quarantines
-    quarantined = [p for p in QUARANTINE_DIR.iterdir() if p.is_dir()] if QUARANTINE_DIR.exists() else []
-    
+    quarantined = (
+        [p for p in QUARANTINE_DIR.iterdir() if p.is_dir()]
+        if QUARANTINE_DIR.exists()
+        else []
+    )
+
     # Green Dollar Manifests
-    certs = list(PROCESSED_DIR.glob("*self_certification*.json")) if PROCESSED_DIR.exists() else []
+    certs = (
+        list(PROCESSED_DIR.glob("*self_certification*.json"))
+        if PROCESSED_DIR.exists()
+        else []
+    )
     green_dollar_count = 0
     for c in certs:
         data = _read_json_safe(c)
         if data and data.get("self_certification_score", 0) >= 90:
             green_dollar_count += 1
-    
-    green_rate = 100.0 if not certs else round((green_dollar_count / max(1, len(certs))) * 100, 1)
+
+    green_rate = (
+        100.0
+        if not certs
+        else round((green_dollar_count / max(1, len(certs))) * 100, 1)
+    )
 
     pending_queue = daemon_state.get("pending_approval_queue", [])
     if not pending_queue and completed_count > 0:
@@ -204,73 +227,77 @@ def get_kpis() -> Dict[str, Any]:
         pending_queue = [v.stem for v in videos]
 
     auth_info = get_auth_status()
-    all_auth = bool(auth_info.get("all_authenticated"))
+    all_auth = auth_info.all_authenticated
 
-    golden_standards = {
-        "standard_1_auth": {
-            "name": "1. Pré-Autenticação Obrigatória",
-            "desc": "Google Flow + RunningHub + Flow Music",
-            "status": "LIBERADO" if all_auth else "REQUER LOGIN",
-            "active": all_auth,
-            "badge_color": "#30D158" if all_auth else "#FF9F0A",
-        },
-        "standard_2_dual_shot": {
-            "name": "2. Dual-Shot Veo 3.1 & Omni Flash",
-            "desc": "Shot A Drama + Shot B Macro (Fallback: RunningHub MiniMax H3)",
-            "status": "ATIVO",
-            "active": True,
-            "badge_color": "#30D158",
-        },
-        "standard_3_cosyvoice": {
-            "name": "3. Narração CosyVoice 3",
-            "desc": "CosyVoice 3 (Fallback: Kokoro-82M com Narrator Lock)",
-            "status": "ATIVO",
-            "active": True,
-            "badge_color": "#30D158",
-        },
-        "standard_4_flowmusic": {
-            "name": "4. Trilha Flow Music Zimmer/Lyria",
-            "desc": "Flow Music (Fallback: MiniMax Music 3)",
-            "status": "ATIVO",
-            "active": True,
-            "badge_color": "#30D158",
-        },
-        "standard_5_cc0_foley": {
-            "name": "5. Sound Design & Foley CC0",
-            "desc": "Biblioteca CC0 Curada Gratuita + Alinhamento Temporal",
-            "status": "ATIVO",
-            "active": True,
-            "badge_color": "#30D158",
-        },
-        "standard_6_rh_gpu_saver": {
-            "name": "6. GPU Saver RunningHub",
-            "desc": "Cancelamento Instantâneo Pós-Download (Economia 100%)",
-            "status": "ATIVO",
-            "active": True,
-            "badge_color": "#30D158",
-        },
-    }
+    golden_standards = schemas.GoldenStandardsReport.model_validate(
+        {
+            "standard_1_auth": {
+                "name": "1. Pré-Autenticação Obrigatória",
+                "desc": "Google Flow + RunningHub + Flow Music",
+                "status": "LIBERADO" if all_auth else "REQUER LOGIN",
+                "active": all_auth,
+                "badge_color": "#30D158" if all_auth else "#FF9F0A",
+            },
+            "standard_2_dual_shot": {
+                "name": "2. Dual-Shot Veo 3.1 & Omni Flash",
+                "desc": "Shot A Drama + Shot B Macro (Fallback: RunningHub MiniMax H3)",
+                "status": "ATIVO",
+                "active": True,
+                "badge_color": "#30D158",
+            },
+            "standard_3_cosyvoice": {
+                "name": "3. Narração CosyVoice 3",
+                "desc": "CosyVoice 3 (Fallback: Kokoro-82M com Narrator Lock)",
+                "status": "ATIVO",
+                "active": True,
+                "badge_color": "#30D158",
+            },
+            "standard_4_flowmusic": {
+                "name": "4. Trilha Flow Music Zimmer/Lyria",
+                "desc": "Flow Music (Fallback: MiniMax Music 3)",
+                "status": "ATIVO",
+                "active": True,
+                "badge_color": "#30D158",
+            },
+            "standard_5_cc0_foley": {
+                "name": "5. Sound Design & Foley CC0",
+                "desc": "Biblioteca CC0 Curada Gratuita + Alinhamento Temporal",
+                "status": "ATIVO",
+                "active": True,
+                "badge_color": "#30D158",
+            },
+            "standard_6_rh_gpu_saver": {
+                "name": "6. GPU Saver RunningHub",
+                "desc": "Cancelamento Instantâneo Pós-Download (Economia 100%)",
+                "status": "ATIVO",
+                "active": True,
+                "badge_color": "#30D158",
+            },
+        }
+    )
 
-    return {
-        "total_productions": daemon_state.get("total_productions", completed_count),
-        "completed_episodes": completed_count,
-        "pending_approvals": len(pending_queue),
-        "quarantined_count": len(quarantined),
-        "scripts_count": len(scripts),
-        "green_dollar_rate": green_rate,
-        "daemon_status": daemon_state.get("status", "idle"),
-        "daemon_last_heartbeat": daemon_state.get("last_heartbeat"),
-        "current_topic": daemon_state.get("current_topic", "1983 Soviet nuclear false alarm incident"),
-        "google_flow_quota": {
-            "omni_used": 14,
-            "omni_limit": 100,
-            "veo_used": 6,
-            "veo_limit": 25,
-            "status": "healthy"
-        },
-        "auth_status": auth_info,
-        "golden_standards": golden_standards
-    }
+    return schemas.KpiSnapshot(
+        total_productions=daemon_state.get("total_productions", completed_count),
+        completed_episodes=completed_count,
+        pending_approvals=len(pending_queue),
+        quarantined_count=len(quarantined),
+        scripts_count=len(scripts),
+        green_dollar_rate=green_rate,
+        daemon_status=daemon_state.get("status", "idle"),
+        daemon_last_heartbeat=daemon_state.get("last_heartbeat"),
+        current_topic=daemon_state.get(
+            "current_topic", "1983 Soviet nuclear false alarm incident"
+        ),
+        google_flow_quota=schemas.FlowQuotaStatus(
+            omni_used=14,
+            omni_limit=100,
+            veo_used=6,
+            veo_limit=25,
+            status="healthy",
+        ),
+        auth_status=auth_info,
+        golden_standards=golden_standards,
+    )
 
 
 def get_screenplays() -> List[Dict[str, Any]]:
@@ -279,32 +306,46 @@ def get_screenplays() -> List[Dict[str, Any]]:
     if not SCRIPTS_DIR.exists():
         return items
 
-    for script_file in sorted(SCRIPTS_DIR.glob("*.json"), key=os.path.getmtime, reverse=True):
+    for script_file in sorted(
+        SCRIPTS_DIR.glob("*.json"), key=os.path.getmtime, reverse=True
+    ):
         data = _read_json_safe(script_file)
         if not data:
             continue
 
         filename = script_file.name
-        is_nolan = "nolan" in filename or "screenplay" in data or "three_timelines" in data
-        
+        is_nolan = (
+            "nolan" in filename or "screenplay" in data or "three_timelines" in data
+        )
+
         # Extract structured data
-        title = data.get("title") or data.get("topic") or script_file.stem.replace("_", " ").title()
-        logline = data.get("logline", "Historical documentary narrative synthesized by Nolan Director.")
+        title = (
+            data.get("title")
+            or data.get("topic")
+            or script_file.stem.replace("_", " ").title()
+        )
+        logline = data.get(
+            "logline", "Historical documentary narrative synthesized by Nolan Director."
+        )
         timelines = data.get("three_timelines", {})
         scenes = data.get("scenes", [])
         titles_alt = data.get("alternative_titles", [])
 
-        items.append({
-            "filename": filename,
-            "is_nolan": is_nolan,
-            "title": title,
-            "logline": logline,
-            "timelines": timelines,
-            "scene_count": len(scenes),
-            "scenes": scenes,
-            "alternative_titles": titles_alt,
-            "modified_at": datetime.datetime.fromtimestamp(script_file.stat().st_mtime).isoformat(),
-        })
+        items.append(
+            {
+                "filename": filename,
+                "is_nolan": is_nolan,
+                "title": title,
+                "logline": logline,
+                "timelines": timelines,
+                "scene_count": len(scenes),
+                "scenes": scenes,
+                "alternative_titles": titles_alt,
+                "modified_at": datetime.datetime.fromtimestamp(
+                    script_file.stat().st_mtime
+                ).isoformat(),
+            }
+        )
 
     return items
 
@@ -313,7 +354,9 @@ def get_visual_queues() -> Dict[str, Any]:
     """Retrieves prompts queued for Google Flow (Omni 1.2, Veo 3.1) and RunningHub."""
     veo_queue = _read_json_safe(SCRIPTS_DIR / "google_flow_veo3_queue.json") or []
     omni_queue = _read_json_safe(SCRIPTS_DIR / "google_flow_omni_queue.json") or []
-    mmaudio_queue = _read_json_safe(SCRIPTS_DIR / "runninghub_mmaudio_prompts.json") or []
+    mmaudio_queue = (
+        _read_json_safe(SCRIPTS_DIR / "runninghub_mmaudio_prompts.json") or []
+    )
     whoosh_queue = _read_json_safe(SCRIPTS_DIR / "runninghub_whoosh_prompts.json") or []
 
     return {
@@ -332,18 +375,13 @@ def get_visual_queues() -> Dict[str, Any]:
             "engine": "RunningHub MMAudio & Whoosh Foley",
             "mmaudio": mmaudio_queue if isinstance(mmaudio_queue, list) else [],
             "whoosh": whoosh_queue if isinstance(whoosh_queue, list) else [],
-        }
+        },
     }
 
 
 def get_audio_library() -> Dict[str, Any]:
     """Scans and groups audio stems for the Web Audio API Mixer."""
-    stems = {
-        "voice": [],
-        "ost": [],
-        "foley": [],
-        "master": []
-    }
+    stems = {"voice": [], "ost": [], "foley": [], "master": []}
 
     if AUDIO_DIR.exists():
         for f in AUDIO_DIR.glob("*.*"):
@@ -357,16 +395,24 @@ def get_audio_library() -> Dict[str, Any]:
                 "name": name,
                 "url": rel_url,
                 "size_kb": size_kb,
-                "stem_type": "voice"
+                "stem_type": "voice",
             }
 
-            if "drone" in name.lower() or "ost" in name.lower() or "music" in name.lower():
+            if (
+                "drone" in name.lower()
+                or "ost" in name.lower()
+                or "music" in name.lower()
+            ):
                 entry["stem_type"] = "ost"
                 stems["ost"].append(entry)
             elif "foley" in name.lower() or "sound_design" in name.lower():
                 entry["stem_type"] = "foley"
                 stems["foley"].append(entry)
-            elif "final" in name.lower() or "master" in name.lower() or "mix" in name.lower():
+            elif (
+                "final" in name.lower()
+                or "master" in name.lower()
+                or "mix" in name.lower()
+            ):
                 entry["stem_type"] = "master"
                 stems["master"].append(entry)
             else:
@@ -377,12 +423,14 @@ def get_audio_library() -> Dict[str, Any]:
     if AUDIO_MASTERED_DIR.exists():
         for f in AUDIO_MASTERED_DIR.glob("*.*"):
             if f.suffix.lower() in [".mp3", ".wav"]:
-                stems["master"].append({
-                    "name": f.name,
-                    "url": f"/api/media/audio/mastered/{f.name}",
-                    "size_kb": round(f.stat().st_size / 1024, 1),
-                    "stem_type": "master"
-                })
+                stems["master"].append(
+                    {
+                        "name": f.name,
+                        "url": f"/api/media/audio/mastered/{f.name}",
+                        "size_kb": round(f.stat().st_size / 1024, 1),
+                        "stem_type": "master",
+                    }
+                )
 
     return stems
 
@@ -390,7 +438,7 @@ def get_audio_library() -> Dict[str, Any]:
 def get_approval_queue() -> List[Dict[str, Any]]:
     """Builds the 1-Click Approval Queue with full packaging, thumbnails, and SEO."""
     queue: List[Dict[str, Any]] = []
-    
+
     # Check outputs
     if not OUTPUT_DIR.exists():
         return queue
@@ -403,12 +451,16 @@ def get_approval_queue() -> List[Dict[str, Any]]:
 
         # Look for matching algorithm package
         pkg = {}
-        for pfile in ALGORITHM_PACKAGES_DIR.glob(f"*{vid_id}*.json") if ALGORITHM_PACKAGES_DIR.exists() else []:
+        for pfile in (
+            ALGORITHM_PACKAGES_DIR.glob(f"*{vid_id}*.json")
+            if ALGORITHM_PACKAGES_DIR.exists()
+            else []
+        ):
             pkg_data = _read_json_safe(pfile)
             if pkg_data:
                 pkg = pkg_data
                 break
-        
+
         # If no specific package, pick first or fallback
         if not pkg and ALGORITHM_PACKAGES_DIR.exists():
             pkg_files = list(ALGORITHM_PACKAGES_DIR.glob("*.json"))
@@ -417,7 +469,9 @@ def get_approval_queue() -> List[Dict[str, Any]]:
 
         # Look for Dispute Kit
         dispute_kit_text = ""
-        for dfile in DISPUTE_KITS_DIR.glob("*.txt") if DISPUTE_KITS_DIR.exists() else []:
+        for dfile in (
+            DISPUTE_KITS_DIR.glob("*.txt") if DISPUTE_KITS_DIR.exists() else []
+        ):
             try:
                 dispute_kit_text = dfile.read_text(encoding="utf-8")
                 break
@@ -429,11 +483,13 @@ def get_approval_queue() -> List[Dict[str, Any]]:
         if SUBTITLES_DIR.exists():
             for sfile in SUBTITLES_DIR.glob("*.srt"):
                 lang = sfile.stem.split("_")[-1]
-                subtitles.append({
-                    "lang": lang,
-                    "filename": sfile.name,
-                    "url": f"/api/media/subtitles/{sfile.name}"
-                })
+                subtitles.append(
+                    {
+                        "lang": lang,
+                        "filename": sfile.name,
+                        "url": f"/api/media/subtitles/{sfile.name}",
+                    }
+                )
 
         # Thumbnails A/B/C
         thumbnails = [
@@ -442,22 +498,22 @@ def get_approval_queue() -> List[Dict[str, Any]]:
                 "label": "Tensão Psicológica (Close-up)",
                 "url": "/static/img/thumb_a_placeholder.jpg",
                 "file_path": None,
-                "hypothesis": "Gera curiosidade extrema através de microexpressão tensa."
+                "hypothesis": "Gera curiosidade extrema através de microexpressão tensa.",
             },
             {
                 "variant": "B",
                 "label": "Macro Tático / Radar CRT",
                 "url": "/static/img/thumb_b_placeholder.jpg",
                 "file_path": None,
-                "hypothesis": "Atrai público militar/geopolítico com tela de alarme nuclear."
+                "hypothesis": "Atrai público militar/geopolítico com tela de alarme nuclear.",
             },
             {
                 "variant": "C",
                 "label": "Escala Histórica / B-52",
                 "url": "/static/img/thumb_c_placeholder.jpg",
                 "file_path": None,
-                "hypothesis": "Impacto visual imediato com aeronave e iluminação de emergência."
-            }
+                "hypothesis": "Impacto visual imediato com aeronave e iluminação de emergência.",
+            },
         ]
 
         # Check real broll images as thumbnail candidates
@@ -473,23 +529,25 @@ def get_approval_queue() -> List[Dict[str, Any]]:
             "status": "APPROVED",
             "edsa_qualified": True,
             "ad_suitability": "Appropriate for all brand advertisers (Full Green Dollar)",
-            "monetization_risk": "VERY_LOW"
+            "monetization_risk": "VERY_LOW",
         }
 
-        queue.append({
-            "video_id": vid_id,
-            "filename": vid.name,
-            "url": video_url,
-            "size_mb": size_mb,
-            "duration_est": "14:28",
-            "aspect_ratio": "2.39:1 (16:9 Letterbox Master)",
-            "seo_package": pkg,
-            "dispute_kit": dispute_kit_text,
-            "subtitles": subtitles,
-            "thumbnails": thumbnails,
-            "green_dollar": green_dollar,
-            "status": "waiting_approval"
-        })
+        queue.append(
+            {
+                "video_id": vid_id,
+                "filename": vid.name,
+                "url": video_url,
+                "size_mb": size_mb,
+                "duration_est": "14:28",
+                "aspect_ratio": "2.39:1 (16:9 Letterbox Master)",
+                "seo_package": pkg,
+                "dispute_kit": dispute_kit_text,
+                "subtitles": subtitles,
+                "thumbnails": thumbnails,
+                "green_dollar": green_dollar,
+                "status": "waiting_approval",
+            }
+        )
 
     return queue
 
@@ -505,11 +563,15 @@ def get_quarantine_reports() -> List[Dict[str, Any]]:
             continue
         report_file = qdir / "quarantine_report.json"
         data = _read_json_safe(report_file) or {}
-        items.append({
-            "dir_name": qdir.name,
-            "data": data,
-            "quarantined_at": datetime.datetime.fromtimestamp(qdir.stat().st_mtime).isoformat()
-        })
+        items.append(
+            {
+                "dir_name": qdir.name,
+                "data": data,
+                "quarantined_at": datetime.datetime.fromtimestamp(
+                    qdir.stat().st_mtime
+                ).isoformat(),
+            }
+        )
     return items
 
 
@@ -519,17 +581,23 @@ def get_audio_items() -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     exts = {".mp3", ".flac", ".wav", ".m4a", ".ogg"}
     try:
-        for f in sorted(FINAL_AUDIO_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        for f in sorted(
+            FINAL_AUDIO_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True
+        ):
             if f.is_file() and f.suffix.lower() in exts:
                 stat = f.stat()
-                dt = datetime.datetime.fromtimestamp(stat.st_mtime, tz=datetime.timezone.utc).isoformat()
-                items.append({
-                    "filename": f.name,
-                    "path": str(f),
-                    "size_bytes": stat.st_size,
-                    "created_at": dt,
-                    "audio_url": f"/api/audio/file/{f.name}",
-                })
+                dt = datetime.datetime.fromtimestamp(
+                    stat.st_mtime, tz=datetime.timezone.utc
+                ).isoformat()
+                items.append(
+                    {
+                        "filename": f.name,
+                        "path": str(f),
+                        "size_bytes": stat.st_size,
+                        "created_at": dt,
+                        "audio_url": f"/api/audio/file/{f.name}",
+                    }
+                )
     except Exception as exc:
         logger.warning("Failed to list final audio items: %s", exc)
     return items
@@ -578,7 +646,12 @@ def delete_episode_data(video_id: str) -> Dict[str, Any]:
     """Safely deletes master video, subtitles, SEO packages, dispute kits, brolls, and cleans daemon state."""
     video_id = (video_id or "").strip()
     if not video_id:
-        return {"status": "error", "message": "video_id cannot be empty", "deleted_files": [], "count": 0}
+        return {
+            "status": "error",
+            "message": "video_id cannot be empty",
+            "deleted_files": [],
+            "count": 0,
+        }
 
     deleted_files: List[str] = []
     seen: Set[Path] = set()
@@ -601,7 +674,12 @@ def delete_episode_data(video_id: str) -> Dict[str, Any]:
             logger.warning(f"Failed to delete {p}: {exc}")
 
     # Master video in OUTPUT_DIR and FINAL_VIDEOS_DIR
-    video_dirs = [OUTPUT_DIR, FINAL_VIDEOS_DIR, DATA_DIR / "output", DATA_DIR / "final" / "videos"]
+    video_dirs = [
+        OUTPUT_DIR,
+        FINAL_VIDEOS_DIR,
+        DATA_DIR / "output",
+        DATA_DIR / "final" / "videos",
+    ]
     for vdir in video_dirs:
         if vdir.exists():
             for p in list(vdir.glob(f"*{video_id}*")):
@@ -617,7 +695,11 @@ def delete_episode_data(video_id: str) -> Dict[str, Any]:
                 _remove(p)
 
     # SEO packages: ALGORITHM_PACKAGES_DIR / f'*{video_id}*.json'
-    seo_dirs = [ALGORITHM_PACKAGES_DIR, PROCESSED_DIR / "algorithm_packages", DATA_DIR / "processed" / "algorithm_packages"]
+    seo_dirs = [
+        ALGORITHM_PACKAGES_DIR,
+        PROCESSED_DIR / "algorithm_packages",
+        DATA_DIR / "processed" / "algorithm_packages",
+    ]
     for pdir in seo_dirs:
         if pdir.exists():
             for p in list(pdir.glob(f"*{video_id}*.json")):
@@ -626,7 +708,11 @@ def delete_episode_data(video_id: str) -> Dict[str, Any]:
                 _remove(p)
 
     # Dispute kits: DISPUTE_KITS_DIR / f'*{video_id}*.txt'
-    dk_dirs = [DISPUTE_KITS_DIR, PROCESSED_DIR / "dispute_kits", DATA_DIR / "processed" / "dispute_kits"]
+    dk_dirs = [
+        DISPUTE_KITS_DIR,
+        PROCESSED_DIR / "dispute_kits",
+        DATA_DIR / "processed" / "dispute_kits",
+    ]
     for ddir in dk_dirs:
         if ddir.exists():
             for p in list(ddir.glob(f"*{video_id}*.txt")):
@@ -643,9 +729,13 @@ def delete_episode_data(video_id: str) -> Dict[str, Any]:
 
     # Stems & quarantine
     extra_dirs = [
-        AUDIO_DIR, FINAL_AUDIO_DIR, AUDIO_MASTERED_DIR,
-        DATA_DIR / "audio", DATA_DIR / "final" / "audio",
-        QUARANTINE_DIR, DATA_DIR / "quarantine"
+        AUDIO_DIR,
+        FINAL_AUDIO_DIR,
+        AUDIO_MASTERED_DIR,
+        DATA_DIR / "audio",
+        DATA_DIR / "final" / "audio",
+        QUARANTINE_DIR,
+        DATA_DIR / "quarantine",
     ]
     for edir in extra_dirs:
         if edir.exists():
@@ -665,11 +755,15 @@ def delete_episode_data(video_id: str) -> Dict[str, Any]:
 
         queue = daemon_state.get("pending_approval_queue", [])
         if isinstance(queue, list):
-            daemon_state["pending_approval_queue"] = [it for it in queue if not _is_match(it)]
+            daemon_state["pending_approval_queue"] = [
+                it for it in queue if not _is_match(it)
+            ]
 
         completed = daemon_state.get("completed_episodes", [])
         if isinstance(completed, list):
-            daemon_state["completed_episodes"] = [it for it in completed if not _is_match(it)]
+            daemon_state["completed_episodes"] = [
+                it for it in completed if not _is_match(it)
+            ]
 
         save_daemon_state(daemon_state)
     except Exception as exc:
@@ -856,4 +950,3 @@ def reset_pipeline_data(include_scripts: bool = True) -> Dict[str, Any]:
         "deleted_items": deleted_items,
         "daemon_state_reset": True,
     }
-
