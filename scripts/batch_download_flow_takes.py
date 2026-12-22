@@ -2,8 +2,9 @@
 """Batch download takes from Google Flow project filmstrip."""
 import json
 import logging
-from pathlib import Path
 import time
+from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -77,7 +78,7 @@ with sync_playwright() as p:
                 downloaded.append({"take": idx, "file": str(target_file), "title": title, "status": "downloaded"})
             else:
                 logger.warning(f"Opção 720p não visível para take {idx:02d}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"Erro ao baixar take #{idx:02d}: {exc}")
 
     print("\nRESUMO DO DOWNLOAD EM LOTE:")

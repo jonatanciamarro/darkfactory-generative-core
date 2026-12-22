@@ -7,13 +7,12 @@ quarantine reports, and daemon heartbeats with resilient error handling and atom
 from __future__ import annotations
 
 import datetime
-import glob
 import json
 import logging
 import os
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 
 from . import schemas
 
@@ -42,14 +41,14 @@ LUTS_DIR = DATA_DIR / "luts"
 TEMPLATES_DIR = DATA_DIR / "templates"
 
 
-def _read_json_safe(path: Path) -> Optional[Any]:
+def _read_json_safe(path: Path) -> Any | None:
     """Reads a JSON file safely, returning None on missing file or parse error."""
     if not path.exists():
         return None
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"Error reading JSON {path.name}: {e}")
         return None
 
@@ -65,13 +64,13 @@ def read_daemon_state() -> schemas.DaemonState:
     return schemas.DaemonState()
 
 
-def save_daemon_state(state: schemas.DaemonState | Dict[str, Any]) -> None:
+def save_daemon_state(state: schemas.DaemonState | dict[str, Any]) -> None:
     """Saves daemon state atomically per ADR-02."""
     DAEMON_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     payload = (
         state.model_dump() if isinstance(state, schemas.DaemonState) else dict(state)
     )
-    payload["last_heartbeat"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    payload["last_heartbeat"] = datetime.datetime.now(datetime.UTC).isoformat()
     tmp_path = DAEMON_STATE_FILE.with_suffix(f".tmp.{os.getpid()}")
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
@@ -93,7 +92,7 @@ def get_auth_status() -> schemas.AuthStatusResponse:
                 and "google" in c.get("domain", "")
                 for c in cookies
             )
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
     elif (flow_dir / "Default").exists():
         flow_ok = True
@@ -112,7 +111,7 @@ def get_auth_status() -> schemas.AuthStatusResponse:
                 or "token" in c.get("name", "").lower()
                 for c in cookies
             )
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
     elif (rh_dir / "Default").exists():
         rh_ok = True
@@ -149,7 +148,7 @@ def get_auth_status() -> schemas.AuthStatusResponse:
                             if "auth" in key or "token" in key or "user" in key:
                                 fm_ok = True
                                 break
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
     elif (fm_dir / "Default").exists():
         fm_ok = True
@@ -296,9 +295,9 @@ def get_kpis() -> schemas.KpiSnapshot:
     )
 
 
-def get_screenplays() -> List[Dict[str, Any]]:
+def get_screenplays() -> list[dict[str, Any]]:
     """Retrieves all generated Nolan screenplays and research dossiers."""
-    items: List[Dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     if not SCRIPTS_DIR.exists():
         return items
 
@@ -436,9 +435,9 @@ def get_audio_library() -> schemas.AudioLibraryReport:
     return schemas.AudioLibraryReport.model_validate(stems)
 
 
-def get_approval_queue() -> List[Dict[str, Any]]:
+def get_approval_queue() -> list[dict[str, Any]]:
     """Builds the 1-Click Approval Queue with full packaging, thumbnails, and SEO."""
-    queue: List[Dict[str, Any]] = []
+    queue: list[dict[str, Any]] = []
 
     # Check outputs
     if not OUTPUT_DIR.exists():
@@ -476,11 +475,11 @@ def get_approval_queue() -> List[Dict[str, Any]]:
             try:
                 dispute_kit_text = dfile.read_text(encoding="utf-8")
                 break
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
 
         # Look for Subtitles (.srt)
-        subtitles: List[Dict[str, str]] = []
+        subtitles: list[dict[str, str]] = []
         if SUBTITLES_DIR.exists():
             for sfile in SUBTITLES_DIR.glob("*.srt"):
                 lang = sfile.stem.split("_")[-1]
@@ -588,7 +587,7 @@ def get_audio_items() -> list[schemas.AudioItem]:
             if f.is_file() and f.suffix.lower() in exts:
                 stat = f.stat()
                 dt = datetime.datetime.fromtimestamp(
-                    stat.st_mtime, tz=datetime.timezone.utc
+                    stat.st_mtime, tz=datetime.UTC
                 ).isoformat()
                 items.append(
                     schemas.AudioItem(
@@ -599,7 +598,7 @@ def get_audio_items() -> list[schemas.AudioItem]:
                         audio_url=f"/api/audio/file/{f.name}",
                     )
                 )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("Failed to list final audio items: %s", exc)
     return items
 
@@ -638,7 +637,7 @@ def is_safe_asset_path(path: Path) -> bool:
                 pass
 
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Error checking asset path safety: {exc}")
         return False
 
@@ -654,8 +653,8 @@ def delete_episode_data(video_id: str) -> schemas.DeleteEpisodeResult:
             count=0,
         )
 
-    deleted_files: List[str] = []
-    seen: Set[Path] = set()
+    deleted_files: list[str] = []
+    seen: set[Path] = set()
 
     def _remove(p: Path) -> None:
         if p in seen or not p.exists():
@@ -671,7 +670,7 @@ def delete_episode_data(video_id: str) -> schemas.DeleteEpisodeResult:
             elif p.is_dir():
                 shutil.rmtree(p, ignore_errors=True)
                 deleted_files.append(str(p))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"Failed to delete {p}: {exc}")
 
     # Master video in OUTPUT_DIR and FINAL_VIDEOS_DIR
@@ -763,7 +762,7 @@ def delete_episode_data(video_id: str) -> schemas.DeleteEpisodeResult:
         ]
 
         save_daemon_state(daemon_state)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Error updating daemon state during episode deletion: {exc}")
 
     return schemas.DeleteEpisodeResult(
@@ -803,7 +802,7 @@ def delete_single_asset(category: str, filename: str) -> schemas.DeleteAssetResu
             message=f"Invalid category '{category}'. Valid categories: {list(category_map.keys())}",
         )
 
-    target: Optional[Path] = None
+    target: Path | None = None
 
     if norm_cat == "video":
         candidates = [
@@ -856,7 +855,7 @@ def delete_single_asset(category: str, filename: str) -> schemas.DeleteAssetResu
             shutil.rmtree(target)
         else:
             target.unlink()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         return schemas.DeleteAssetResult(
             status=schemas.AssetOperationStatus.ERROR,
             message=f"Failed to delete asset: {exc}",
@@ -891,8 +890,8 @@ def reset_pipeline_data(include_scripts: bool = True) -> schemas.ResetPipelineRe
         DISPUTE_KITS_DIR,
     ]
 
-    deleted_items: List[str] = []
-    seen: Set[Path] = set()
+    deleted_items: list[str] = []
+    seen: set[Path] = set()
 
     for pdir in purge_dirs:
         if not pdir.exists():
@@ -911,9 +910,9 @@ def reset_pipeline_data(include_scripts: bool = True) -> schemas.ResetPipelineRe
                     elif item.is_dir():
                         shutil.rmtree(item, ignore_errors=True)
                         deleted_items.append(str(item))
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.warning(f"Error removing {item}: {exc}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"Error accessing directory {pdir}: {exc}")
 
     # Recreate target directories
@@ -931,13 +930,13 @@ def reset_pipeline_data(include_scripts: bool = True) -> schemas.ResetPipelineRe
                 try:
                     script_file.unlink()
                     deleted_items.append(str(script_file))
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.warning(f"Error removing script {script_file}: {exc}")
 
     # Reset darkfactory_daemon_state.json to initial factory state
     initial_daemon_state = schemas.DaemonState(
         status="idle",
-        last_heartbeat=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        last_heartbeat=datetime.datetime.now(datetime.UTC).isoformat(),
         current_topic=None,
         current_topic_index=0,
         completed_episodes=[],
@@ -946,7 +945,7 @@ def reset_pipeline_data(include_scripts: bool = True) -> schemas.ResetPipelineRe
     )
     try:
         save_daemon_state(initial_daemon_state)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Error saving initial daemon state: {exc}")
 
     return schemas.ResetPipelineResult(

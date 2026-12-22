@@ -1,6 +1,4 @@
-import json
 from pathlib import Path
-from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -51,8 +49,7 @@ def _make_synthetic_base_video(path: Path, width: int = 640, height: int = 360, 
             str(path),
         ],
         check=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
     raw_avi.unlink(missing_ok=True)
     return path

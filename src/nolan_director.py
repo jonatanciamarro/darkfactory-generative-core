@@ -19,13 +19,13 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("NolanDirector")
@@ -64,16 +64,16 @@ class NolanScene:
     audio_text: str
     cosyvoice_instruct: str
     estimated_duration_sec: float
-    sound_design: Dict[str, Any]
+    sound_design: dict[str, Any]
     camera_direction: str
-    dual_shot: Dict[str, Any]
-    verified_fact_note: Optional[str] = None
+    dual_shot: dict[str, Any]
+    verified_fact_note: str | None = None
     act_number: int = 1
     act_title: str = "ACT I: THE HOOK"
     visual_style_type: str = "HERO_AI_DUAL_SHOT"
     dop_lens: str = "cooke_anamorphic_i"
     color_palette_archetype: str = "cold_war_paranoia"
-    overlay_recipe: Optional[Dict[str, Any]] = None
+    overlay_recipe: dict[str, Any] | None = None
 
 
 @dataclass
@@ -83,37 +83,37 @@ class NolanEpisodeManifest:
     logline: str
     niche: str
     target_market: str
-    packaging: Dict[str, Any]
-    timeline_architecture: Dict[str, str]
-    voice_engine: Dict[str, Any]
-    sound_package: Dict[str, Any] = field(default_factory=dict)
-    scenes: List[Dict[str, Any]] = field(default_factory=list)
+    packaging: dict[str, Any]
+    timeline_architecture: dict[str, str]
+    voice_engine: dict[str, Any]
+    sound_package: dict[str, Any] = field(default_factory=dict)
+    scenes: list[dict[str, Any]] = field(default_factory=list)
     mode: str = "full"
-    story_audit: Optional[Dict[str, Any]] = None
+    story_audit: dict[str, Any] | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 class NolanHistoryDirector:
     """Showrunner and Screenplay Architect embodying Christopher Nolan's directing methods."""
 
-    def __init__(self, researcher: Optional[WikipediaResearcher] = None):
+    def __init__(self, researcher: WikipediaResearcher | None = None):
         self.researcher = researcher or WikipediaResearcher()
 
-    def generate_packaging(self, topic: str, research: ResearchReport) -> Dict[str, Any]:
+    def generate_packaging(self, topic: str, research: ResearchReport) -> dict[str, Any]:
         """Generate high-impact YouTube packaging: logline, titles and IMAX thumbnail concept."""
-        sanitized = re.sub(r"[^\w\s-]", "", topic).strip()
+        re.sub(r"[^\w\s-]", "", topic).strip()
 
         titles = [
             f"The Classified Seconds That Almost Ended Humanity: {research.page_title}",
-            f"Why Soviet Protocol Ordered a Nuclear Strike — And One Man Refused",
-            f"The 1983 Glitch: 20 Minutes to Armageddon",
+            "Why Soviet Protocol Ordered a Nuclear Strike — And One Man Refused",
+            "The 1983 Glitch: 20 Minutes to Armageddon",
         ]
 
         logline = (
-            f"At the height of the Cold War, early-warning satellites reported five incoming nuclear warheads — "
-            f"leaving one Soviet officer with twenty minutes to obey military protocol or risk three hundred million lives."
+            "At the height of the Cold War, early-warning satellites reported five incoming nuclear warheads — "
+            "leaving one Soviet officer with twenty minutes to obey military protocol or risk three hundred million lives."
         )
 
         thumbnail = {
@@ -170,7 +170,7 @@ class NolanHistoryDirector:
             "tri_variant_thumbnails": tri_variant_test_and_compare,
         }
 
-    def generate_timeline_architecture(self, research: ResearchReport) -> Dict[str, str]:
+    def generate_timeline_architecture(self, research: ResearchReport) -> dict[str, str]:
         """Maps non-linear crosscutting threads (Thread A, Thread B, Convergence)."""
         return {
             "thread_a": "The Slow Clock (Genesis: 11 years before — the classified satellite sensors and flawed optical designs)",
@@ -179,7 +179,7 @@ class NolanHistoryDirector:
             "convergence_point": "Act III: The moment the radar count reaches zero and the human eye confirms radar absence",
         }
 
-    def generate_sound_package(self, topic: str, research: ResearchReport) -> Dict[str, Any]:
+    def generate_sound_package(self, topic: str, research: ResearchReport) -> dict[str, Any]:
         """Generates Google Flow Music prompts and RunningHub MMAudio / SFX prompts."""
         google_flow_ost_prompt = (
             f"Slow cinematic suspense drone, low register solo cello playing dark descending minor intervals, "
@@ -245,7 +245,7 @@ class NolanHistoryDirector:
             "runninghub_whoosh_sfx": whoosh_sfx_prompts,
         }
 
-    def generate_teaser_screenplay(self, topic: str, research: ResearchReport) -> List[Dict[str, Any]]:
+    def generate_teaser_screenplay(self, topic: str, research: ResearchReport) -> list[dict[str, Any]]:
         """Generates 3-scene pilot teaser (~48s) for ultra-fast CI/test suites."""
         return [
             {
@@ -404,7 +404,7 @@ class NolanHistoryDirector:
             },
         ]
 
-    def generate_5act_screenplay(self, topic: str, research: ResearchReport) -> List[Dict[str, Any]]:
+    def generate_5act_screenplay(self, topic: str, research: ResearchReport) -> list[dict[str, Any]]:
         """Generates full 40-scene 5-Act master documentary screenplay (~11 mins)."""
         try:
             from nolan_multi_act import get_5act_soviet_glitch_screenplay
@@ -413,13 +413,13 @@ class NolanHistoryDirector:
             try:
                 from src.nolan_multi_act import get_5act_soviet_glitch_screenplay
                 return get_5act_soviet_glitch_screenplay()
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not load 5-act library ({e}). Falling back to teaser.")
                 return self.generate_teaser_screenplay(topic, research)
 
-    def load_research_dossier(self, topic: str, dossier_path: Optional[str] = None) -> ResearchReport:
+    def load_research_dossier(self, topic: str, dossier_path: str | None = None) -> ResearchReport:
         """Loads a pre-researched ground truth dossier from Step 1, or runs fallback research."""
-        candidates: List[Path] = []
+        candidates: list[Path] = []
         if dossier_path:
             candidates.append(Path(dossier_path))
 
@@ -456,7 +456,7 @@ class NolanHistoryDirector:
                         verified_facts=data.get("verified_facts", []),
                         related_topics=data.get("related_topics", []),
                     )
-                except Exception as ex:
+                except Exception as ex:  # noqa: BLE001
                     logger.warning(f"Error parsing candidate dossier {cand}: {ex}")
 
         logger.info(f"No existing dossier found on disk; executing live ground-truth research on '{topic}'...")
@@ -466,7 +466,7 @@ class NolanHistoryDirector:
         self,
         topic: str,
         mode: str = "full",
-        research_dossier_path: Optional[str] = None,
+        research_dossier_path: str | None = None,
     ) -> NolanEpisodeManifest:
         """Researches, directs and formats a complete documentary episode in Nolan's style.
 
@@ -549,7 +549,7 @@ class NolanHistoryDirector:
 
         return manifest
 
-    def generate_google_flow_queues(self, manifest: NolanEpisodeManifest) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def generate_google_flow_queues(self, manifest: NolanEpisodeManifest) -> tuple[dict[str, Any], dict[str, Any]]:
         """Generates specialized generation queues for Google Flow (flow.google.com):
         1. Gemini Omni Flash 1.2: Long-form continuity takes (12-15s), 6 reference image slots, conversational multi-turn editing.
         2. Google DeepMind Veo 3 / 3.1: 4K native hero shots (6-8s), Hoyte van Hoytema IMAX 70mm, 48kHz synced audio, zero morphing.
@@ -638,8 +638,8 @@ class NolanHistoryDirector:
                     "Realistic metallic specular highlights and micro-scratches on steel console bulkheads",
                 ],
                 "native_48khz_audio_prompt": (
-                    f"Soviet military alarm klaxon at 48kHz, subtle 55Hz electrical mains hum, "
-                    f"metallic mechanical switch clicks, deep atmospheric sub-bass reverberation."
+                    "Soviet military alarm klaxon at 48kHz, subtle 55Hz electrical mains hum, "
+                    "metallic mechanical switch clicks, deep atmospheric sub-bass reverberation."
                 ),
             }
             veo3_queue["scenes"].append(veo3_scene)
@@ -665,7 +665,7 @@ class NolanHistoryDirector:
                 try:
                     import shutil
                     shutil.copy2(output_path, alias_path)
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
 
         # 1. Export Google Flow Video Queues (Omni Flash 1.2 and Veo 3 / 3.1)
@@ -781,13 +781,13 @@ def main() -> None:
     print("=======================================================")
     print(f"Project Title: {manifest.title}")
     print(f"Logline: {manifest.logline}")
-    print(f"\n3 Títulos Magnéticos:")
+    print("\n3 Títulos Magnéticos:")
     for t in manifest.packaging["titles"]:
         print(f"  • {t}")
-    print(f"\nConceito de Thumbnail IMAX:")
+    print("\nConceito de Thumbnail IMAX:")
     print(f"  Text Overlay: {manifest.packaging['thumbnail_concept']['title_overlay_text']}")
     print(f"  Visual: {manifest.packaging['thumbnail_concept']['visual_composition']}")
-    print(f"\nLinhas Temporais (Crosscutting):")
+    print("\nLinhas Temporais (Crosscutting):")
     for k, v in manifest.timeline_architecture.items():
         print(f"  • {k.upper()}: {v}")
     print(f"\nCenas Dirigidas: {len(manifest.scenes)} cenas com pares Dual-Shot A/B")
@@ -801,10 +801,10 @@ def main() -> None:
         print(f"          Audio: {sfx} | {sc['estimated_duration_sec']}s")
     omni_file = "google_flow_omni_queue_teaser.json" if args.mode == "teaser" else "google_flow_omni_queue.json"
     veo3_file = "google_flow_veo3_queue_teaser.json" if args.mode == "teaser" else "google_flow_veo3_queue.json"
-    print(f"\nArquivos de Fila Google Flow Exportados para:")
+    print("\nArquivos de Fila Google Flow Exportados para:")
     print(f"  • Google Flow Omni Flash 1.2: {out_path.parent / omni_file}")
     print(f"  • Google Flow Veo 3 / 3.1 4K: {out_path.parent / veo3_file}")
-    print(f"\nArquivos de Áudio Exportados para:")
+    print("\nArquivos de Áudio Exportados para:")
     print(f"  • Google Flow Music:  {out_path.parent / 'google_flow_music_prompt.txt'}")
     print(f"  • RunningHub MMAudio: {out_path.parent / 'runninghub_mmaudio_prompts.json'}")
     print(f"  • RunningHub Whoosh:  {out_path.parent / 'runninghub_whoosh_prompts.json'}")

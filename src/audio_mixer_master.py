@@ -24,13 +24,12 @@ import subprocess
 import sys
 import wave
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("AudioMixerMaster")
@@ -60,7 +59,7 @@ def get_ffmpeg_binary() -> str:
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     candidates = [
         PROJECT_ROOT / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
@@ -76,7 +75,7 @@ def get_ffmpeg_binary() -> str:
 def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
     """Probe audio duration in seconds via FFmpeg."""
     cmd = [ffmpeg_bin, "-i", str(file_path), "-f", "null", "-"]
-    res = subprocess.run(
+    res = subprocess.run(  # noqa: PLW1510
         cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace"
     )
     for line in res.stderr.splitlines():
@@ -85,7 +84,7 @@ def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
                 part = line.split("Duration:")[1].split(",")[0].strip()
                 h, m, s = part.split(":")
                 return float(h) * 3600 + float(m) * 60 + float(s)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 break
     return 0.0
 
@@ -103,7 +102,7 @@ def create_procedural_ost_drone(output_wav: Path, duration: float = 40.0) -> Non
             )
             logger.info(f"Generated procedural cinematic OST drone via DarkFactoryAudioEngine: {output_wav.name} ({duration:.2f}s)")
             return
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"DarkFactoryAudioEngine soundbed generation failed: {e}. Using fallback...")
 
     sample_rate = 44100
@@ -171,13 +170,13 @@ def create_procedural_ost_drone(output_wav: Path, duration: float = 40.0) -> Non
     logger.info(f"Generated procedural cinematic OST drone: {output_wav.name} ({duration:.2f}s)")
 
 
-def create_procedural_foley_stem(output_wav: Path, duration: float = 40.0, script_path: Optional[Path] = None) -> None:
+def create_procedural_foley_stem(output_wav: Path, duration: float = 40.0, script_path: Path | None = None) -> None:
     """Generates tactical Soviet bunker Foley with timestamp-accurate cues (corta, carimbos, telemetria)."""
     sample_rate = 44100
 
     # 1. Tentar síntese com FoleyLibrary (Catálogo CC0 e Timestamps do Roteiro)
     try:
-        from src.video.foley_library import FoleyLibrary, FoleyCue
+        from src.video.foley_library import FoleyCue, FoleyLibrary
 
         # Localizar manifesto de cenas se não fornecido
         manifest_p = script_path
@@ -193,7 +192,7 @@ def create_procedural_foley_stem(output_wav: Path, duration: float = 40.0, scrip
             with open(manifest_p, "r", encoding="utf-8") as f:
                 script_data = json.load(f)
             scenes = script_data.get("scenes", [])
-            cues: List[FoleyCue] = []
+            cues: list[FoleyCue] = []
             cur_time = 0.0
 
             for sc in scenes:
@@ -238,7 +237,7 @@ def create_procedural_foley_stem(output_wav: Path, duration: float = 40.0, scrip
                 if res.success and output_wav.is_file():
                     logger.info(f"Generated Timestamp-Accurate Foley Stem via FoleyLibrary ({len(cues)} cues): {output_wav.name}")
                     return
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Dynamic FoleyLibrary cueing failed ({exc}). Using procedural synthesis fallback...")
 
     try:
@@ -416,12 +415,12 @@ def create_procedural_sub_bass_stem(output_wav: Path, duration: float = 30.0) ->
 class AudioMixerMaster:
     """Master 4-Stem Audio Mixer with Dynamic Sidechain Ducking and EBU R128 Compliance."""
 
-    def __init__(self, ffmpeg_bin: Optional[str] = None):
+    def __init__(self, ffmpeg_bin: str | None = None):
         self.ffmpeg_bin = ffmpeg_bin or get_ffmpeg_binary()
 
-    def discover_stems(self) -> Dict[str, Path]:
+    def discover_stems(self) -> dict[str, Path]:
         """Discovers best available audio stem files, with fallbacks."""
-        stems: Dict[str, Path] = {}
+        stems: dict[str, Path] = {}
 
         # 1. Voiceover Stem (Stem 1)
         voice_candidates = [
@@ -493,13 +492,13 @@ class AudioMixerMaster:
                 logger.info("🎵 [OST Primário] Sintetizando trilha sonora no Flow Music...")
                 bot = GoogleFlowMusicBot()
                 bot.generate_ost(output_path=ost_stem, duration=v_dur + 2.0, mode="auto")
-            except Exception as fm_err:
+            except Exception as fm_err:  # noqa: BLE001
                 logger.warning(f"⚠️ Flow Music indisponível ({fm_err}). Acionando Fallback: MiniMax Music 3 no RunningHub...")
                 try:
                     from src.video.minimax_music_engine import MiniMaxMusicEngine
                     m_engine = MiniMaxMusicEngine()
                     m_engine.generate_soundtrack(preset_name="hans_zimmer_tension", duration_sec=v_dur + 2.0, destination_path=ost_stem)
-                except Exception as mm_err:
+                except Exception as mm_err:  # noqa: BLE001
                     logger.warning(f"⚠️ MiniMax Music 3 falhou ({mm_err}). Utilizando síntese de tensão orquestral procedural.")
                     create_procedural_ost_drone(ost_stem, duration=v_dur + 2.0)
 
@@ -546,7 +545,7 @@ class AudioMixerMaster:
             str(tmp_target)
         ]
 
-        res = subprocess.run(
+        res = subprocess.run(  # noqa: PLW1510
             cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace"
         )
         if res.returncode != 0:
@@ -596,8 +595,8 @@ def main() -> None:
         print("🎧 DARKFACTORY 4-STEM MASTER MIXER — COMPLETED")
         print("=======================================================")
         print(f"Output Master: {out_file}")
-        print(f"Loudness Standard: EBU R128 (-14 LUFS)")
-        print(f"Dynamic Ducking: Sidechain Active (16dB attenuation during speech)")
+        print("Loudness Standard: EBU R128 (-14 LUFS)")
+        print("Dynamic Ducking: Sidechain Active (16dB attenuation during speech)")
         sys.exit(0)
     else:
         print("\n❌ 4-Stem mixing failed.", file=sys.stderr)

@@ -7,23 +7,21 @@ low-frequency drone beds, 60 BPM suspense clock ticks, and FFmpeg ducking audio 
 from __future__ import annotations
 
 import logging
-import math
 import os
-import struct
 import sys
 import wave
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("AudioEngine")
@@ -84,11 +82,11 @@ class AudioTransientAnalysis:
     duration_sec: float
     sample_rate: int
     estimated_bpm: float
-    beat_timestamps: List[float] = field(default_factory=list)
-    peak_timestamps: List[float] = field(default_factory=list)
+    beat_timestamps: list[float] = field(default_factory=list)
+    peak_timestamps: list[float] = field(default_factory=list)
     mean_rms: float = 0.0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -102,7 +100,7 @@ class DeadAirTrimResult:
     removed_sec: float
     silence_spans_removed: int
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -113,16 +111,16 @@ class AutoFoleyMixResult:
     mixed_audio_path: str
     foley_stem_path: str
     foley_cues_count: int
-    catalog_used: List[str] = field(default_factory=list)
+    catalog_used: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 class DarkFactoryAudioEngine:
     """Cinematic Soundtrack Synthesizer & Audio Mixer."""
 
-    def __init__(self, output_dir: Optional[Path | str] = None, sample_rate: int = 48000) -> None:
+    def __init__(self, output_dir: Path | str | None = None, sample_rate: int = 48000) -> None:
         self.sample_rate = sample_rate
         if output_dir:
             self.output_dir = Path(output_dir).resolve()
@@ -135,7 +133,7 @@ class DarkFactoryAudioEngine:
         self,
         duration_seconds: float = 30.0,
         profile_name: str = "cold_war_espionage",
-        destination_path: Optional[Path | str] = None,
+        destination_path: Path | str | None = None,
         channels: int = 1,
     ) -> SoundtrackResult:
         """Synthesize a pristine 48kHz 24-bit cinematic tension bed without external APIs.
@@ -239,7 +237,7 @@ class DarkFactoryAudioEngine:
         self,
         duration_seconds: float = 30.0,
         profile_name: str = "cold_war_espionage",
-        destination_path: Optional[Path | str] = None,
+        destination_path: Path | str | None = None,
         channels: int = 1,
     ) -> SoundtrackResult:
         """Alias for generate_procedural_soundbed."""
@@ -271,6 +269,7 @@ class DarkFactoryAudioEngine:
             Path to the mastered final mixed audio file.
         """
         import subprocess
+
         from src.video.ffmpeg_processor import get_ffmpeg_binary
 
         v_path = Path(voice_path).resolve()
@@ -318,7 +317,7 @@ class DarkFactoryAudioEngine:
         cmd.append(str(temp_out))
 
         logger.info(f"Mixing narration and soundtrack via FFmpeg (ducking={ducking})...")
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120.0)
+        res = subprocess.run(cmd, capture_output=True, timeout=120.0)  # noqa: PLW1510
 
         if res.returncode != 0:
             if temp_out.exists():
@@ -336,8 +335,8 @@ class DarkFactoryAudioEngine:
     def mix_multitrack_documentary(
         self,
         voice_path: Path | str,
-        soundtrack_path: Optional[Path | str],
-        foley_path: Optional[Path | str],
+        soundtrack_path: Path | str | None,
+        foley_path: Path | str | None,
         output_path: Path | str,
         music_volume: float = 0.15,
         foley_volume: float = 0.35,
@@ -353,6 +352,7 @@ class DarkFactoryAudioEngine:
         """
         import shutil
         import subprocess
+
         from src.video.ffmpeg_processor import get_ffmpeg_binary
 
         v_path = Path(voice_path).resolve()
@@ -419,8 +419,8 @@ class DarkFactoryAudioEngine:
             cmd.extend(["-b:a", "320k"])
         cmd.append(str(temp_out))
 
-        logger.info(f"Mixing 3-stem multitrack (voice + music + foley) via FFmpeg...")
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120.0)
+        logger.info("Mixing 3-stem multitrack (voice + music + foley) via FFmpeg...")
+        res = subprocess.run(cmd, capture_output=True, timeout=120.0)  # noqa: PLW1510
 
         if res.returncode != 0:
             if temp_out.exists():
@@ -445,6 +445,7 @@ class DarkFactoryAudioEngine:
     ) -> AudioTransientAnalysis:
         """Extract energy envelope, dominant BPM, and beat transient timestamps."""
         import subprocess
+
         from src.video.ffmpeg_processor import get_ffmpeg_binary
 
         src = Path(audio_path).resolve()
@@ -452,7 +453,7 @@ class DarkFactoryAudioEngine:
             raise FileNotFoundError(f"Audio file not found for transient analysis: {src}")
 
         target_sr = 16000
-        samples: Optional[np.ndarray] = None
+        samples: np.ndarray | None = None
         if src.suffix.lower() == ".wav":
             try:
                 with wave.open(str(src), "rb") as wf:
@@ -492,7 +493,7 @@ class DarkFactoryAudioEngine:
                 "s16le",
                 "-",
             ]
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60.0)
+            res = subprocess.run(cmd, capture_output=True, timeout=60.0)  # noqa: PLW1510
             if res.returncode != 0 or not res.stdout:
                 err_msg = res.stderr.decode("utf-8", errors="replace")[:300]
                 raise RuntimeError(f"FFmpeg PCM decode failed for {src.name}: {err_msg}")
@@ -509,8 +510,8 @@ class DarkFactoryAudioEngine:
 
         frame_len = max(64, int(target_sr * frame_ms / 1000.0))
         hop_len = max(32, int(target_sr * hop_ms / 1000.0))
-        rms_values: List[float] = []
-        times: List[float] = []
+        rms_values: list[float] = []
+        times: list[float] = []
         for start in range(0, max(1, len(samples) - frame_len + 1), hop_len):
             chunk = samples[start : start + frame_len]
             rms_values.append(float(np.sqrt(np.mean(chunk * chunk))))
@@ -518,7 +519,7 @@ class DarkFactoryAudioEngine:
 
         rms_arr = np.asarray(rms_values, dtype=np.float32)
         mean_rms = float(np.mean(rms_arr)) if len(rms_arr) else 0.0
-        std_rms = float(np.std(rms_arr)) if len(rms_arr) else 0.0
+        float(np.std(rms_arr)) if len(rms_arr) else 0.0
 
         # Spectral/energy onset flux emphasizes sudden drum/clock transients over sustained drones
         flux = np.maximum(0.0, np.diff(rms_arr, prepend=rms_arr[0]))
@@ -526,7 +527,7 @@ class DarkFactoryAudioEngine:
         flux_std = float(np.std(flux))
         thresh = max(1e-4, flux_mean + peak_z_threshold * flux_std)
 
-        peaks: List[float] = []
+        peaks: list[float] = []
         last_peak_t = -min_peak_interval_sec
         for i in range(1, len(flux) - 1):
             if flux[i] >= thresh and flux[i] >= flux[i - 1] and flux[i] >= flux[i + 1]:
@@ -561,17 +562,17 @@ class DarkFactoryAudioEngine:
 
     @staticmethod
     def snap_cut_times_to_beats(
-        cut_times: List[float],
-        beat_timestamps: List[float],
+        cut_times: list[float],
+        beat_timestamps: list[float],
         tolerance_sec: float = 0.18,
         min_spacing_sec: float = 0.60,
-    ) -> List[float]:
+    ) -> list[float]:
         """Align scene cut times to nearby audio beats without crushing natural pacing."""
         if not cut_times or not beat_timestamps:
             return list(cut_times)
 
         sorted_beats = sorted(float(b) for b in beat_timestamps)
-        snapped: List[float] = []
+        snapped: list[float] = []
         for idx, t in enumerate(cut_times):
             t_val = float(t)
             if idx == 0 and t_val <= 0.05:
@@ -595,6 +596,7 @@ class DarkFactoryAudioEngine:
     ) -> DeadAirTrimResult:
         """Compress dead-air silent pauses longer than min_silence_sec down to keep_pause_sec."""
         import uuid
+
         from src.video.ffmpeg_processor import decode_audio_pcm_mono
 
         src = Path(audio_path).resolve()
@@ -616,11 +618,11 @@ class DarkFactoryAudioEngine:
         frame_db = 20.0 * np.log10(frame_rms)
         silent_mask = frame_db < float(silence_thresh_db)
 
-        min_silent_frames = max(1, int(round(min_silence_sec / 0.02)))
-        keep_samples = max(0, int(round(keep_pause_sec * sr)))
+        min_silent_frames = max(1, round(min_silence_sec / 0.02))
+        keep_samples = max(0, round(keep_pause_sec * sr))
         fade_len = min(int(0.005 * sr), max(1, keep_samples // 2))
 
-        chunks: List[np.ndarray] = []
+        chunks: list[np.ndarray] = []
         spans_removed = 0
         idx = 0
         while idx < n_frames:
@@ -678,15 +680,15 @@ class DarkFactoryAudioEngine:
         self,
         voice_path: Path | str,
         output_path: Path | str,
-        trigger_events: Optional[List[Dict[str, Any]]] = None,
-        soundtrack_path: Optional[Path | str] = None,
+        trigger_events: list[dict[str, Any]] | None = None,
+        soundtrack_path: Path | str | None = None,
         music_volume: float = 0.22,
         foley_volume: float = 0.45,
         ducking: bool = True,
     ) -> AutoFoleyMixResult:
         """Synthesize CC0 foley stem from timeline triggers and mix 3-stem documentary audio."""
-        from src.video.foley_library import FoleyLibrary
         from src.video.ffmpeg_processor import probe_audio_duration
+        from src.video.foley_library import FoleyLibrary
 
         v_path = Path(voice_path).resolve()
         if not v_path.is_file():

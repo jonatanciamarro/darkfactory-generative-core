@@ -21,9 +21,9 @@ from pathlib import Path
 from typing import Any
 
 if hasattr(sys.stdout, 'reconfigure'):
-    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stdout.reconfigure(encoding='utf-8')  # type: ignore[union-attr]
 if hasattr(sys.stderr, 'reconfigure'):
-    sys.stderr.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')  # type: ignore[union-attr]
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 logger = logging.getLogger('GoogleFlowBot')
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -56,10 +56,10 @@ def create_micro_mp4(target_file: Path, duration_sec: float = 1.0) -> None:
             "-c:v", "libx264", "-pix_fmt", "yuv420p",
             "-an", str(target_file)
         ]
-        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
         if res.returncode == 0 and target_file.exists() and target_file.stat().st_size > 100:
             return
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     # Fallback minimal MP4 header if ffmpeg is unavailable
     target_file.write_bytes(b"\x00\x00\x00 ftypisom\x00\x00\x02\x00isomiso2avc1mp41\x00\x00\x00\x08free")
@@ -114,7 +114,7 @@ class GoogleFlowCardCapturer:
             btn = page.wait_for_selector(combined, timeout=int(t_sec * 1000))
             if btn and btn.is_visible():
                 return btn
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         return None
 
@@ -129,7 +129,7 @@ class GoogleFlowCardCapturer:
                 if output_file.exists() and output_file.stat().st_size > 50000:
                     logger.info(f'✅ Vídeo baixado diretamente via URL de stream: {output_file.name} ({output_file.stat().st_size} bytes)')
                     return GoogleFlowCaptureResult(success=True, method='direct_video_src', video_path=output_file, file_size_bytes=output_file.stat().st_size)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f'Aviso ao tentar extrair stream direta de vídeo: {exc}')
         return GoogleFlowCaptureResult(success=False, method='direct_video_src', error_message='Direct stream not found')
 
@@ -146,7 +146,7 @@ class GoogleFlowCardCapturer:
                     time.sleep(1)
                     try:
                         target_card.click(force=True, timeout=5000)
-                    except Exception:
+                    except Exception:  # noqa: BLE001
                         target_card.evaluate('el => el.click()')
                     time.sleep(2)
                     return True
@@ -156,7 +156,7 @@ class GoogleFlowCardCapturer:
             page.mouse.click(click_x, click_y)
             time.sleep(2)
             return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f'Falha ao focar card mais recente: {exc}')
             return False
 
@@ -169,7 +169,7 @@ class GoogleFlowCardCapturer:
             logger.info('Botão de download/ação localizado. Acionando menu ou download direto...')
             try:
                 dl_btn.click(force=True, timeout=5000)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 dl_btn.evaluate('el => el.click()')
             time.sleep(1)
             res_selectors = get_download_resolution_selectors(prefer_upscale=prefer_upscale)
@@ -183,14 +183,14 @@ class GoogleFlowCardCapturer:
                         chosen_res_name = res_sel.replace('text=', '').replace('button:has-text("', '').replace('")', '')
                         logger.info(f"🎯 Resolução selecionada com prioridade de upscale: '{chosen_res_name}'")
                         break
-                except Exception:
+                except Exception:  # noqa: BLE001, S112
                     continue
             if selected_option:
                 logger.info(f'Iniciando download com upscale ({chosen_res_name})...')
                 with page.expect_download(timeout=45000) as dl_info:
                     try:
                         selected_option.click(force=True, timeout=8000)
-                    except Exception as click_err:
+                    except Exception as click_err:  # noqa: BLE001
                         logger.debug(f'Clique direto no menu interceptado ({click_err}), acionando fallback DOM evaluate...')
                         selected_option.evaluate('el => el.click()')
                 download = dl_info.value
@@ -204,13 +204,13 @@ class GoogleFlowCardCapturer:
                 with page.expect_download(timeout=30000) as dl_info:
                     try:
                         dl_btn.click(force=True, timeout=8000)
-                    except Exception:
+                    except Exception:  # noqa: BLE001
                         dl_btn.evaluate('el => el.click()')
                 download = dl_info.value
                 download.save_as(str(output_file))
                 if output_file.exists() and output_file.stat().st_size > 50000:
                     return GoogleFlowCaptureResult(success=True, method='direct_modal_download', video_path=output_file, file_size_bytes=output_file.stat().st_size)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return GoogleFlowCaptureResult(success=False, method='modal_download_exception', error_message=str(exc))
         return GoogleFlowCaptureResult(success=False, method='modal_download_failed', error_message='Falha desconhecida no download do modal')
 
@@ -333,7 +333,7 @@ class GoogleFlowBot:
                         cookies = state_data.get('cookies', [])
                         if cookies:
                             context.add_cookies(cookies)
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         logger.debug(f'Aviso ao injetar cookies de storage_state: {e}')
                 page = context.new_page() if not context.pages else context.pages[0]
                 flow_url = os.getenv('GOOGLE_FLOW_URL', 'https://flow.google.com')
@@ -346,7 +346,7 @@ class GoogleFlowBot:
                         logger.info(f"Clicking Google Flow studio entrance: '{enter_studio_btn.inner_text().strip()}'")
                         enter_studio_btn.click()
                         time.sleep(4)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.debug(f'Aviso ao entrar no estúdio do Google Flow: {e}')
                 if 'accounts.google.com' in page.url:
                     logger.warning('⚠️ Google Flow redirecionou para seleção de conta Google (Sign-in / Account Chooser). Por favor, execute o login interativo do Google Flow no Dashboard para selecionar a conta.')
@@ -361,7 +361,7 @@ class GoogleFlowBot:
                         prose = page.wait_for_selector(sel, timeout=5000)
                         if prose:
                             break
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110
                         pass
                 if not prose:
                     logger.warning('Prompt editor not located on Google Flow page. Comuting to RunningHub MiniMax H3 fallback.')
@@ -406,7 +406,7 @@ class GoogleFlowBot:
                     logger.warning(f'Google Flow Multi-Vector capture failed ({capture_res.method}: {capture_res.error_message}). Comuting to RunningHub MiniMax H3 fallback.')
                     context.close()
                     return False
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f'Playwright Google Flow execution failed ({e}). Comuting to RunningHub MiniMax H3 fallback.')
         return False
 
@@ -418,7 +418,7 @@ class GoogleFlowBot:
         try:
             if hasattr(page, 'wait_for_selector'):
                 page.wait_for_selector(tile_selectors, timeout=15000)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         tiles = page.query_selector_all(tile_selectors)
         if not tiles and hasattr(page, 'evaluate'):
@@ -426,7 +426,7 @@ class GoogleFlowBot:
                 page.evaluate('() => window.scrollTo(0, document.body.scrollHeight / 2)')
                 time.sleep(2)
                 tiles = page.query_selector_all(tile_selectors)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
         total_found = len(tiles)
         logger.info(f'Total de tiles de mídia detectados na grade: {total_found}')
@@ -446,7 +446,7 @@ class GoogleFlowBot:
                 time.sleep(1)
                 tile.click(force=True)
                 time.sleep(2)
-            except Exception as click_err:
+            except Exception as click_err:  # noqa: BLE001
                 logger.warning(f'Falha ao clicar no tile {i + 1}: {click_err}')
                 failed.append({'index': i, 'title': aria_label, 'error': str(click_err)})
                 continue
@@ -466,7 +466,7 @@ class GoogleFlowBot:
                 elif hasattr(page, 'keyboard'):
                     page.keyboard.press('Escape')
                 time.sleep(1)
-            except Exception as close_err:
+            except Exception as close_err:  # noqa: BLE001
                 logger.debug(f'Aviso ao fechar modal: {close_err}')
         success_rate = len(downloaded) / limit * 100.0 if limit > 0 else 0.0
         return GoogleFlowSyncSummary(project_url=str(project_url), total_tiles_found=total_found, downloaded_clips=downloaded, failed_clips=failed, success_rate=round(success_rate, 1))
@@ -488,7 +488,7 @@ class GoogleFlowBot:
                     cookies = state_data.get('cookies', [])
                     if cookies:
                         context.add_cookies(cookies)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f'Aviso ao injetar cookies: {exc}')
             page = context.new_page() if not context.pages else context.pages[0]
             flow_url = os.getenv('GOOGLE_FLOW_URL', 'https://flow.google.com')
@@ -500,7 +500,7 @@ class GoogleFlowBot:
                 if enter_btn and enter_btn.is_visible():
                     enter_btn.click()
                     time.sleep(5)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.debug(f'Aviso ao abrir projeto: {e}')
             summary = self.sync_existing_project_clips(page, max_clips=max_clips, prefer_upscale=prefer_upscale)
             context.close()
@@ -531,7 +531,7 @@ class GoogleFlowBot:
                     import shutil
                     shutil.copy(str(h3_res.video_path), str(target_file))
                 return target_file
-        except Exception as rh_exc:
+        except Exception as rh_exc:  # noqa: BLE001
             logger.warning(f'RunningHub MiniMax H3 fallback failed for Scene {scene_id}: {rh_exc}')
         if allow_procedural:
             logger.warning(f'Generating procedural fallback plate for Scene {scene_id} ({shot_type}) as fail-safe...')

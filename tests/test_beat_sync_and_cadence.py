@@ -1,20 +1,20 @@
 """Sprint 5 unit and integration tests for Audio Beat-Sync, SFX Ducking, Cadence Blueprint & Shot Cards."""
 
 import json
-from pathlib import Path
 import wave
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from src.video.audio_engine import DarkFactoryAudioEngine
+from src.video.otio_exporter import TimelineClipRef, UniversalTimelineExporter
+from src.video.pacing_analyzer import CinematicPacingAnalyzer, PacingReport, ShotSegment
 from src.video.shot_cards import (
     SHOT_CARD_RECIPES,
     build_shot_card_directive,
     get_shot_card_recipe,
 )
-from src.video.audio_engine import DarkFactoryAudioEngine
-from src.video.otio_exporter import TimelineClipRef, UniversalTimelineExporter
-from src.video.pacing_analyzer import CinematicPacingAnalyzer, PacingReport, ShotSegment
 
 
 def _write_pulsed_wav(path: Path, bpm: float = 120.0, duration_sec: float = 4.0, sr: int = 16000) -> Path:

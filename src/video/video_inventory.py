@@ -6,20 +6,20 @@ and Google Flow export directories), reconciles naming variations, validates med
 integrity, and generates filtered pending queues so only missing scenes are generated.
 """
 
-from dataclasses import dataclass, field
 import json
 import logging
-from pathlib import Path
 import re
 import shutil
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logger = logging.getLogger("VideoInventory")
 if not logger.handlers:
@@ -43,7 +43,7 @@ class VideoAssetMetadata:
     is_valid: bool = True
     source_folder: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "scene_id": self.scene_id,
             "shot_type": self.shot_type,
@@ -64,11 +64,11 @@ class VideoInventoryAuditReport:
     total_required_takes: int = 80
     existing_shot_a_count: int = 0
     existing_shot_b_count: int = 0
-    missing_shot_a_ids: List[int] = field(default_factory=list)
-    missing_shot_b_ids: List[int] = field(default_factory=list)
+    missing_shot_a_ids: list[int] = field(default_factory=list)
+    missing_shot_b_ids: list[int] = field(default_factory=list)
     coverage_percentage: float = 0.0
     estimated_gpu_minutes_saved: float = 0.0
-    existing_assets: List[VideoAssetMetadata] = field(default_factory=list)
+    existing_assets: list[VideoAssetMetadata] = field(default_factory=list)
 
     @property
     def existing_total_takes(self) -> int:
@@ -78,7 +78,7 @@ class VideoInventoryAuditReport:
     def missing_total_takes(self) -> int:
         return len(self.missing_shot_a_ids) + len(self.missing_shot_b_ids)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "total_required_scenes": self.total_required_scenes,
             "total_required_takes": self.total_required_takes,
@@ -94,7 +94,7 @@ class VideoInventoryAuditReport:
         }
 
 
-def parse_scene_and_shot_from_filename(filename: str) -> Tuple[Optional[int], Optional[str]]:
+def parse_scene_and_shot_from_filename(filename: str) -> tuple[int | None, str | None]:
     """Identifica o ID da cena (1..40) e o tipo de tomada (shot_a / shot_b) a partir de variações de nomenclatura.
     
     Suporta:
@@ -136,12 +136,12 @@ def validate_video_file_integrity(file_path: Path, min_size_bytes: int = 50000) 
         with open(file_path, "rb") as f:
             header = f.read(128)
             # Checar cabeçalhos comuns de mídia: MP4/MOV ('ftyp'), WebM/MKV ('\x1a\x45\xdf\xa3'), AVI ('RIFF')
-            if b"ftyp" in header or header.startswith(b"\x1a\x45\xdf\xa3") or header.startswith(b"RIFF"):
+            if b"ftyp" in header or header.startswith((b"\x1aE\xdf\xa3", b"RIFF")):
                 return True
             # Se tiver tamanho superior a 50KB e extensão .mp4, aceitar como válido
             if file_path.suffix.lower() in [".mp4", ".mov", ".mkv", ".webm"]:
                 return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug(f"Falha ao validar cabeçalho de {file_path}: {exc}")
         return False
 
@@ -151,7 +151,7 @@ def validate_video_file_integrity(file_path: Path, min_size_bytes: int = 50000) 
 class VideoInventoryManager:
     """Gerenciador central de inventário de takes, filas incrementais e economia de GPU."""
 
-    def __init__(self, broll_dir: Optional[Path] = None, processed_dir: Optional[Path] = None):
+    def __init__(self, broll_dir: Path | None = None, processed_dir: Path | None = None):
         self.broll_dir = broll_dir or BROLL_DIR
         self.processed_dir = processed_dir or PROCESSED_DIR
         self.broll_dir.mkdir(parents=True, exist_ok=True)
@@ -159,12 +159,12 @@ class VideoInventoryManager:
 
     def audit_inventory(
         self,
-        search_dirs: Optional[List[Path]] = None,
+        search_dirs: list[Path] | None = None,
         total_scenes: int = 40,
     ) -> VideoInventoryAuditReport:
         """Examina os diretórios de busca e compila o relatório de cobertura completo."""
         dirs_to_scan = search_dirs or [self.broll_dir, DATA_DIR / "final"]
-        existing_assets_map: Dict[Tuple[int, str], VideoAssetMetadata] = {}
+        existing_assets_map: dict[tuple[int, str], VideoAssetMetadata] = {}
 
         for s_dir in dirs_to_scan:
             if not s_dir.exists():
@@ -185,7 +185,7 @@ class VideoInventoryManager:
 
                 key = (s_id, shot_type)
                 # Se já existe, manter o arquivo com maior tamanho (maior fidelidade)
-                if key in existing_assets_map:
+                if key in existing_assets_map:  # noqa: SIM102
                     if f.stat().st_size <= existing_assets_map[key].file_size_bytes:
                         continue
 
@@ -238,8 +238,8 @@ class VideoInventoryManager:
         audit_report: VideoInventoryAuditReport,
         omni_queue_file: Path,
         veo3_queue_file: Path,
-        output_dir: Optional[Path] = None,
-    ) -> Tuple[Path, Path]:
+        output_dir: Path | None = None,
+    ) -> tuple[Path, Path]:
         """Gera arquivos de fila incremental contendo apenas as cenas ausentes no disco."""
         target_dir = output_dir or SCRIPTS_DIR
         target_dir.mkdir(parents=True, exist_ok=True)
@@ -284,13 +284,13 @@ class VideoInventoryManager:
     def ingest_clips_from_directory(
         self,
         source_dir: Path,
-        target_broll_dir: Optional[Path] = None,
+        target_broll_dir: Path | None = None,
         move_file: bool = False,
-    ) -> List[Path]:
+    ) -> list[Path]:
         """Importa e padroniza clipes soltos (ex: da pasta Downloads ou de outra pasta) para data/broll/."""
         dest_dir = target_broll_dir or self.broll_dir
         dest_dir.mkdir(parents=True, exist_ok=True)
-        ingested_files: List[Path] = []
+        ingested_files: list[Path] = []
 
         if not source_dir.exists():
             logger.warning(f"Diretório de ingest não encontrado: {source_dir}")
@@ -322,7 +322,7 @@ class VideoInventoryManager:
 
         return ingested_files
 
-    def export_report(self, audit_report: VideoInventoryAuditReport, output_file: Optional[Path] = None) -> Path:
+    def export_report(self, audit_report: VideoInventoryAuditReport, output_file: Path | None = None) -> Path:
         """Salva o relatório em formato JSON para telemetria corporativa."""
         target_file = output_file or (self.processed_dir / "video_coverage_audit.json")
         target_file.parent.mkdir(parents=True, exist_ok=True)

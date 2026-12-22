@@ -9,11 +9,9 @@ Audits the codebase to ensure:
 from __future__ import annotations
 
 import ast
-import os
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
 
 # ADR-01: Windows UTF-8 stdout
 if hasattr(sys.stdout, "reconfigure"):
@@ -27,7 +25,7 @@ TESTS_DIR = PROJECT_ROOT / "tests"
 PIPELINE_SCRIPT = PROJECT_ROOT / "run_pilot_pipeline.py"
 
 
-def get_python_files(dir_path: Path) -> List[Path]:
+def get_python_files(dir_path: Path) -> list[Path]:
     """Recursively collect .py files ignoring __pycache__."""
     return [
         p for p in dir_path.rglob("*.py")
@@ -35,12 +33,12 @@ def get_python_files(dir_path: Path) -> List[Path]:
     ]
 
 
-def extract_imports_and_references(py_file: Path) -> Set[str]:
+def extract_imports_and_references(py_file: Path) -> set[str]:
     """Extract imported module names and string references to other scripts."""
-    refs: Set[str] = set()
+    refs: set[str] = set()
     try:
         content = py_file.read_text(encoding="utf-8", errors="replace")
-    except Exception:
+    except Exception:  # noqa: BLE001
         return refs
 
     # Regex search for script invocations (e.g., 'research_engine.py')
@@ -53,16 +51,15 @@ def extract_imports_and_references(py_file: Path) -> Set[str]:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     refs.add(alias.name)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module:
-                    refs.add(node.module)
-    except Exception:
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                refs.add(node.module)
+    except Exception:  # noqa: BLE001, S110
         pass
 
     return refs
 
 
-def audit_facade_bridges() -> List[Dict[str, str]]:
+def audit_facade_bridges() -> list[dict[str, str]]:
     """Verify that root facades in src/ delegate to modern engines."""
     checks = [
         {
@@ -117,7 +114,7 @@ def audit_facade_bridges() -> List[Dict[str, str]]:
     return violations
 
 
-def audit_pipeline_wiring() -> List[Dict[str, str]]:
+def audit_pipeline_wiring() -> list[dict[str, str]]:
     """Verify that run_pilot_pipeline.py and daemon execute the latest scripts."""
     if not PIPELINE_SCRIPT.is_file():
         return [{"pipeline": "run_pilot_pipeline.py", "issue": "Main pipeline orchestrator missing"}]
@@ -149,10 +146,10 @@ def audit_pipeline_wiring() -> List[Dict[str, str]]:
     return missing_steps
 
 
-def audit_orphan_files() -> List[str]:
+def audit_orphan_files() -> list[str]:
     """Identify files in src/ that have no consumers anywhere in the codebase."""
     all_files = get_python_files(SRC_DIR) + get_python_files(TESTS_DIR) + [PIPELINE_SCRIPT]
-    all_refs: Set[str] = set()
+    all_refs: set[str] = set()
 
     for f in all_files:
         all_refs.update(extract_imports_and_references(f))

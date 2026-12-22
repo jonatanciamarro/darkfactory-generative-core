@@ -9,7 +9,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 

@@ -29,9 +29,9 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
 )
@@ -474,7 +474,7 @@ class YouTubeAlgorithmBooster:
             ):
                 try:
                     shutil.copy2(base_audio_file, dub_file)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(f"Could not copy base audio for {lang}: {e}")
             manifest[lang] = {
                 "language_code": lang,
@@ -1008,7 +1008,7 @@ class YouTubeAlgorithmBooster:
                 if streams:
                     width = int(streams[0].get("width", width))
                     height = int(streams[0].get("height", height))
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
         is_4k_or_1440p = (
             width >= 2560 and height >= 1440 or (width >= 3840 and height >= 2160)

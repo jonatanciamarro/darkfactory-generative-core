@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,10 +33,10 @@ class ApprovalActionRequest(BaseModel):
     action: str = Field(
         ..., description="'publish_unlisted' | 'publish_public' | 'reject_quarantine'"
     )
-    quarantine_notes: Optional[str] = Field(
+    quarantine_notes: str | None = Field(
         default=None, description="Reason if quarantined"
     )
-    selected_thumbnail: Optional[str] = Field(
+    selected_thumbnail: str | None = Field(
         default="variant_a", description="Selected A/B/C thumbnail variant"
     )
 
@@ -50,8 +50,8 @@ class PhaseRunRequest(BaseModel):
         le=5,
         description="Phase number (1: Research, 2: Script, 3: Video, 4: Audio, 5: SEO/Pub)",
     )
-    topic: Optional[str] = Field(default=None, description="Topic override")
-    options: Optional[Dict[str, Any]] = Field(
+    topic: str | None = Field(default=None, description="Topic override")
+    options: dict[str, Any] | None = Field(
         default_factory=dict, description="Additional phase flags"
     )
 
@@ -66,7 +66,7 @@ class ScreenplaySaveRequest(BaseModel):
     """Payload to manually edit or update a screenplay script."""
 
     topic: str
-    screenplay_data: Dict[str, Any]
+    screenplay_data: dict[str, Any]
 
 
 class AuthLoginRequest(BaseModel):
@@ -80,13 +80,13 @@ class AuthLoginRequest(BaseModel):
 class TopicGenerateRequest(BaseModel):
     """Payload to request automatically generated compliant topics."""
 
-    category: Optional[str] = Field(
+    category: str | None = Field(
         default=None, description="Optional category filter"
     )
     count: int = Field(
         default=4, ge=1, le=12, description="Number of suggestions to return"
     )
-    seed_concept: Optional[str] = Field(
+    seed_concept: str | None = Field(
         default=None, description="Optional custom keyword to generate from"
     )
 

@@ -21,18 +21,17 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
 
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if sys.platform.startswith("win"):
     try:
         import ctypes
         ctypes.windll.kernel32.SetConsoleTitleW("DarkFactory Pre-Flight Auth Gate")
-    except Exception as exc:
+    except Exception:  # noqa: BLE001, S110
         pass  # Logger not initialized yet
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -105,7 +104,7 @@ def is_google_flow_authenticated(page, context=None) -> bool:
         )
         if prompt_box and prompt_box.is_visible():
             return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug(f"Google Flow element query check: {exc}")
 
     # Check context cookies only if no sign-in button or landing page button is visible and not on /about
@@ -124,7 +123,7 @@ def is_google_flow_authenticated(page, context=None) -> bool:
             )
             if has_sid and "flow.google.com" in url and "/about" not in url:
                 return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f"Google Flow cookies check: {exc}")
 
     return False
@@ -159,7 +158,7 @@ def is_runninghub_authenticated(page, context=None) -> bool:
 
         if "/workflow/" in url or "/workbench" in url:
             return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug(f"RunningHub element query check: {exc}")
 
     # Check context cookies only if no login button is visible
@@ -173,7 +172,7 @@ def is_runninghub_authenticated(page, context=None) -> bool:
             )
             if has_rh_token:
                 return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f"RunningHub cookies check: {exc}")
 
     return False
@@ -227,7 +226,7 @@ def is_flowmusic_authenticated(page, context=None) -> bool:
         }''')
         if is_user:
             return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug(f"Flow Music element query check: {exc}")
 
     # Check cookies ONLY for flowmusic domain (NEVER google.com)
@@ -245,13 +244,13 @@ def is_flowmusic_authenticated(page, context=None) -> bool:
             )
             if has_auth:
                 return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f"Flow Music cookies check: {exc}")
 
     return False
 
 
-def check_google_flow_session(session_dir: Optional[Path] = None, headless: bool = True, timeout_sec: int = 15) -> bool:
+def check_google_flow_session(session_dir: Path | None = None, headless: bool = True, timeout_sec: int = 15) -> bool:
     """Verify whether Google Flow session is authenticated."""
     from playwright.sync_api import sync_playwright
 
@@ -276,12 +275,12 @@ def check_google_flow_session(session_dir: Optional[Path] = None, headless: bool
             auth = is_google_flow_authenticated(page, context=context)
             context.close()
             return auth
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Error checking Google Flow session: {exc}")
         return False
 
 
-def check_runninghub_session(session_dir: Optional[Path] = None, headless: bool = True, timeout_sec: int = 15) -> bool:
+def check_runninghub_session(session_dir: Path | None = None, headless: bool = True, timeout_sec: int = 15) -> bool:
     """Verify whether RunningHub session is authenticated."""
     from playwright.sync_api import sync_playwright
 
@@ -300,7 +299,7 @@ def check_runninghub_session(session_dir: Optional[Path] = None, headless: bool 
             for c in cookies:
                 if "runninghub" in c.get("domain", "").lower() or "token" in c.get("name", "").lower():
                     return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"Failed to read/parse RunningHub storage_state.json: {exc}")
 
     logger.info("Checking RunningHub session validity...")
@@ -317,12 +316,12 @@ def check_runninghub_session(session_dir: Optional[Path] = None, headless: bool 
             auth = is_runninghub_authenticated(page, context=context)
             context.close()
             return auth
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Error checking RunningHub session: {exc}")
         return False
 
 
-def check_flowmusic_session(session_dir: Optional[Path] = None, headless: bool = True, timeout_sec: int = 15) -> bool:
+def check_flowmusic_session(session_dir: Path | None = None, headless: bool = True, timeout_sec: int = 15) -> bool:
     """Verify whether Flow Music session is authenticated."""
     from playwright.sync_api import sync_playwright
 
@@ -351,7 +350,7 @@ def check_flowmusic_session(session_dir: Optional[Path] = None, headless: bool =
                             continue
                         if "auth" in key or "token" in key or "user" in key:
                             return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"Failed to read/parse Flow Music storage_state.json: {exc}")
     elif not (s_dir / "Default").exists():
         return False
@@ -370,7 +369,7 @@ def check_flowmusic_session(session_dir: Optional[Path] = None, headless: bool =
             auth = is_flowmusic_authenticated(page, context=context)
             context.close()
             return auth
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Error checking Flow Music session: {exc}")
         return False
 
@@ -395,7 +394,7 @@ def interactive_login_google_flow(timeout_sec: int = 600) -> bool:
         try:
             input("👉 Pressione [ENTER] quando terminar de fazer login no Google Flow: ")
             user_confirmed.set()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f"wait_for_enter interrupted: {exc}")
 
     if sys.stdin and hasattr(sys.stdin, "isatty") and sys.stdin.isatty():
@@ -416,7 +415,7 @@ def interactive_login_google_flow(timeout_sec: int = 600) -> bool:
                 btn = page.query_selector('button:has-text("Create with Google Flow"), a:has-text("Create with Google Flow")')
                 if btn:
                     btn.click()
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Aviso ao carregar {GOOGLE_FLOW_URL}: {e}")
 
             start_t = time.time()
@@ -447,7 +446,7 @@ def interactive_login_google_flow(timeout_sec: int = 600) -> bool:
                             auth_consecutive += 1
                             try:
                                 context.storage_state(path=str(state_file))
-                            except Exception as exc:
+                            except Exception as exc:  # noqa: BLE001
                                 logger.debug(f"Transient error saving Google Flow storage_state: {exc}")
 
                             if auth_consecutive >= 3:
@@ -465,7 +464,7 @@ def interactive_login_google_flow(timeout_sec: int = 600) -> bool:
                                 break
                         else:
                             auth_consecutive = 0
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         logger.debug(f"Error checking Google Flow auth state during loop: {exc}")
                         auth_consecutive = 0
 
@@ -475,22 +474,22 @@ def interactive_login_google_flow(timeout_sec: int = 600) -> bool:
                 try:
                     context.storage_state(path=str(state_file))
                     logger.info(f"✅ Sessão persistente salva em: {state_file}")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(f"Aviso ao salvar storage_state: {e}")
 
                 try:
                     context.close()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f"Error closing Google Flow context: {exc}")
                 return True
             else:
                 logger.error(f"❌ Tempo limite ({timeout_sec}s) esgotado aguardando login no Google Flow.")
                 try:
                     context.close()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f"Error closing Google Flow context on timeout: {exc}")
                 return False
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.error(f"Falha ao executar login interativo no Google Flow: {exc}")
         return False
 
@@ -515,7 +514,7 @@ def interactive_login_runninghub(timeout_sec: int = 600) -> bool:
         try:
             input("👉 Pressione [ENTER] quando terminar de fazer login no RunningHub: ")
             user_confirmed.set()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f"wait_for_enter interrupted: {exc}")
 
     if sys.stdin and hasattr(sys.stdin, "isatty") and sys.stdin.isatty():
@@ -534,7 +533,7 @@ def interactive_login_runninghub(timeout_sec: int = 600) -> bool:
             page = context.new_page() if not context.pages else context.pages[0]
             try:
                 page.goto(login_url, wait_until="domcontentloaded", timeout=45000)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Aviso ao carregar {login_url}: {e}")
 
             start_t = time.time()
@@ -565,7 +564,7 @@ def interactive_login_runninghub(timeout_sec: int = 600) -> bool:
                             auth_consecutive += 1
                             try:
                                 context.storage_state(path=str(state_file))
-                            except Exception as exc:
+                            except Exception as exc:  # noqa: BLE001
                                 logger.debug(f"Transient error saving RunningHub storage_state: {exc}")
 
                             if auth_consecutive >= 3:
@@ -583,7 +582,7 @@ def interactive_login_runninghub(timeout_sec: int = 600) -> bool:
                                 break
                         else:
                             auth_consecutive = 0
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         logger.debug(f"Error checking RunningHub auth state during loop: {exc}")
                         auth_consecutive = 0
 
@@ -593,22 +592,22 @@ def interactive_login_runninghub(timeout_sec: int = 600) -> bool:
                 try:
                     context.storage_state(path=str(state_file))
                     logger.info(f"✅ Sessão persistente salva em: {state_file}")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(f"Aviso ao salvar storage_state: {e}")
 
                 try:
                     context.close()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f"Error closing RunningHub context: {exc}")
                 return True
             else:
                 logger.error(f"❌ Tempo limite ({timeout_sec}s) esgotado aguardando login no RunningHub.")
                 try:
                     context.close()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f"Error closing RunningHub context on timeout: {exc}")
                 return False
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.error(f"Falha ao executar login interativo no RunningHub: {exc}")
         return False
 
@@ -633,7 +632,7 @@ def interactive_login_flowmusic(timeout_sec: int = 600) -> bool:
         try:
             input("👉 Pressione [ENTER] quando terminar de fazer login no Flow Music: ")
             user_confirmed.set()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f"wait_for_enter interrupted: {exc}")
 
     if sys.stdin and hasattr(sys.stdin, "isatty") and sys.stdin.isatty():
@@ -658,13 +657,13 @@ def interactive_login_flowmusic(timeout_sec: int = 600) -> bool:
                     cookies = gf_data.get("cookies", [])
                     if cookies:
                         context.add_cookies(cookies)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f"Could not preload Google cookies into Flow Music: {exc}")
 
             page = context.new_page() if not context.pages else context.pages[0]
             try:
                 page.goto(FLOWMUSIC_URL, wait_until="domcontentloaded", timeout=45000)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Aviso ao carregar {FLOWMUSIC_URL}: {e}")
 
             start_t = time.time()
@@ -695,7 +694,7 @@ def interactive_login_flowmusic(timeout_sec: int = 600) -> bool:
                             # Grava em tempo real no disco para não perder credenciais
                             try:
                                 context.storage_state(path=str(state_file))
-                            except Exception as exc:
+                            except Exception as exc:  # noqa: BLE001
                                 logger.debug(f"Transient error saving Flow Music storage_state: {exc}")
 
                             if auth_consecutive >= 3:
@@ -713,7 +712,7 @@ def interactive_login_flowmusic(timeout_sec: int = 600) -> bool:
                                 break
                         else:
                             auth_consecutive = 0
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         logger.debug(f"Error checking Flow Music auth state during loop: {exc}")
                         auth_consecutive = 0
 
@@ -723,22 +722,22 @@ def interactive_login_flowmusic(timeout_sec: int = 600) -> bool:
                 try:
                     context.storage_state(path=str(state_file))
                     logger.info(f"✅ Sessão persistente salva em: {state_file}")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(f"Aviso ao salvar storage_state: {e}")
 
                 try:
                     context.close()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f"Error closing Flow Music context: {exc}")
                 return True
             else:
                 logger.error(f"❌ Tempo limite ({timeout_sec}s) esgotado aguardando login no Flow Music.")
                 try:
                     context.close()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.debug(f"Error closing Flow Music context on timeout: {exc}")
                 return False
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.error(f"Falha ao executar login interativo no Flow Music: {exc}")
         return False
 

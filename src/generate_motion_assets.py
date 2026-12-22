@@ -23,9 +23,9 @@ from typing import Any
 # Force UTF-8 encoding on Windows consoles (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -139,7 +139,7 @@ class MotionAssetPipeline:
                 return final_path
             else:
                 logger.warning(f"Map render returned unsuccessful for Scene {scene_id}: {res.error}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(f"Failed to generate tactical map for Scene {scene_id}: {exc}")
 
         return None
@@ -187,7 +187,7 @@ class MotionAssetPipeline:
             if res.success and res.output_video_path and Path(res.output_video_path).is_file():
                 logger.info(f"Generated HyperFrames clip for Scene {scene_id}: {res.output_video_path.name}")
                 return Path(res.output_video_path)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(f"Failed to generate HyperFrames clip for Scene {scene_id}: {exc}")
 
         return None
@@ -224,7 +224,7 @@ class MotionAssetPipeline:
                     scene_title=scene.get("timestamp_marker", f"Historical Scene {scene_id}"),
                     scene_info=scene,
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001
                 import cv2
                 import numpy as np
                 dummy = np.full((1080, 1920, 3), 30, dtype=np.uint8)
@@ -248,7 +248,7 @@ class MotionAssetPipeline:
             if res.success and target_4k.is_file():
                 logger.info(f"Generated 4K archival photo for Scene {scene_id}: {target_4k.name}")
                 return target_4k
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(f"Failed to upscale archival photo for Scene {scene_id}: {exc}")
 
         return None
@@ -308,7 +308,7 @@ class MotionAssetPipeline:
                 shutil.copy2(out_png, temp_out)
                 logger.info(f"Generated tactical overlay PNG for Scene {scene_id}: {out_png.name}")
                 return out_png
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(f"Failed to generate tactical overlay for Scene {scene_id}: {exc}")
 
         return None
@@ -461,7 +461,7 @@ class MotionAssetPipeline:
                         c_path = inv_engine.render_scene_clip(dto)
                         if c_path and c_path.is_file():
                             results["cinetic_rendered"] += 1
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         logger.warning(f"Netflix investigative motion skipped for scene {s_id}: {exc}")
 
             # 6. Gemini 4 Argon Swiss-Telemetry Motion Engine - ALWAYS ON
@@ -504,7 +504,7 @@ class MotionAssetPipeline:
                             broll_target = self.broll_dir / f"scene_{s_id}.mp4"
                             if not broll_target.exists() or self.force:
                                 shutil.copy2(a_res.video_path, broll_target)
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         logger.warning(f"Argon motion skipped for scene {s_id}: {exc}")
 
         logger.info(

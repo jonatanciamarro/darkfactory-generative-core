@@ -1,18 +1,11 @@
 """Unit tests for DarkFactory Master Knowledge Engine and Distiller."""
 
 import json
-from pathlib import Path
-import pytest
 
-from src.video.master_knowledge import (
-    MasterKnowledgeEngine,
-    get_master_knowledge_engine,
-    MurchEvaluationResult,
-    MrBeastRetentionResult,
-    CronCuriosityResult,
-    STEPPSViralityScore,
-)
 from src.video.knowledge_distiller import MasterKnowledgeDistiller
+from src.video.master_knowledge import (
+    get_master_knowledge_engine,
+)
 
 
 def test_master_knowledge_distiller_scan_and_manifest(tmp_path):
@@ -29,7 +22,7 @@ def test_master_knowledge_distiller_scan_and_manifest(tmp_path):
     assert "growth" in outputs
     assert "index" in outputs
 
-    for key, p in outputs.items():
+    for p in outputs.values():
         assert p.exists()
         with open(p, "r", encoding="utf-8") as f:
             data = json.load(f)

@@ -1,8 +1,6 @@
 """Unit tests for Master Voice Router & Single-Narrator Lock."""
 
-import os
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -12,7 +10,6 @@ from src.video.voice_router import (
     ENGINE_KOKORO_LOCAL,
     MasterVoiceRouter,
     NarratorConsistencyViolationError,
-    NarratorLock,
     RoutedNarrationResult,
 )
 
@@ -109,7 +106,7 @@ def test_narrator_consistency_violation_on_locked_engine_failure(router):
     """Verify that if locked engine fails midway, NarratorConsistencyViolationError is raised."""
     router.lock_narrator("doc_chernobyl", ENGINE_KOKORO_LOCAL, "bm_george")
 
-    with patch.object(router, "_attempt_engine", side_effect=RuntimeError("Engine crashed")):
+    with patch.object(router, "_attempt_engine", side_effect=RuntimeError("Engine crashed")):  # noqa: SIM117
         with pytest.raises(NarratorConsistencyViolationError, match="LOCKED NARRATOR FAILURE"):
             router.synthesize_scene(
                 video_id="doc_chernobyl",

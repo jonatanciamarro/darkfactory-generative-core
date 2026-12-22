@@ -5,22 +5,21 @@ Inspects active projects, generated video cards, and status on Google Flow
 using persistent Playwright session contexts, and reconciles findings against
 the local data/broll/ video inventory.
 """
-from dataclasses import dataclass, field
-from enum import Enum
-import json
 import logging
 import os
 import re
 import sys
 import time
+from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logger = logging.getLogger("FlowInspector")
 
@@ -50,13 +49,13 @@ class FlowSceneStatus(str, Enum):
 @dataclass
 class FlowSceneItemDTO:
     """Canonical representation of an inspected scene card in Google Flow."""
-    scene_id: Optional[int]
+    scene_id: int | None
     shot_type: FlowShotType
     title_or_prompt: str
     status: FlowSceneStatus
-    card_id: Optional[str] = None
-    video_stream_url: Optional[str] = None
-    local_path: Optional[Path] = None
+    card_id: str | None = None
+    video_stream_url: str | None = None
+    local_path: Path | None = None
     file_size_bytes: int = 0
 
 
@@ -64,15 +63,15 @@ class FlowSceneItemDTO:
 class FlowInspectionReportDTO:
     """Consolidated report of Google Flow online workspace and inventory sync."""
     authenticated: bool
-    account_identifier: Optional[str]
-    active_project_title: Optional[str]
+    account_identifier: str | None
+    active_project_title: str | None
     total_online_scenes: int
     synced_to_disk: int
     pending_download: int
-    scenes: List[FlowSceneItemDTO] = field(default_factory=list)
+    scenes: list[FlowSceneItemDTO] = field(default_factory=list)
 
 
-def parse_scene_id_from_text(text: str) -> Optional[int]:
+def parse_scene_id_from_text(text: str) -> int | None:
     """Extract scene number from card text, prompt, or title."""
     # Matches: "cena 1", "scene 01", "cena: 2", "scene_3", "#4", "scene 10"
     m = re.search(r"(?:cena|scene|take)\s*[:_#\-]?\s*(\d+)", text, re.IGNORECASE)
@@ -99,8 +98,8 @@ class GoogleFlowInspector:
 
     def __init__(
         self,
-        session_dir: Optional[Path] = None,
-        broll_dir: Optional[Path] = None,
+        session_dir: Path | None = None,
+        broll_dir: Path | None = None,
         timeout_sec: float = 20.0,
     ):
         self.session_dir = session_dir or SESSIONS_DIR
@@ -109,13 +108,13 @@ class GoogleFlowInspector:
 
     def reconcile_scenes(
         self,
-        raw_items: List[Dict[str, Any]],
+        raw_items: list[dict[str, Any]],
         authenticated: bool,
-        account: Optional[str] = None,
-        project: Optional[str] = None,
+        account: str | None = None,
+        project: str | None = None,
     ) -> FlowInspectionReportDTO:
         """Transforms raw DOM elements into canonical DTOs and checks local disk sync."""
-        scenes: List[FlowSceneItemDTO] = []
+        scenes: list[FlowSceneItemDTO] = []
         synced_count = 0
         pending_count = 0
 
@@ -132,17 +131,13 @@ class GoogleFlowInspector:
             shot_type = item.get("shot_type") or detect_shot_type_from_text(title)
 
             # Check if synced locally
-            matched_path: Optional[Path] = None
+            matched_path: Path | None = None
             if scene_id is not None:
                 for lf in local_files:
                     lf_name = lf.name.lower()
                     # Match patterns like "cena 1.mp4", "scene_1.mp4", "cena 1b.mp4"
-                    scene_pattern = rf"(?:cena|scene)\s*_{0,1}{scene_id}(?:b|\.mp4)"
-                    if re.search(rf"(?:cena|scene)[_\s]?{scene_id}(?:[b_]|\.mp4)", lf_name):
-                        if shot_type == FlowShotType.SHOT_B and "b" in lf_name:
-                            matched_path = lf
-                            break
-                        elif shot_type == FlowShotType.SHOT_A and "b" not in lf_name:
+                    if re.search(rf"(?:cena|scene)[_\s]?{scene_id}(?:[b_]|\.mp4)", lf_name):  # noqa: SIM102
+                        if shot_type == FlowShotType.SHOT_B and "b" in lf_name or shot_type == FlowShotType.SHOT_A and "b" not in lf_name:
                             matched_path = lf
                             break
 
@@ -186,10 +181,11 @@ class GoogleFlowInspector:
     def inspect_online_session(
         self,
         headless: bool = True,
-        save_screenshot_path: Optional[Path] = None,
+        save_screenshot_path: Path | None = None,
     ) -> FlowInspectionReportDTO:
         """Launches Playwright with persistent context to inspect Google Flow workspace."""
         from playwright.sync_api import sync_playwright
+
         from src.auth_gate import is_google_flow_authenticated
 
         if not self.session_dir.exists():
@@ -215,7 +211,7 @@ class GoogleFlowInspector:
             try:
                 page.goto(GOOGLE_FLOW_URL, wait_until="domcontentloaded", timeout=int(self.timeout_sec * 1000))
                 time.sleep(3)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning(f"Timeout ao carregar {GOOGLE_FLOW_URL}: {exc}")
 
             auth = is_google_flow_authenticated(page, context=context)
@@ -239,7 +235,7 @@ class GoogleFlowInspector:
                 )
                 if avatar:
                     account_ident = avatar.get_attribute("aria-label") or avatar.get_attribute("alt")
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
 
             # Extrair título do projeto ou workspace ativo
@@ -250,7 +246,7 @@ class GoogleFlowInspector:
                     project_title = title_elem.inner_text().strip()
                 if not project_title:
                     project_title = page.title()
-            except Exception:
+            except Exception:  # noqa: BLE001
                 project_title = page.title()
 
             # Capturar screenshot se solicitado
@@ -280,7 +276,7 @@ class GoogleFlowInspector:
                         "video_src": src,
                         "status": "ready" if src else "generating",
                     })
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning(f"Erro ao extrair elementos visuais do DOM: {exc}")
 
             context.close()

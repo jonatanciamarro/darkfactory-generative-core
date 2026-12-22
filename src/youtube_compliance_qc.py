@@ -20,17 +20,16 @@ import json
 import logging
 import os
 import re
-import shutil
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # ADR-01: UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("YouTubeComplianceQC")
@@ -91,7 +90,7 @@ class ComplianceIssue:
     category: str  # metadata, thumbnail, audio, copyright, policy
     severity: str  # WARNING, ERROR, CRITICAL
     message: str
-    remediation_applied: Optional[str] = None
+    remediation_applied: str | None = None
 
 
 @dataclass
@@ -100,14 +99,14 @@ class FullComplianceReport:
     status: ComplianceStatus
     compliance_score: int  # 0 to 100
     timestamp: str
-    issues: List[ComplianceIssue] = field(default_factory=list)
-    remediated_title: Optional[str] = None
-    remediated_description: Optional[str] = None
+    issues: list[ComplianceIssue] = field(default_factory=list)
+    remediated_title: str | None = None
+    remediated_description: str | None = None
     synthetic_ai_declared: bool = True
-    dispute_kit_path: Optional[str] = None
-    quarantine_path: Optional[str] = None
+    dispute_kit_path: str | None = None
+    quarantine_path: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "project_id": self.project_id,
             "status": self.status.value,
@@ -125,7 +124,7 @@ class FullComplianceReport:
 class YouTubeComplianceQC:
     """Quality control & compliance evaluator for YouTube video publications."""
 
-    def __init__(self, quarantine_dir: Optional[Path] = None, dispute_dir: Optional[Path] = None, processed_dir: Optional[Path] = None):
+    def __init__(self, quarantine_dir: Path | None = None, dispute_dir: Path | None = None, processed_dir: Path | None = None):
         self.quarantine_dir = quarantine_dir or QUARANTINE_DIR
         self.dispute_dir = dispute_dir or DISPUTE_KITS_DIR
         self.processed_dir = processed_dir or PROCESSED_DIR
@@ -137,11 +136,11 @@ class YouTubeComplianceQC:
         self,
         title: str,
         description: str,
-        tags: List[str],
+        tags: list[str],
         first_15s_text: str = "",
-    ) -> Tuple[str, str, List[ComplianceIssue], bool]:
+    ) -> tuple[str, str, list[ComplianceIssue], bool]:
         """Audits title, description and tags for Yellow Dollar triggers and clickbait."""
-        issues: List[ComplianceIssue] = []
+        issues: list[ComplianceIssue] = []
         remediated_title = title
         remediated_description = description
         has_critical_blocker = False
@@ -236,9 +235,9 @@ class YouTubeComplianceQC:
 
         return remediated_title, remediated_description, issues, has_critical_blocker
 
-    def audit_thumbnail(self, thumbnail_path: Optional[Path]) -> Tuple[bool, List[ComplianceIssue]]:
+    def audit_thumbnail(self, thumbnail_path: Path | None) -> tuple[bool, list[ComplianceIssue]]:
         """Audits custom thumbnail for size, dimensions and prohibited imagery."""
-        issues: List[ComplianceIssue] = []
+        issues: list[ComplianceIssue] = []
         if not thumbnail_path or not thumbnail_path.exists():
             issues.append(
                 ComplianceIssue(
@@ -289,9 +288,9 @@ class YouTubeComplianceQC:
 
         return True, issues
 
-    def audit_audio_loudness(self, audio_path: Optional[Path]) -> Tuple[bool, List[ComplianceIssue]]:
+    def audit_audio_loudness(self, audio_path: Path | None) -> tuple[bool, list[ComplianceIssue]]:
         """Audits audio loudness compliance against streaming standard EBU R128 (-14 LUFS)."""
-        issues: List[ComplianceIssue] = []
+        issues: list[ComplianceIssue] = []
         if not audio_path or not audio_path.exists():
             return True, issues
 
@@ -305,7 +304,7 @@ class YouTubeComplianceQC:
                 "-filter_complex", "ebur128=peak=true",
                 "-f", "null", "-"
             ]
-            res = subprocess.run(cmd, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+            res = subprocess.run(cmd, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
             # Parse Integrated loudness
             for line in res.stderr.splitlines():
                 if "I:" in line and "LUFS" in line:
@@ -328,20 +327,20 @@ class YouTubeComplianceQC:
                                 )
                             )
                         break
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110
                         pass
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.debug(f"Could not probe ebur128 loudness: {e}")
 
         return True, issues
 
-    def generate_dispute_kit(self, project_id: str, title: str, sound_package: Optional[Dict[str, Any]] = None) -> Path:
+    def generate_dispute_kit(self, project_id: str, title: str, sound_package: dict[str, Any] | None = None) -> Path:
         """Generates a formal legal Content ID Dispute Kit for the episode."""
         self.dispute_dir.mkdir(parents=True, exist_ok=True)
         dispute_file = self.dispute_dir / f"{project_id}_content_id_dispute_kit.txt"
 
         ost_prompt = sound_package.get("google_flow_ost_prompt", "Autonomous orchestral drone") if sound_package else "N/A"
-        date_str = datetime.datetime.now(datetime.timezone.utc).strftime("%B %d, %Y")
+        date_str = datetime.datetime.now(datetime.UTC).strftime("%B %d, %Y")
 
         content = (
             f"================================================================================\n"
@@ -379,7 +378,7 @@ class YouTubeComplianceQC:
         logger.info(f"Generated Legal Dispute Kit at: {dispute_file.name}")
         return dispute_file
 
-    def quarantine_episode(self, project_id: str, assets: Dict[str, Any], report: FullComplianceReport) -> Path:
+    def quarantine_episode(self, project_id: str, assets: dict[str, Any], report: FullComplianceReport) -> Path:
         """Moves rejected non-compliant assets to quarantine with full diagnostic report."""
         episode_q_dir = self.quarantine_dir / f"{project_id}_{int(datetime.datetime.now().timestamp())}"
         episode_q_dir.mkdir(parents=True, exist_ok=True)
@@ -396,17 +395,17 @@ class YouTubeComplianceQC:
         project_id: str,
         title: str,
         description: str,
-        tags: List[str],
+        tags: list[str],
         video_path: Path,
-        thumbnail_path: Optional[Path] = None,
-        audio_path: Optional[Path] = None,
-        sound_package: Optional[Dict[str, Any]] = None,
+        thumbnail_path: Path | None = None,
+        audio_path: Path | None = None,
+        sound_package: dict[str, Any] | None = None,
         first_15s_text: str = "",
     ) -> FullComplianceReport:
         """Executes full 4-layer pre-upload compliance quality control."""
         logger.info(f"Initiating YouTube Compliance Hard Gate for project '{project_id}'...")
 
-        all_issues: List[ComplianceIssue] = []
+        all_issues: list[ComplianceIssue] = []
         score = 100
 
         # Layer 1: Metadata & EDSA Remediation
@@ -429,7 +428,7 @@ class YouTubeComplianceQC:
             score -= 30
 
         # Layer 3: Audio & Loudness Audit
-        audio_ok, audio_issues = self.audit_audio_loudness(audio_path)
+        _audio_ok, audio_issues = self.audit_audio_loudness(audio_path)
         all_issues.extend(audio_issues)
         score -= len(audio_issues) * 5
 
@@ -445,7 +444,7 @@ class YouTubeComplianceQC:
                 project_id=project_id,
                 status=status,
                 compliance_score=score,
-                timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                timestamp=datetime.datetime.now(datetime.UTC).isoformat(),
                 issues=all_issues,
                 remediated_title=rem_title,
                 remediated_description=rem_desc,
@@ -466,7 +465,7 @@ class YouTubeComplianceQC:
             project_id=project_id,
             status=status,
             compliance_score=score,
-            timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            timestamp=datetime.datetime.now(datetime.UTC).isoformat(),
             issues=all_issues,
             remediated_title=rem_title,
             remediated_description=rem_desc,
@@ -480,7 +479,7 @@ class YouTubeComplianceQC:
         title: str,
         description: str,
         script_text: str = "",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Generates the official YouTube Studio Self-Certification Questionnaire answers.
 
         Ensures accurate, truthful declaration aligned with YouTube's Advertiser-Friendly Guidelines,
@@ -587,7 +586,7 @@ class YouTubeComplianceQC:
         title: str,
         description: str,
         script_text: str = "",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Evaluates whether sensitive/war/conflict references meet YouTube's EDSA (Educational,
         Documentary, Scientific, Artistic) standards to remain fully monetized (Green Dollar Icon).
         """

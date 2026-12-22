@@ -1,7 +1,7 @@
 """Test suite for Kokoro-82M ONNX local TTS engine."""
 
-import os
 from pathlib import Path
+
 import pytest
 
 

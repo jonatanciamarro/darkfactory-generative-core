@@ -1,6 +1,7 @@
 """Quick inspection script for the books folder."""
 import sys
 from pathlib import Path
+
 import PyPDF2
 
 books_dir = Path(__file__).resolve().parent.parent / "livros"
@@ -17,5 +18,5 @@ for pdf in sorted(pdf_files):
         num_pages = len(reader.pages)
         title = reader.metadata.title if reader.metadata and reader.metadata.title else pdf.stem
         print(f"OK: {pdf.name[:50]:<50} | Pages: {num_pages:4d} | Title: {str(title)[:30]}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"ERR: {pdf.name[:50]:<50} | Error: {e}")

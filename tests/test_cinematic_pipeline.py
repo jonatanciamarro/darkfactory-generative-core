@@ -18,8 +18,6 @@ from PIL import Image
 from src.video.cinematic_color import (
     CinematicColorGrader,
     FilmLookProfile,
-    LOOK_REGISTRY,
-    LookSpecification,
 )
 from src.video.otio_exporter import (
     TimelineClipRef,
@@ -28,7 +26,6 @@ from src.video.otio_exporter import (
 )
 from src.video.pacing_analyzer import (
     CinematicPacingAnalyzer,
-    PacingReport,
     ShotSegment,
 )
 from src.video.tactical_graphics import (
@@ -242,7 +239,7 @@ class TestCinematographyDoP:
     def test_lens_catalog_completeness(self):
         from src.video.cinematography_dop import LENS_CATALOG, LensOpticsType
         assert len(LENS_CATALOG) == len(LensOpticsType)
-        for lens_type, spec in LENS_CATALOG.items():
+        for spec in LENS_CATALOG.values():
             assert spec.focal_length_mm > 0
             assert spec.t_stop > 0
             assert spec.squeeze_factor >= 1.0
@@ -279,6 +276,7 @@ class TestCinematographyDoP:
     def test_audit_keyframe_composition_synthetic(self, tmp_path):
         import numpy as np
         from PIL import Image
+
         from src.video.cinematography_dop import CinematographyEngine
 
         # Cria imagem sintética 1920x1080 com linhas nítidas nos terços
@@ -304,7 +302,10 @@ class TestCinematographyDoP:
         assert Path(audit.annotated_guide_path).exists()
 
     def test_t2v_prompt_enrichment_with_dop(self):
-        from src.video.darkfactory_t2v import format_google_veo_prompt, format_minimax_prompt
+        from src.video.darkfactory_t2v import (
+            format_google_veo_prompt,
+            format_minimax_prompt,
+        )
         dop_text = "Shot on Cooke 35mm T2.3, Rule of Thirds framing, 8:1 chiaroscuro lighting."
         
         mm_prompt = format_minimax_prompt(
@@ -331,9 +332,12 @@ class TestColorPsychology:
     """Testes do motor de psicologia de cores e regra 60-30-10."""
 
     def test_palette_registry_completeness(self):
-        from src.video.color_psychology import PALETTE_REGISTRY, ColorPsychologyArchetype
+        from src.video.color_psychology import (
+            PALETTE_REGISTRY,
+            ColorPsychologyArchetype,
+        )
         assert len(PALETTE_REGISTRY) == len(ColorPsychologyArchetype)
-        for arch, pal in PALETTE_REGISTRY.items():
+        for pal in PALETTE_REGISTRY.values():
             assert pal.dominant_60.role == "dominant_60"
             assert pal.secondary_30.role == "secondary_30"
             assert pal.accent_10.role == "accent_10"
@@ -341,7 +345,10 @@ class TestColorPsychology:
             assert pal.dominant_60.hex_code.startswith("#")
 
     def test_color_prompt_generation(self):
-        from src.video.color_psychology import ColorPsychologyEngine, ColorPsychologyArchetype
+        from src.video.color_psychology import (
+            ColorPsychologyArchetype,
+            ColorPsychologyEngine,
+        )
         engine = ColorPsychologyEngine()
         pal = engine.get_palette(ColorPsychologyArchetype.NUCLEAR_DREAD_SIREN)
         prompt = pal.to_color_prompt()
@@ -354,11 +361,12 @@ class TestColorPsychology:
     def test_audit_keyframe_palette_synthetic(self, tmp_path):
         import numpy as np
         from PIL import Image
+
         from src.video.color_psychology import ColorPsychologyEngine
 
         # Cria imagem com exatos 60% cinza escuro, 30% verde militar e 10% vermelho alarme
         w, h = 200, 100
-        total_pixels = w * h
+        w * h
         arr = np.zeros((h, w, 3), dtype=np.uint8)
 
         # 60% (linhas 0 a 60)
@@ -382,7 +390,10 @@ class TestColorPsychology:
         assert Path(audit.annotated_palette_card_path).exists()
 
     def test_get_palette_fallback(self):
-        from src.video.color_psychology import ColorPsychologyEngine, ColorPsychologyArchetype
+        from src.video.color_psychology import (
+            ColorPsychologyArchetype,
+            ColorPsychologyEngine,
+        )
         engine = ColorPsychologyEngine()
         pal = engine.get_palette("invalid_palette_id")
         assert pal.archetype == ColorPsychologyArchetype.COLD_WAR_PARANOIA

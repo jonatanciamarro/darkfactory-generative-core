@@ -10,16 +10,15 @@ import asyncio
 import json
 import logging
 import os
-import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("KokoroFallback")
@@ -84,9 +83,9 @@ class KokoroNarrator:
 
     def __init__(
         self,
-        model_path: Optional[Path] = None,
-        voices_path: Optional[Path] = None,
-        voice: Optional[str] = None,
+        model_path: Path | None = None,
+        voices_path: Path | None = None,
+        voice: str | None = None,
     ):
         if model_path is None:
             candidates = [
@@ -127,11 +126,11 @@ class KokoroNarrator:
                 logger.debug("Kokoro-82M model files not specified or not found on disk.")
         except ImportError:
             logger.debug("kokoro-onnx package not installed. Edge-TTS local proxy ready.")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Could not load Kokoro-ONNX: {e}")
 
     @staticmethod
-    def map_instruct_to_voice_profile(instruct_text: str) -> Dict[str, Any]:
+    def map_instruct_to_voice_profile(instruct_text: str) -> dict[str, Any]:
         """Maps natural language acting instructions to concrete voice parameters."""
         instruct_lower = (instruct_text or "").lower()
 
@@ -162,7 +161,7 @@ class KokoroNarrator:
         }
 
     async def _synthesize_edge_fallback(
-        self, text: str, voice_profile: Dict[str, Any], output_path: Path
+        self, text: str, voice_profile: dict[str, Any], output_path: Path
     ) -> bool:
         """Synthesizes high-fidelity voice using Edge-TTS as reliable local proxy."""
         import edge_tts  # type: ignore
@@ -185,7 +184,7 @@ class KokoroNarrator:
 
         # ADR-02: Write to .tmp and atomically replace
         tmp_target = output_path.with_suffix(f".tmp.{os.getpid()}")
-        with open(tmp_target, "wb") as f:
+        with open(tmp_target, "wb") as f:  # noqa: ASYNC230
             f.write(audio_buffer)
         tmp_target.replace(output_path)
 
@@ -197,9 +196,9 @@ class KokoroNarrator:
         scene_id: int,
         tts_text: str,
         instruct_text: str = "",
-        output_file: Optional[Path] = None,
-        voice: Optional[str] = None,
-        speed: Optional[float] = None,
+        output_file: Path | None = None,
+        voice: str | None = None,
+        speed: float | None = None,
     ) -> bool:
         """Generate audio for a single documentary scene."""
         RAW_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
@@ -228,7 +227,7 @@ class KokoroNarrator:
                 tmp_target.replace(dest_path)
                 logger.info(f"Generated via Kokoro-82M ({chosen_voice}): {dest_path.name}")
                 return True
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Kokoro synthesis failed, falling back to proxy: {e}")
 
         # 2. Fallback to Edge-TTS neural proxy
@@ -254,7 +253,7 @@ class KokoroNarrator:
                 if speed is not None:
                     proxy_profile["speed"] = chosen_speed
                 return asyncio.run(self._synthesize_edge_fallback(tts_text, proxy_profile, dest_path))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error(f"TTS synthesis failed for scene {scene_id}: {e}")
             return False
 
@@ -262,15 +261,15 @@ class KokoroNarrator:
 
     def _transcode_to_wav(self, input_audio: Path, output_wav: Path) -> None:
         """Converts any audio file to broadcast standard 44.1kHz 16-bit PCM WAV."""
-        import subprocess
         import shutil
+        import subprocess
 
         ffmpeg_bin = shutil.which("ffmpeg")
         if not ffmpeg_bin:
             try:
                 import imageio_ffmpeg
                 ffmpeg_bin = imageio_ffmpeg.get_ffmpeg_exe()
-            except Exception:
+            except Exception:  # noqa: BLE001
                 ffmpeg_bin = None
         if not ffmpeg_bin:
             project_root = Path(__file__).resolve().parent.parent
@@ -293,7 +292,7 @@ class KokoroNarrator:
                 "-c:a", "pcm_s16le",
                 str(output_wav)
             ]
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
         else:
             # Direct copy if no ffmpeg available
             shutil.copy2(input_audio, output_wav)
@@ -302,9 +301,9 @@ class KokoroNarrator:
         self,
         text: str,
         output_path: Path,
-        speed: Optional[float] = None,
+        speed: float | None = None,
         instruct_text: str = "",
-        voice: Optional[str] = None,
+        voice: str | None = None,
     ) -> bool:
         """Single script synthesis interface compatible with MasterVoiceRouter."""
         return self.synthesize_scene(
@@ -317,7 +316,7 @@ class KokoroNarrator:
         )
 
     def process_script(
-        self, script_path: Path, voice: Optional[str] = None, speed: Optional[float] = None
+        self, script_path: Path, voice: str | None = None, speed: float | None = None
     ) -> bool:
         """Processes all scenes in a script JSON file and generates raw audio."""
         if not script_path.exists():

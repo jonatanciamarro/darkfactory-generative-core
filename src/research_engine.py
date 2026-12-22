@@ -16,13 +16,13 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("ResearchEngine")
@@ -57,16 +57,16 @@ class ResearchReport:
     summary: str
     page_title: str
     page_url: str
-    key_figures: List[str] = field(default_factory=list)
-    key_locations: List[str] = field(default_factory=list)
-    numerical_facts: List[str] = field(default_factory=list)
-    timeline: List[Dict[str, str]] = field(default_factory=list)
-    dramatic_hooks: List[str] = field(default_factory=list)
-    visual_opportunities: List[str] = field(default_factory=list)
-    verified_facts: List[Dict[str, Any]] = field(default_factory=list)
-    related_topics: List[Dict[str, str]] = field(default_factory=list)
+    key_figures: list[str] = field(default_factory=list)
+    key_locations: list[str] = field(default_factory=list)
+    numerical_facts: list[str] = field(default_factory=list)
+    timeline: list[dict[str, str]] = field(default_factory=list)
+    dramatic_hooks: list[str] = field(default_factory=list)
+    visual_opportunities: list[str] = field(default_factory=list)
+    verified_facts: list[dict[str, Any]] = field(default_factory=list)
+    related_topics: list[dict[str, str]] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -78,7 +78,7 @@ class WikipediaResearcher:
         self.max_retries = max_retries
         self.timeout = timeout
 
-    def _http_get_json(self, url: str) -> Optional[Dict[str, Any]]:
+    def _http_get_json(self, url: str) -> dict[str, Any] | None:
         """HTTP GET request with automatic retry, exponential backoff, and JSON parsing."""
         req = urllib.request.Request(
             url,
@@ -99,12 +99,12 @@ class WikipediaResearcher:
                     return None
                 logger.warning(f"HTTP {e.code} for URL: {url} (attempt {attempt}/{self.max_retries})")
                 time.sleep(1.0 * attempt)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Request error for URL {url}: {e} (attempt {attempt}/{self.max_retries})")
                 time.sleep(1.0 * attempt)
         return None
 
-    def search_articles(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    def search_articles(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
         """Search Wikipedia for matching articles using the action API."""
         encoded_query = urllib.parse.quote(query)
         url = (
@@ -125,13 +125,13 @@ class WikipediaResearcher:
             })
         return results
 
-    def get_page_summary(self, title: str) -> Optional[Dict[str, Any]]:
+    def get_page_summary(self, title: str) -> dict[str, Any] | None:
         """Retrieve REST API v1 summary for a given Wikipedia title."""
         safe_title = urllib.parse.quote(title.replace(" ", "_"))
         url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{safe_title}"
         return self._http_get_json(url)
 
-    def get_related_pages(self, title: str) -> List[Dict[str, str]]:
+    def get_related_pages(self, title: str) -> list[dict[str, str]]:
         """Retrieve related pages for additional context."""
         safe_title = urllib.parse.quote(title.replace(" ", "_"))
         url = f"https://en.wikipedia.org/api/rest_v1/page/related/{safe_title}"
@@ -147,7 +147,7 @@ class WikipediaResearcher:
             })
         return related
 
-    def extract_numerical_facts(self, text: str) -> List[str]:
+    def extract_numerical_facts(self, text: str) -> list[str]:
         """Extract quantitative facts (dates, times, numbers, measurements)."""
         patterns = [
             r"\b(?:\d{1,2}:\d{2}(?:\s*(?:AM|PM|am|pm|MSK|UTC))?)\b",  # Times (12:15 AM, 00:15)
@@ -164,9 +164,9 @@ class WikipediaResearcher:
                 context = text[snippet_start:snippet_end].strip()
                 # Clean boundary breaks
                 found.add(context)
-        return sorted(list(found))[:10]
+        return sorted(found)[:10]
 
-    def extract_key_figures_and_places(self, text: str) -> Tuple[List[str], List[str]]:
+    def extract_key_figures_and_places(self, text: str) -> tuple[list[str], list[str]]:
         """Identify proper nouns representing figures, organizations, and military locations."""
         # Known historical keywords for military / Cold War / science
         figure_patterns = [
@@ -188,9 +188,9 @@ class WikipediaResearcher:
             for m in re.finditer(pat, text):
                 locations.add(m.group(0))
 
-        return sorted(list(figures)), sorted(list(locations))
+        return sorted(figures), sorted(locations)
 
-    def synthesize_dramatic_hooks(self, summary: str, facts: List[str]) -> List[str]:
+    def synthesize_dramatic_hooks(self, summary: str, facts: list[str]) -> list[str]:
         """Synthesize high-tension psychological and existential narrative angles."""
         hooks = []
         if any("nuclear" in f.lower() or "warhead" in f.lower() for f in facts + [summary]):
@@ -206,7 +206,7 @@ class WikipediaResearcher:
             hooks.append("Unseen Crossroads: A classified historical turning point where an individual decision quietly altered world history.")
         return hooks
 
-    def synthesize_visual_opportunities(self, title: str, summary: str, locations: List[str]) -> List[str]:
+    def synthesize_visual_opportunities(self, title: str, summary: str, locations: list[str]) -> list[str]:
         """Suggest concrete, cinematic visual B-Roll prompts for generation."""
         opportunities = [
             f"Establishing Wide: Low-light exterior of top-secret Cold War installation ({', '.join(locations) if locations else 'Military Facility'}), misty 1980s atmospheric fog, security watchtowers, harsh floodlights.",
@@ -250,11 +250,11 @@ class WikipediaResearcher:
                     }
                     target_title = dossier.topic
                     logger.info(f"Retrieved {len(dossier.facts)} facts via PublicDomainResearchEngine fallback.")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning(f"PublicDomainResearchEngine fallback failed: {exc}")
 
         extract = page_summary.get("extract", "")
-        description = page_summary.get("description", "")
+        page_summary.get("description", "")
         page_url = (
             page_summary.get("content_urls", {}).get("desktop", {}).get("page", "")
             or f"https://en.wikipedia.org/wiki/{urllib.parse.quote(target_title.replace(' ', '_'))}"
@@ -307,8 +307,8 @@ class WikipediaResearcher:
         return report
 
     def enrich_script(
-        self, script_path: Path, research: ResearchReport, output_path: Optional[Path] = None
-    ) -> Dict[str, Any]:
+        self, script_path: Path, research: ResearchReport, output_path: Path | None = None
+    ) -> dict[str, Any]:
         """Enriches an existing script JSON with factual ground-truth research metadata."""
         with open(script_path, "r", encoding="utf-8") as f:
             script_data = json.load(f)
@@ -332,7 +332,7 @@ class WikipediaResearcher:
                     script_data["factual_ground_truth"]["public_domain_media"] = [
                         asdict(m) if hasattr(m, "__dataclass_fields__") else m for m in dossier.media_assets
                     ]
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
 
         # Annotate scenes
@@ -404,12 +404,12 @@ def main() -> None:
             json.dump(report.to_dict(), df, indent=2, ensure_ascii=False)
         tmp_dossier.replace(dossier_file)
         logger.info(f"Research dossier archived to: {dossier_file}")
-    except Exception as ex:
+    except Exception as ex:  # noqa: BLE001
         logger.warning(f"Could not mirror dossier to processed directory: {ex}")
 
-    print(f"\n=======================================================")
-    print(f"🔬 DARKFACTORY RESEARCH REPORT COMPLETED")
-    print(f"=======================================================")
+    print("\n=======================================================")
+    print("🔬 DARKFACTORY RESEARCH REPORT COMPLETED")
+    print("=======================================================")
     print(f"Topic: {report.topic}")
     print(f"Article: {report.page_title} ({report.page_url})")
     print(f"Summary: {report.summary[:180]}...")

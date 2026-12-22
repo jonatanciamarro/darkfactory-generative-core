@@ -16,15 +16,14 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import List
 
 logger = logging.getLogger("generate_pilot_audio")
 
 # Force UTF-8 on Windows stdout/stderr (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -52,7 +51,7 @@ def get_ffmpeg_bin() -> str:
         try:
             import imageio_ffmpeg
             return imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         candidates = [
             PROJECT_ROOT / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
@@ -68,7 +67,7 @@ def get_ffmpeg_bin() -> str:
 def get_audio_duration_probe(file_path: Path) -> float:
     """Probe audio duration in seconds via FFmpeg."""
     cmd = [get_ffmpeg_bin(), "-i", str(file_path), "-f", "null", "-"]
-    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
     if res.returncode != 0:
         logger.warning(f"FFmpeg audio duration probe failed on {file_path}: {res.stderr}")
         return 0.0
@@ -78,7 +77,7 @@ def get_audio_duration_probe(file_path: Path) -> float:
                 part = line.split("Duration:")[1].split(",")[0].strip()
                 h, m, s = part.split(":")
                 return float(h) * 3600 + float(m) * 60 + float(s)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 break
     return 0.0
 
@@ -92,7 +91,7 @@ def format_srt_time(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
 
 
-def generate_srt(scenes: List[dict], durations: List[float], output_srt: Path) -> str:
+def generate_srt(scenes: list[dict], durations: list[float], output_srt: Path) -> str:
     """Generates broadcast documentary SRT subtitles aligned to scene timings."""
     srt_entries = []
     current_time = 0.0
@@ -158,7 +157,7 @@ def master_audio(input_wav: Path, output_file: Path) -> None:
         cmd.extend(["-c:a", "pcm_s24le", "-ar", "48000"])
     cmd.append(str(output_file))
 
-    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
     if res.returncode != 0:
         raise RuntimeError(f"FFmpeg mastering error: {res.stderr}")
 
@@ -171,7 +170,7 @@ async def generate_scene_edge_fallback(text: str, output_mp3: Path, voice: str =
     async for chunk in comm.stream():
         if chunk["type"] == "audio":
             audio_data.extend(chunk["data"])
-    with open(output_mp3, "wb") as f:
+    with open(output_mp3, "wb") as f:  # noqa: ASYNC230
         f.write(audio_data)
     return bytes(audio_data)
 
@@ -212,9 +211,9 @@ def run_pipeline(
     target_engine = None
     try:
         from src.video.voice_router import (
-            MasterVoiceRouter,
             ENGINE_COSYVOICE,
             ENGINE_KOKORO_LOCAL,
+            MasterVoiceRouter,
         )
         router = MasterVoiceRouter(locks_persistence_path=AUDIO_DIR / "narrator_locks.json", output_dir=AUDIO_DIR)
         existing_lock = router.get_lock(project_id)
@@ -228,7 +227,7 @@ def run_pipeline(
             elif preferred_engine == "cosyvoice":
                 target_engine = ENGINE_COSYVOICE
                 voice = "cosyvoice_instruct"
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"Voice router lock warning: {e}")
 
     scenes = script_data.get("scenes", [])
@@ -247,7 +246,7 @@ def run_pipeline(
             from kokoro_onnx import Kokoro
             kokoro = Kokoro(str(onnx_path), str(voices_path))
             print("✅ Initialized Kokoro-82M ONNX local neural runtime.")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"⚠️ Kokoro ONNX init warning: {e}. Falling back to Edge-TTS proxy.")
 
     raw_dir = AUDIO_DIR / "raw"
@@ -279,7 +278,7 @@ def run_pipeline(
                 dur = get_audio_duration_probe(scene_mp3)
             else:
                 dur = float(scene.get("estimated_duration_sec", 12.0))
-                subprocess.run(
+                subprocess.run(  # noqa: PLW1510
                     [get_ffmpeg_bin(), "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", str(dur), str(scene_mp3)],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                 )
@@ -305,7 +304,7 @@ def run_pipeline(
                 engine_used = "cosyvoice"
                 voice_used = "cosyvoice_instruct"
                 print(f"     ✅ Scene {s_id} generated via CosyVoice (RunningHub)!")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 if active_engine == "cosyvoice":
                     raise RuntimeError(f"LOCKED NARRATOR FAILURE: Locked CosyVoice failed on Scene {s_id}: {e}")
                 print(f"     ⚠️ CosyVoice unavailable ({e}). Falling back to Tier 2: Kokoro-82M ONNX local...")
@@ -329,7 +328,7 @@ def run_pipeline(
                     asyncio.run(generate_scene_edge_fallback(text, scene_edge_raw))
                     try:
                         master_audio(scene_edge_raw, scene_mp3)
-                    except Exception:
+                    except Exception:  # noqa: BLE001
                         shutil.copy2(scene_edge_raw, scene_mp3)
                 engine_used = "edge_tts"
                 voice_used = "en-GB-RyanNeural"
@@ -355,7 +354,7 @@ def run_pipeline(
                 if l and f"scene_{s_id}" not in l.scenes_completed:
                     l.scenes_completed.append(f"scene_{s_id}")
                     router._save_locks()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
         print(f"     [OK] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
 
@@ -388,7 +387,7 @@ def run_pipeline(
         asyncio.run(generate_scene_edge_fallback(full_text, full_edge_raw))
         try:
             master_audio(full_edge_raw, full_mp3)
-        except Exception:
+        except Exception:  # noqa: BLE001
             shutil.copy2(full_edge_raw, full_mp3)
         shutil.copy2(full_mp3, generic_mp3)
 

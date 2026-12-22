@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from src.video.master_knowledge import (
     CronCuriosityResult,
@@ -30,7 +30,7 @@ from src.video.master_knowledge import (
 logger = logging.getLogger("darkfactory.video.story_validator")
 
 
-BANNED_HOOK_BUZZWORDS: Tuple[str, ...] = (
+BANNED_HOOK_BUZZWORDS: tuple[str, ...] = (
     "in today's fast-paced world",
     "in a world where",
     "game changer",
@@ -53,11 +53,11 @@ class CopyClarityResult:
     opening_sentence: str
     opening_word_count: int
     estimated_spoken_sec: float
-    filler_buzzwords: List[str] = field(default_factory=list)
-    issues: List[str] = field(default_factory=list)
-    recommendations: List[str] = field(default_factory=list)
+    filler_buzzwords: list[str] = field(default_factory=list)
+    issues: list[str] = field(default_factory=list)
+    recommendations: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -76,10 +76,10 @@ class DarkFactoryAuditReport:
     total_duration_sec: float
     total_cuts: int
     mean_shot_length: float
-    remediation_roadmap: List[str] = field(default_factory=list)
-    copy_clarity_audit: Optional[CopyClarityResult] = None
+    remediation_roadmap: list[str] = field(default_factory=list)
+    copy_clarity_audit: CopyClarityResult | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -87,19 +87,19 @@ class DarkFactoryAuditReport:
 class _ManifestMetrics:
     """Normalized shot metrics extracted from an episode scene manifest."""
 
-    shot_durations: List[float]
-    curiosity_markers: List[Dict[str, Any]]
+    shot_durations: list[float]
+    curiosity_markers: list[dict[str, Any]]
     total_duration: float
     total_cuts: int
     mean_shot_length: float
-    first_60s_shots: List[float]
+    first_60s_shots: list[float]
     scene_count: int
 
 
 class DarkFactoryStoryValidator:
     """Auditor executável de roteiros e manifestos de cena do DarkFactory."""
 
-    def __init__(self, engine: Optional[MasterKnowledgeEngine] = None):
+    def __init__(self, engine: MasterKnowledgeEngine | None = None):
         self.engine = engine or get_master_knowledge_engine()
 
     @staticmethod
@@ -119,8 +119,8 @@ class DarkFactoryStoryValidator:
 
         opening_lower = first_sentence.lower()
         found_buzzwords = [bw for bw in BANNED_HOOK_BUZZWORDS if bw in opening_lower]
-        issues: List[str] = []
-        recommendations: List[str] = []
+        issues: list[str] = []
+        recommendations: list[str] = []
         score = 100.0
 
         if word_count < 4:
@@ -152,10 +152,10 @@ class DarkFactoryStoryValidator:
             recommendations=recommendations,
         )
 
-    def _extract_manifest_metrics(self, scenes: List[Dict[str, Any]]) -> _ManifestMetrics:
+    def _extract_manifest_metrics(self, scenes: list[dict[str, Any]]) -> _ManifestMetrics:
         """Extract shot durations, curiosity markers, pacing aggregates and first-60s window."""
-        shot_durations: List[float] = []
-        curiosity_markers: List[Dict[str, Any]] = []
+        shot_durations: list[float] = []
+        curiosity_markers: list[dict[str, Any]] = []
         elapsed_sec = 0.0
 
         for idx, sc in enumerate(scenes):
@@ -176,7 +176,7 @@ class DarkFactoryStoryValidator:
             shot_durations.append(dur_b)
             elapsed_sec += dur_b
 
-        first_60s_shots: List[float] = []
+        first_60s_shots: list[float] = []
         acc = 0.0
         for d in shot_durations:
             if acc < 60.0:
@@ -232,7 +232,7 @@ class DarkFactoryStoryValidator:
         self,
         project_title: str,
         premise: str,
-        tags: List[str],
+        tags: list[str],
         has_declassified_secrets: bool,
     ) -> STEPPSViralityScore:
         """Jonah Berger STEPPS virality audit."""
@@ -245,7 +245,7 @@ class DarkFactoryStoryValidator:
         )
 
     def _check_hook_point_3s(
-        self, scenes: List[Dict[str, Any]], metrics: _ManifestMetrics
+        self, scenes: list[dict[str, Any]], metrics: _ManifestMetrics
     ) -> bool:
         """Brendan Kane 3-second hook point compliance."""
         first_shot_dur = metrics.shot_durations[0] if metrics.shot_durations else 4.0
@@ -260,7 +260,7 @@ class DarkFactoryStoryValidator:
         cron_res: CronCuriosityResult,
         stepps_res: STEPPSViralityScore,
         hook_3s_compliant: bool,
-    ) -> Tuple[float, str, bool]:
+    ) -> tuple[float, str, bool]:
         """Weighted consolidation (MrBeast 30%, Murch 25%, Cron 25%, STEPPS 20%) + grade."""
         composite_score = (
             mrbeast_res.first_minute_score * 0.30
@@ -294,10 +294,10 @@ class DarkFactoryStoryValidator:
         murch_res: MurchEvaluationResult,
         cron_res: CronCuriosityResult,
         hook_3s_compliant: bool,
-        copy_clarity_audit: Optional[CopyClarityResult],
-    ) -> List[str]:
+        copy_clarity_audit: CopyClarityResult | None,
+    ) -> list[str]:
         """Unified remediation roadmap gathered from every audit stage."""
-        roadmap: List[str] = []
+        roadmap: list[str] = []
         roadmap.extend(mrbeast_res.remediation_steps)
         roadmap.extend(murch_res.notes)
         roadmap.extend(cron_res.recommendations)
@@ -310,10 +310,10 @@ class DarkFactoryStoryValidator:
     def audit_episode_manifest(
         self,
         project_title: str,
-        scenes: List[Dict[str, Any]],
+        scenes: list[dict[str, Any]],
         script_narration_full: str = "",
         premise: str = "",
-        tags: Optional[List[str]] = None,
+        tags: list[str] | None = None,
         has_declassified_secrets: bool = True,
     ) -> DarkFactoryAuditReport:
         """

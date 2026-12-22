@@ -8,13 +8,11 @@ from __future__ import annotations
 
 import logging
 import math
-import os
 import re
 import sys
 import uuid
 import wave
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -31,9 +29,9 @@ from src.video.sfx_manager import DEFAULT_SFX_DIR, SFXManager
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.hybrid_foley_engine")
@@ -83,8 +81,8 @@ class HybridFoleyEngine:
 
     def __init__(
         self,
-        output_dir: Optional[Path | str] = None,
-        sfx_dir: Optional[Path | str] = None,
+        output_dir: Path | str | None = None,
+        sfx_dir: Path | str | None = None,
         sample_rate: int = 44100,
     ) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_FOLEY_OUTPUT_DIR.resolve()
@@ -128,7 +126,7 @@ class HybridFoleyEngine:
                         duration_sec=round(dur, 3),
                         cached_to_catalog=False,
                     )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning(f"Failed decoding studio SFX {audio_path}: {exc}. Evaluating Tier 2...")
 
         # -------------------------------------------------------------
@@ -164,7 +162,7 @@ class HybridFoleyEngine:
                     duration_sec=round(dur, 3),
                     cached_to_catalog=True,
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.error(f"Neural foley synthesis failed for '{prompt}': {exc}")
 
         return FoleyExecutionResult(
@@ -233,7 +231,7 @@ class HybridFoleyEngine:
 
         elif any(w in prompt for w in ("switch", "toggle", "clank", "relay", "button")):
             # Mechanical toggle switch: metallic transient + spring bounce
-            attack_len = int(0.012 * sr)
+            int(0.012 * sr)
             env = np.exp(-t * 28.0)
             # Resonant formant filtering
             body_decay = np.exp(-t * 45.0) * np.sin(2.0 * math.pi * 380.0 * t)
@@ -254,7 +252,7 @@ class HybridFoleyEngine:
 
         else:
             # Multi-band shaped air/mechanical texture
-            b, a = [0.05, 0.0, -0.05], [1.0, -1.8, 0.85]  # Bandpass resonant filter
+            _b, _a = [0.05, 0.0, -0.05], [1.0, -1.8, 0.85]  # Bandpass resonant filter
             filtered = np.convolve(noise, np.exp(-np.linspace(0, 5, 256)), mode="same")
             env = np.sin(math.pi * np.clip(t / dur, 0.0, 1.0)) ** 1.8
             sig = filtered * env
@@ -286,5 +284,5 @@ class HybridFoleyEngine:
             catalog.total_count = len(catalog.items)
             self.sfx_manager.save_catalog(catalog)
             logger.info(f"Dynamically registered neural asset in SFX catalog: {slug}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug(f"Manifest auto-registration skipped: {exc}")

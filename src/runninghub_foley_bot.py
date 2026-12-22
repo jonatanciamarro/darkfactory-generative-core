@@ -27,9 +27,9 @@ from pathlib import Path
 
 # ADR-01: Windows UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("RunningHubFoleyBot")
@@ -215,7 +215,7 @@ class RunningHubFoleyBot:
                     "args": ["--disable-blink-features=AutomationControlled", "--no-sandbox"],
                 }
                 launch_opts.update(get_browser_launch_kwargs())
-                context = p.chromium.launch_persistent_context(**launch_opts)
+                context = p.chromium.launch_persistent_context(**launch_opts)  # type: ignore[arg-type]
                 page = context.new_page()
                 page.set_default_timeout(30000)
 

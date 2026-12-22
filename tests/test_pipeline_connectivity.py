@@ -97,7 +97,7 @@ def test_orchestrator_resolves_venv_python(tmp_path):
     """Interpreter resolution must support both venv layouts and fall back safely."""
     import run_pilot_pipeline
 
-    resolve = getattr(run_pilot_pipeline, "_resolve_python_executable")
+    resolve = run_pilot_pipeline._resolve_python_executable
 
     win_root = tmp_path / "win"
     win_py = win_root / "venv" / "Scripts" / "python.exe"

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
-SHOT_CARD_RECIPES: Dict[str, Dict[str, Any]] = {
+SHOT_CARD_RECIPES: dict[str, dict[str, Any]] = {
     "dolly_in_tension": {
         "name": "Dolly-In Archival Tension",
         "camera_rig": "35mm Anamorphic on motorized silent dolly",
@@ -44,7 +44,7 @@ SHOT_CARD_RECIPES: Dict[str, Dict[str, Any]] = {
 }
 
 
-def get_shot_card_recipe(card_key: str) -> Dict[str, Any]:
+def get_shot_card_recipe(card_key: str) -> dict[str, Any]:
     """Return canonical DarkFactory Video-ShotCraft modular shot card recipe."""
     if card_key not in SHOT_CARD_RECIPES:
         raise ValueError(f"Unknown shot card recipe '{card_key}'. Valid: {sorted(SHOT_CARD_RECIPES)}")

@@ -29,9 +29,9 @@ import wave
 from pathlib import Path
 
 if hasattr(sys.stdout, 'reconfigure'):
-    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stdout.reconfigure(encoding='utf-8')  # type: ignore[union-attr]
 if hasattr(sys.stderr, 'reconfigure'):
-    sys.stderr.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')  # type: ignore[union-attr]
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 logger = logging.getLogger('MusicFlowBot')
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -133,7 +133,7 @@ class GoogleFlowMusicBot:
                 try:
                     FLOWMUSIC_SESSION_DIR.mkdir(parents=True, exist_ok=True)
                     fm_state.write_text(gf_state.read_text(encoding='utf-8'), encoding='utf-8')
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
         else:
             self.session_dir = FLOWMUSIC_SESSION_DIR
@@ -179,7 +179,7 @@ class GoogleFlowMusicBot:
                 content = prompt_file.read_text(encoding='utf-8').strip()
                 if content:
                     return content
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
         return DEFAULT_MUSIC_PROMPT
 
@@ -213,7 +213,7 @@ class GoogleFlowMusicBot:
                 if state_file.exists():
                     launch_opts['storage_state'] = str(state_file)
                 launch_opts.update(get_browser_launch_kwargs())
-                context = p.chromium.launch_persistent_context(**launch_opts)
+                context = p.chromium.launch_persistent_context(**launch_opts)  # type: ignore[arg-type]
                 page = context.new_page()
                 page.set_default_timeout(35000)
                 target_url = 'https://www.flowmusic.app/'
@@ -237,13 +237,13 @@ class GoogleFlowMusicBot:
                     time.sleep(2.0)
                     try:
                         context.storage_state(path=str(self.session_dir / 'storage_state.json'))
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110
                         pass
                 elif not login_btn:
                     try:
                         if not (self.session_dir / 'storage_state.json').exists():
                             context.storage_state(path=str(self.session_dir / 'storage_state.json'))
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110
                         pass
                 else:
                     logger.info('Platform requires login. Please run with --headed to log in once.')
@@ -255,7 +255,7 @@ class GoogleFlowMusicBot:
                     time.sleep(0.5)
                     compose_btn.click()
                     time.sleep(1.5)
-                except Exception as ce:
+                except Exception as ce:  # noqa: BLE001
                     logger.warning(f"Não foi possível clicar em 'Compose': {ce}")
                 logger.info('🎵 [Humano Passo 2] Configurando Modo Instrumental (Zero Vocais / No Lyrics)...')
                 try:
@@ -268,7 +268,7 @@ class GoogleFlowMusicBot:
                         logger.info('✅ Modo Instrumental ATIVADO com sucesso!')
                     else:
                         logger.info('ℹ️ Modo Instrumental já estava ativado.')
-                except Exception as ie:
+                except Exception as ie:  # noqa: BLE001
                     logger.warning(f'Aviso no seletor de Instrumental: {ie}')
                 logger.info('✍️ [Humano Passo 3] Digitando o prompt cinematográfico...')
                 desc_input = None
@@ -278,7 +278,7 @@ class GoogleFlowMusicBot:
                         desc_input = page.wait_for_selector(sel, timeout=5000)
                         if desc_input:
                             break
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S112
                         continue
                 if not desc_input:
                     logger.error("❌ Campo de texto 'Sound description' não encontrado na interface.")
@@ -306,7 +306,7 @@ class GoogleFlowMusicBot:
                                 captured_audio['bytes'] = body
                                 captured_audio['url'] = res.url
                                 logger.info(f'🎧 [Rede] Fluxo de áudio capturado: {len(body)} bytes ({res.url[:70]})')
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110
                         pass
                 page.on('response', on_response)
                 logger.info("🚀 [Humano Passo 5] Clicando no botão 'Generate'...")
@@ -334,7 +334,7 @@ class GoogleFlowMusicBot:
                                 if temp_audio_file.exists() and temp_audio_file.stat().st_size > 30000:
                                     success_captured = True
                                     break
-                            except Exception as dl_err:
+                            except Exception as dl_err:  # noqa: BLE001
                                 logger.warning(f'Erro ao baixar áudio da tag: {dl_err}')
                     if success_captured:
                         break
@@ -342,7 +342,7 @@ class GoogleFlowMusicBot:
                 if success_captured and temp_audio_file.exists() and (temp_audio_file.stat().st_size > 1000):
                     if output_path.suffix.lower() == '.wav':
                         conv_cmd = [self.ffmpeg_bin, '-y', '-i', str(temp_audio_file), '-ar', '44100', '-ac', '2', str(output_path)]
-                        subprocess.run(conv_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        subprocess.run(conv_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
                         if temp_audio_file.exists():
                             temp_audio_file.unlink()
                     else:
@@ -351,7 +351,7 @@ class GoogleFlowMusicBot:
                     return True
                 logger.warning('Tempo limite de geração esgotado na plataforma.')
                 return False
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f'Google Flow Music RPA error: {e}.')
             return False
 

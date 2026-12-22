@@ -8,12 +8,10 @@ Validates the 3 Canonic Documentary Motion Archetypes:
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -24,13 +22,13 @@ import numpy as np
 import pytest
 
 from src.video.netflix_investigative_motion import (
+    DossierConfig,
     MotionArchetype,
+    NetflixInvestigativeMotionEngine,
+    NetflixInvestigativeSceneDTO,
+    OSINTWindow,
     PinnedEvidenceItem,
     RedStringConnection,
-    DossierConfig,
-    OSINTWindow,
-    NetflixInvestigativeSceneDTO,
-    NetflixInvestigativeMotionEngine,
 )
 
 

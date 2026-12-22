@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Unit tests for DarkFactory 24/7 Autonomous Supervisor Daemon."""
-import json
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch

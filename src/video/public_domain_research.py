@@ -13,10 +13,11 @@ import logging
 import os
 import re
 import uuid
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 from urllib.parse import quote
 
 import httpx
@@ -87,21 +88,21 @@ class MediaAssetRef:
     url: str
     license_name: str
     source: str
-    local_path: Optional[str] = None
+    local_path: str | None = None
 
 
 @dataclass
 class DossierFactPack:
     topic: str
     slug: str
-    facts: List[FactCitation] = field(default_factory=list)
-    media_assets: List[MediaAssetRef] = field(default_factory=list)
-    cache_files: List[str] = field(default_factory=list)
-    output_file: Optional[str] = None
+    facts: list[FactCitation] = field(default_factory=list)
+    media_assets: list[MediaAssetRef] = field(default_factory=list)
+    cache_files: list[str] = field(default_factory=list)
+    output_file: str | None = None
     used_local_fallback: bool = False
-    generated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -120,10 +121,10 @@ class PublicDomainResearchEngine:
         self.local_dossiers_dir = Path(local_dossiers_dir)
         self.timeout_sec = timeout_sec
 
-    def _headers(self) -> Dict[str, str]:
+    def _headers(self) -> dict[str, str]:
         return {"User-Agent": "DarkFactory/3.0 (public-domain-research)"}
 
-    def _fetch_and_cache_json(self, url: str, params: Optional[Dict[str, Any]], cache_file: Path) -> Optional[Dict[str, Any]]:
+    def _fetch_and_cache_json(self, url: str, params: dict[str, Any] | None, cache_file: Path) -> dict[str, Any] | None:
         try:
             resp = httpx.get(url, params=params, headers=self._headers(), timeout=self.timeout_sec)
             if resp.status_code != 200:
@@ -131,11 +132,11 @@ class PublicDomainResearchEngine:
             data = resp.json()
             _atomic_write_json(cache_file, data)
             return data if isinstance(data, dict) else None
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning("Research HTTP fetch failed (%s): %s", url, exc)
             return None
 
-    def _query_wikipedia(self, topic: str, slug: str) -> Tuple[List[FactCitation], Optional[Path]]:
+    def _query_wikipedia(self, topic: str, slug: str) -> tuple[list[FactCitation], Path | None]:
         encoded = quote(topic.strip().replace(" ", "_"))
         url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{encoded}"
         cache_file = self.cache_dir / f"{slug}_wikipedia.json"
@@ -147,7 +148,7 @@ class PublicDomainResearchEngine:
         facts = [FactCitation(statement=extract, source="wikipedia", url=page_url)] if extract else []
         return facts, cache_file
 
-    def _query_wikimedia_commons(self, topic: str, slug: str) -> Tuple[List[MediaAssetRef], Optional[Path]]:
+    def _query_wikimedia_commons(self, topic: str, slug: str) -> tuple[list[MediaAssetRef], Path | None]:
         url = "https://commons.wikimedia.org/w/api.php"
         params = {
             "action": "query",
@@ -164,7 +165,7 @@ class PublicDomainResearchEngine:
         if not data:
             return [], None
 
-        assets: List[MediaAssetRef] = []
+        assets: list[MediaAssetRef] = []
         pages = (data.get("query") or {}).get("pages") or {}
         for page in pages.values():
             info_list = page.get("imageinfo") or []
@@ -185,7 +186,7 @@ class PublicDomainResearchEngine:
                 )
         return assets, cache_file
 
-    def _query_internet_archive(self, topic: str, slug: str) -> Tuple[List[MediaAssetRef], Optional[Path]]:
+    def _query_internet_archive(self, topic: str, slug: str) -> tuple[list[MediaAssetRef], Path | None]:
         url = "https://archive.org/advancedsearch.php"
         params = {
             "q": f'({topic}) AND (mediatype:movies OR mediatype:image OR mediatype:texts)',
@@ -198,7 +199,7 @@ class PublicDomainResearchEngine:
         if not data:
             return [], None
 
-        assets: List[MediaAssetRef] = []
+        assets: list[MediaAssetRef] = []
         docs = (data.get("response") or {}).get("docs") or []
         for doc in docs:
             identifier = str(doc.get("identifier") or "").strip()
@@ -214,7 +215,7 @@ class PublicDomainResearchEngine:
                 )
         return assets, cache_file
 
-    def _query_nasa_archive(self, topic: str, slug: str) -> Tuple[List[FactCitation], List[MediaAssetRef], Optional[Path]]:
+    def _query_nasa_archive(self, topic: str, slug: str) -> tuple[list[FactCitation], list[MediaAssetRef], Path | None]:
         url = "https://images-api.nasa.gov/search"
         nasa_key = os.getenv("NASA_API_KEY") or "DEMO_KEY"
         params = {"q": topic, "media_type": "image,video", "page_size": 6}
@@ -225,8 +226,8 @@ class PublicDomainResearchEngine:
         if not data:
             return [], [], None
 
-        facts: List[FactCitation] = []
-        assets: List[MediaAssetRef] = []
+        facts: list[FactCitation] = []
+        assets: list[MediaAssetRef] = []
         items = ((data.get("collection") or {}).get("items") or [])
         for item in items:
             meta = (item.get("data") or [{}])[0]
@@ -249,10 +250,10 @@ class PublicDomainResearchEngine:
                     break
         return facts, assets, cache_file
 
-    def _load_local_fallback(self, topic: str, slug: str) -> List[FactCitation]:
+    def _load_local_fallback(self, topic: str, slug: str) -> list[FactCitation]:
         if not self.local_dossiers_dir.exists():
             return []
-        facts: List[FactCitation] = []
+        facts: list[FactCitation] = []
         candidates = [
             self.local_dossiers_dir / f"{slug}.txt",
             self.local_dossiers_dir / f"{slug}.md",
@@ -272,9 +273,9 @@ class PublicDomainResearchEngine:
         """Collect grounded facts + PD media assets and write an atomic research dossier JSON."""
         slug = _slugify(topic)
         selected = {s.strip().lower() for s in sources}
-        facts: List[FactCitation] = []
-        media_assets: List[MediaAssetRef] = []
-        cache_files: List[str] = []
+        facts: list[FactCitation] = []
+        media_assets: list[MediaAssetRef] = []
+        cache_files: list[str] = []
 
         if "wikipedia" in selected:
             wiki_facts, cache_path = self._query_wikipedia(topic, slug)

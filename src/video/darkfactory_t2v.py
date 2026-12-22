@@ -15,14 +15,14 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -155,7 +155,7 @@ class T2VScene:
     title: str
     archetype: str
     narrative_beat: str
-    shots: List[T2VShot] = field(default_factory=list)
+    shots: list[T2VShot] = field(default_factory=list)
 
 
 def format_minimax_prompt(
@@ -163,7 +163,7 @@ def format_minimax_prompt(
     camera: str,
     lighting_palette: str,
     duration: float = 5.0,
-    dop_prompt: Optional[str] = None,
+    dop_prompt: str | None = None,
 ) -> str:
     """Format prompt adhering strictly to MiniMax H3 / Hailuo Video-01 best practices.
 
@@ -191,7 +191,7 @@ def format_google_veo_prompt(
     camera: str,
     optics: str,
     lighting_palette: str,
-    dop_prompt: Optional[str] = None,
+    dop_prompt: str | None = None,
 ) -> str:
     """Format prompt adhering strictly to Google Flow / Veo 2 cinematography standards.
 
@@ -220,14 +220,14 @@ class DarkFactoryT2VDirector:
     def __init__(self, persistence_file: Path = T2V_PROMPTS_FILE):
         self.persistence_file = persistence_file
         self.persistence_file.parent.mkdir(parents=True, exist_ok=True)
-        self.scenes: List[Dict[str, Any]] = self._load_persisted()
+        self.scenes: list[dict[str, Any]] = self._load_persisted()
 
-    def _load_persisted(self) -> List[Dict[str, Any]]:
+    def _load_persisted(self) -> list[dict[str, Any]]:
         if self.persistence_file.exists():
             try:
                 with open(self.persistence_file, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to read existing T2V prompts: {e}")
         return []
 
@@ -243,7 +243,7 @@ class DarkFactoryT2VDirector:
         self,
         archetype_key: str,
         scene_index: int = 0
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Instantiate a structured dual-shot scene from the curated archetype library."""
         arch = NARRATIVE_ARCHETYPES.get(archetype_key)
         if not arch:
@@ -340,7 +340,7 @@ class DarkFactoryT2VDirector:
         color_palette: str = "Cinematic Kodak 2383 Bleach-Bypass, deep contrast shadows, warm amber highlights",
         optics: str = "Cooke Anamorphic 35mm f/2.0 cine lens, 2.39:1 widescreen frame",
         duration: float = 5.0
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Synthesize a bespoke custom Dual-Shot scene for any script beat."""
         scene_id = len(self.scenes) + 1
         
@@ -382,7 +382,7 @@ class DarkFactoryT2VDirector:
         self.export_model_queues()
         return scene_dict
 
-    def export_model_queues(self) -> Tuple[Path, Path]:
+    def export_model_queues(self) -> tuple[Path, Path]:
         """Export clean, ready-to-run prompt queues for MiniMax and Google Veo 2."""
         minimax_items = []
         veo_items = []
@@ -416,7 +416,7 @@ class DarkFactoryT2VDirector:
         logger.info(f"✅ Exported {len(veo_items)} prompts to {GOOGLE_VEO_QUEUE_FILE.name}")
         return MINIMAX_QUEUE_FILE, GOOGLE_VEO_QUEUE_FILE
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """Summary metrics for the DarkFactory T2V pipeline."""
         total_scenes = len(self.scenes)
         total_shots = sum(len(s.get("shots", [])) for s in self.scenes)

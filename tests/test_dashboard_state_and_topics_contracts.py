@@ -202,8 +202,8 @@ def test_topic_endpoints_return_typed_envelopes() -> None:
 def test_sfx_endpoints_return_typed_envelopes() -> None:
     from fastapi.testclient import TestClient
 
-    from src.video import dashboard_routes
     from src.dashboard.app import app
+    from src.video import dashboard_routes
 
     with TestClient(app) as client:
         catalog = client.get("/api/sfx/catalog")

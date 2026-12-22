@@ -25,9 +25,9 @@ from typing import Any
 
 # Force UTF-8 on Windows
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
@@ -56,7 +56,7 @@ def get_ffmpeg_binary() -> str:
         import imageio_ffmpeg
 
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     candidates = [
         PROJECT_ROOT
@@ -86,7 +86,7 @@ def ensure_cinematic_lut() -> Path:
 
             create_historical_documentary_lut(lut_path)
             logger.info(f"Generated missing 3D LUT at {lut_path}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Could not auto-generate 3D LUT: {e}")
     return lut_path
 
@@ -94,7 +94,7 @@ def ensure_cinematic_lut() -> Path:
 def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
     """Probe audio duration in seconds."""
     cmd = [ffmpeg_bin, "-i", str(file_path), "-f", "null", "-"]
-    res = subprocess.run(
+    res = subprocess.run(  # noqa: PLW1510
         cmd,
         stderr=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
@@ -108,7 +108,7 @@ def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
                 part = line.split("Duration:")[1].split(",")[0].strip()
                 h, m, s = part.split(":")
                 return float(h) * 3600 + float(m) * 60 + float(s)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 break
     return 0.0
 
@@ -339,7 +339,7 @@ def render_scene_video(
                 "copy",
                 str(output_mp4),
             ]
-            res = subprocess.run(
+            res = subprocess.run(  # noqa: PLW1510
                 cmd_cat,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
@@ -514,7 +514,7 @@ def render_scene_video(
                     shutil.move(str(temp_overlaid_mp4), str(output_mp4))
                 if temp_overlay.exists():
                     temp_overlay.unlink()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Could not apply overlay to Scene {scene_id}: {e}")
 
     return True
@@ -647,7 +647,7 @@ def render_single_clip(
             str(output_mp4),
         ]
 
-    res = subprocess.run(
+    res = subprocess.run(  # noqa: PLW1510
         cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -691,7 +691,7 @@ def assemble_final_video(
         "copy",
         str(temp_stitched),
     ]
-    res_concat = subprocess.run(
+    res_concat = subprocess.run(  # noqa: PLW1510
         cmd_concat,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -728,7 +728,7 @@ def assemble_final_video(
             logger.info(
                 f"Using CinematicColorGrader profile '{color_profile}' with analog film grain."
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             lut_path = ensure_cinematic_lut()
             if lut_path.is_file():
                 lut_clean = lut_path.resolve().as_posix().replace(":", "\\:")
@@ -798,7 +798,7 @@ def assemble_final_video(
         str(output_video),
     ]
 
-    res = subprocess.run(
+    res = subprocess.run(  # noqa: PLW1510
         cmd_final,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -966,7 +966,7 @@ def main() -> None:
             logger.info(
                 f"📄 Clean Master SRT subtitle exported to: {srt_master_dest.name}"
             )
-        except Exception as ex:
+        except Exception as ex:  # noqa: BLE001
             logger.warning(f"Could not copy master .srt: {ex}")
 
     # Universal OpenTimelineIO (.otio) Multi-Track Export
@@ -1065,7 +1065,7 @@ def main() -> None:
         logger.info(
             f"🎬 Exported Master Multi-Track Timeline (.otio) to: {otio_path.name}"
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning(f"Could not export .otio timeline: {exc}")
 
     if success:

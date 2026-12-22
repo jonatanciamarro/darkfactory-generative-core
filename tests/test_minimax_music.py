@@ -1,7 +1,7 @@
 """Tests for MiniMax Music 3 Cinematic Soundtrack Engine."""
 
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
+
 import pytest
 
 from src.factory.runninghub_bot import (
@@ -11,7 +11,6 @@ from src.factory.runninghub_bot import (
 from src.video.minimax_music_engine import (
     MiniMaxMusicEngine,
     MusicTrackResult,
-    MUSIC_PRESETS,
 )
 
 

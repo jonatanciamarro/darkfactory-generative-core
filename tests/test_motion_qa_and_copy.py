@@ -1,12 +1,12 @@
 """Sprint 4 unit and integration tests for Motion Personalities, Style Plates, Motion QA & 5s Copy Gate."""
 
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
 import pytest
+from PIL import Image
 
 from src.video.ffmpeg_processor import get_ffmpeg_binary, probe_video
 from src.video.hyperframes_engine import (
@@ -45,8 +45,7 @@ def _make_frozen_mp4(path: Path, width: int = 320, height: int = 180, frames: in
             str(path),
         ],
         check=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
     avi_path.unlink(missing_ok=True)
     return path

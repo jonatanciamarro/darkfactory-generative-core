@@ -6,7 +6,7 @@ operation on RunningHub Accounts 4 (CosyVoice), 5 (MiniMax Music 3), and 7 (Mini
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 
 @dataclass
@@ -23,7 +23,7 @@ class StealthFingerprint:
     device_pixel_ratio: float
     webgl_vendor: str
     webgl_renderer: str
-    languages: List[str]
+    languages: list[str]
     timezone: str
     canvas_noise_offset: float
     session_dir: str
@@ -265,7 +265,7 @@ def build_stealth_init_script(fp: StealthFingerprint) -> str:
 """
 
 
-def get_playwright_launch_options(account: int, base_dir: Path) -> Dict[str, Any]:
+def get_playwright_launch_options(account: int, base_dir: Path) -> dict[str, Any]:
     """Return Playwright context configuration tailored for DarkFactory account."""
     fp = get_stealth_fingerprint(account)
     session_dir = base_dir / fp.session_dir
@@ -275,7 +275,7 @@ def get_playwright_launch_options(account: int, base_dir: Path) -> Dict[str, Any
         or Path("C:/Program Files (x86)/Google/Chrome/Application/chrome.exe").exists()
     )
 
-    opts: Dict[str, Any] = {
+    opts: dict[str, Any] = {
         "user_data_dir": session_dir,
         "headless": False,
         "viewport": {"width": fp.screen_width, "height": fp.screen_height},

@@ -17,16 +17,12 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import math
-import os
 import re
 import shutil
 import subprocess
 import sys
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -35,9 +31,9 @@ from PIL import Image, ImageDraw, ImageFont
 # Force UTF-8 on Windows consoles (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -55,7 +51,7 @@ DEFAULT_MOTION_DIR = DATA_DIR / "final" / "motion_overlays"
 SFX_DIR = DATA_DIR / "sfx"
 
 # Canonic inkStage Netflix/BBC Investigative Documentary Palette
-INK_STAGE_PALETTE: Dict[str, str] = {
+INK_STAGE_PALETTE: dict[str, str] = {
     "bg_ink": "#0D0B0A",
     "card_bg": "#141211",
     "border_dark": "#262220",
@@ -70,7 +66,7 @@ INK_STAGE_PALETTE: Dict[str, str] = {
 }
 
 
-def hex_to_bgr(hex_str: str) -> Tuple[int, int, int]:
+def hex_to_bgr(hex_str: str) -> tuple[int, int, int]:
     """Convert hex color (#RRGGBB) to BGR tuple for OpenCV."""
     h = hex_str.lstrip("#")
     if len(h) == 8:  # Handle RGBA hex
@@ -81,7 +77,7 @@ def hex_to_bgr(hex_str: str) -> Tuple[int, int, int]:
     return (b, g, r)
 
 
-def hex_to_rgb(hex_str: str) -> Tuple[int, int, int]:
+def hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
     """Convert hex color (#RRGGBB) to RGB tuple for Pillow."""
     h = hex_str.lstrip("#")
     if len(h) == 8:
@@ -110,7 +106,7 @@ class CineticSceneConfig:
     stamp_text: str = "TOP SECRET // DECLASSIFIED"
     telemetry: str = "SERPUKHOV-15 // 55°45'N 37°37'E"
     duration_sec: float = 6.0
-    base_image: Optional[Path] = None
+    base_image: Path | None = None
     visual_style: str = "INVESTIGATIVE_KEN_BURNS"
     timecode: str = "00:15:23 MSK"
     dossier_code: str = "SOVIET-ARCHIVE-83"
@@ -124,7 +120,7 @@ KEYWORD_PRIORITY = [
 ]
 
 
-def extract_kinetic_statement(text: str, scene_id: int = 1) -> Tuple[str, str]:
+def extract_kinetic_statement(text: str, scene_id: int = 1) -> tuple[str, str]:
     """Extract a punchy 2-6 word kinetic statement and operative keyword for red highlight."""
     clean_text = text.replace("...", " ").replace("—", " ").replace("-", " ")
     clean_text = re.sub(r"[^\w\s]", "", clean_text).upper()
@@ -164,9 +160,9 @@ class CineticEpisodeMotionEngine:
 
     def __init__(
         self,
-        broll_dir: Optional[Path | str] = None,
-        output_dir: Optional[Path | str] = None,
-        sfx_dir: Optional[Path | str] = None,
+        broll_dir: Path | str | None = None,
+        output_dir: Path | str | None = None,
+        sfx_dir: Path | str | None = None,
         width: int = 1920,
         height: int = 1080,
         fps: int = 30,
@@ -180,20 +176,20 @@ class CineticEpisodeMotionEngine:
 
         self.broll_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.sfx_manifest: Dict[str, List[str]] = self._load_sfx_manifest()
+        self.sfx_manifest: dict[str, list[str]] = self._load_sfx_manifest()
 
-    def _load_sfx_manifest(self) -> Dict[str, List[str]]:
+    def _load_sfx_manifest(self) -> dict[str, list[str]]:
         """Loads sfx_manifest.json from SFX directory if available."""
         manifest_file = self.sfx_dir / "sfx_manifest.json"
         if manifest_file.is_file():
             try:
                 with open(manifest_file, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not read SFX manifest: {e}")
         return {}
 
-    def _get_sfx_path(self, category: str) -> Optional[Path]:
+    def _get_sfx_path(self, category: str) -> Path | None:
         """Resolves a sound effect file from manifest or directly on disk."""
         files = self.sfx_manifest.get(category, [])
         if files:
@@ -210,7 +206,7 @@ class CineticEpisodeMotionEngine:
         self,
         cfg: CineticSceneConfig,
         progress: float,
-        base_img_path: Optional[Path] = None,
+        base_img_path: Path | None = None,
     ) -> np.ndarray:
         """Renders a single 1080p frame with Ken Burns zoom, centered text, and tactical stamps."""
         # 1. Base canvas: inkStage (#0D0B0A)
@@ -315,14 +311,14 @@ class CineticEpisodeMotionEngine:
             try:
                 font = ImageFont.truetype(fc, font_size)
                 break
-            except Exception:
+            except Exception:  # noqa: BLE001, S112
                 continue
         if font is None:
             font = ImageFont.load_default()
 
         # Split words to render with accent color
         words = cfg.headline.split()
-        full_text = " ".join(words)
+        " ".join(words)
         accent_target = cfg.accent_word.strip().upper()
 
         # Compute positions
@@ -333,7 +329,7 @@ class CineticEpisodeMotionEngine:
             try:
                 bbox = draw.textbbox((0, 0), w, font=font)
                 w_len = bbox[2] - bbox[0]
-            except Exception:
+            except Exception:  # noqa: BLE001
                 w_len = len(w) * 32
             word_widths.append(w_len)
             total_w += w_len + space_w
@@ -375,7 +371,7 @@ class CineticEpisodeMotionEngine:
             s_font = None
             try:
                 s_font = ImageFont.truetype("arialbd.ttf", stamp_font_size)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 s_font = font
 
             s_bbox = draw.textbbox((0, 0), stamp_text, font=s_font)
@@ -407,7 +403,7 @@ class CineticEpisodeMotionEngine:
         small_font = None
         try:
             small_font = ImageFont.truetype("arial.ttf", 16)
-        except Exception:
+        except Exception:  # noqa: BLE001
             small_font = font
 
         # Top-left: Dossier code
@@ -499,7 +495,7 @@ class CineticEpisodeMotionEngine:
                 "-shortest",
                 str(out_mp4),
             ]
-            res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
             if res.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 1000:
                 temp_video.unlink(missing_ok=True)
             else:
@@ -633,7 +629,7 @@ class CineticEpisodeMotionEngine:
         script_path: Path,
         limit: int = 0,
         mirror_to_broll: bool = True,
-    ) -> List[Path]:
+    ) -> list[Path]:
         """Processes and renders all scenes in screenplay using Cinetic motion engine."""
         with open(script_path, "r", encoding="utf-8") as f:
             script_data = json.load(f)
@@ -643,7 +639,7 @@ class CineticEpisodeMotionEngine:
             scenes = scenes[:limit]
 
         logger.info(f"🎬 Processing Cinetic Motion for {len(scenes)} scenes from {script_path.name}")
-        rendered_paths: List[Path] = []
+        rendered_paths: list[Path] = []
 
         for s in scenes:
             s_id = s.get("scene_id", 1)

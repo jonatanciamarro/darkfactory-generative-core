@@ -18,9 +18,10 @@ import re
 import subprocess
 import sys
 import uuid
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -40,9 +41,9 @@ from src.video.voice_aligner import VoiceAligner, WordTriggerEvent
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.documentary_composer")
@@ -76,17 +77,17 @@ class DocumentaryCompositionResult:
     topic: str
     slug: str
     duration_sec: float
-    master_video_path: Optional[str] = None
-    map_video_path: Optional[str] = None
-    otio_path: Optional[str] = None
-    subtitles_path: Optional[str] = None
-    manifest_path: Optional[str] = None
-    word_triggers: List[Dict[str, Any]] = field(default_factory=list)
+    master_video_path: str | None = None
+    map_video_path: str | None = None
+    otio_path: str | None = None
+    subtitles_path: str | None = None
+    manifest_path: str | None = None
+    word_triggers: list[dict[str, Any]] = field(default_factory=list)
     facts_count: int = 0
     pd_assets_count: int = 0
-    error: Optional[str] = None
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -95,12 +96,12 @@ class DocumentaryComposer:
 
     def __init__(
         self,
-        output_dir: Optional[Path | str] = None,
-        research_engine: Optional[PublicDomainResearchEngine] = None,
-        voice_aligner: Optional[VoiceAligner] = None,
-        map_animator: Optional[MapAnimator] = None,
-        graphics_engine: Optional[TacticalGraphicsEngine] = None,
-        otio_exporter: Optional[UniversalTimelineExporter] = None,
+        output_dir: Path | str | None = None,
+        research_engine: PublicDomainResearchEngine | None = None,
+        voice_aligner: VoiceAligner | None = None,
+        map_animator: MapAnimator | None = None,
+        graphics_engine: TacticalGraphicsEngine | None = None,
+        otio_exporter: UniversalTimelineExporter | None = None,
     ) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_EPISODES_DIR.resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -123,7 +124,7 @@ class DocumentaryComposer:
         output_video.parent.mkdir(parents=True, exist_ok=True)
         tmp_out = output_video.with_name(f"{output_video.stem}.tmp.{os.getpid()}{output_video.suffix}")
 
-        loaded: List[np.ndarray] = []
+        loaded: list[np.ndarray] = []
         for p in image_paths:
             if p.is_file():
                 try:
@@ -131,7 +132,7 @@ class DocumentaryComposer:
                         rgb = im.convert("RGB")
                         arr = cv2.cvtColor(np.array(rgb), cv2.COLOR_RGB2BGR)
                         loaded.append(arr)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.warning("Skipping unreadable archival image %s: %s", p.name, exc)
 
         if not loaded:
@@ -139,7 +140,7 @@ class DocumentaryComposer:
             cv2.putText(base, "CLASSIFIED ARCHIVE DOSSIER", (64, height // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (180, 200, 225), 2, cv2.LINE_AA)
             loaded.append(base)
 
-        total_frames = max(1, int(round(duration_sec * fps)))
+        total_frames = max(1, round(duration_sec * fps))
         cmd = [
             get_ffmpeg_binary(),
             "-y",
@@ -159,7 +160,7 @@ class DocumentaryComposer:
             "-movflags", "+faststart",
             tmp_out.as_posix(),
         ]
-        proc: Optional[subprocess.Popen[bytes]] = None
+        proc: subprocess.Popen[bytes] | None = None
         try:
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             assert proc.stdin is not None
@@ -168,7 +169,7 @@ class DocumentaryComposer:
                 src = loaded[img_idx]
                 prog = idx / max(1, total_frames - 1)
                 scale = 1.0 + 0.08 * prog
-                sh, sw = src.shape[:2]
+                _sh, _sw = src.shape[:2]
                 resized = cv2.resize(src, (int(width * scale), int(height * scale)), interpolation=cv2.INTER_AREA)
                 rh, rw = resized.shape[:2]
                 x0 = max(0, (rw - width) // 2)
@@ -194,7 +195,7 @@ class DocumentaryComposer:
     def _assemble_master_av(
         self,
         archive_clip: Path,
-        map_clip: Optional[Path],
+        map_clip: Path | None,
         narration_audio: Path,
         stamp_png: Path,
         triggers: Sequence[WordTriggerEvent],
@@ -248,7 +249,7 @@ class DocumentaryComposer:
             "-movflags", "+faststart",
             tmp_out.as_posix(),
         ]
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180.0)
+        res = subprocess.run(cmd, capture_output=True, timeout=180.0)  # noqa: PLW1510
         if res.returncode != 0:
             tmp_out.unlink(missing_ok=True)
             err = res.stderr.decode("utf-8", errors="replace")[:300]
@@ -262,7 +263,7 @@ class DocumentaryComposer:
         script: str,
         narration_audio_path: Path | str,
         theater: str = "europe_cold_war",
-        trigger_keywords: Optional[Sequence[str]] = None,
+        trigger_keywords: Sequence[str] | None = None,
         width: int = 1280,
         height: int = 720,
         fps: int = 24,
@@ -305,7 +306,7 @@ class DocumentaryComposer:
         )
 
         # Render archival Ken Burns video from PD local images (first half)
-        local_imgs: List[Path] = []
+        local_imgs: list[Path] = []
         for asset in dossier.media_assets:
             candidate = getattr(asset, "local_path", None) or asset.url
             if candidate and not str(candidate).startswith(("http://", "https://")):

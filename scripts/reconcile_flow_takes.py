@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Map and reconcile downloaded Google Flow takes into canonical DarkFactory scene inventory."""
-import shutil
 import logging
+import shutil
 from pathlib import Path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")

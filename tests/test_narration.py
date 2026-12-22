@@ -1,15 +1,15 @@
 """Unit tests for CosyVoice Audio Narration and REST API."""
 
-import pytest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+import pytest
 from fastapi.testclient import TestClient
 
+from src.dashboard import readers
 from src.dashboard.app import app
-from src.dashboard import schemas, readers
 from src.factory.runninghub_bot import (
     get_account_config,
-    CONTA_COSYVOICE_CONFIG,
     save_audio_from_src,
 )
 

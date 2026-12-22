@@ -1,7 +1,5 @@
 """Unit tests for DarkFactory Voice Engine (Deepgram) and Audio Engine."""
 
-import os
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -131,7 +129,7 @@ def test_audio_engine_procedural_soundbed(tmp_path):
 
 def test_audio_engine_acoustic_profiles():
     """Verify all defined acoustic profiles have required sound architecture keys."""
-    for name, p in ACOUSTIC_PROFILES.items():
+    for p in ACOUSTIC_PROFILES.values():
         assert "base_freq_hz" in p
         assert "overtone_freq_hz" in p
         assert "lfo_rate_hz" in p

@@ -18,13 +18,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+from typing import Any
 
 # ADR-01: Force UTF-8 on Windows
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("ShortsGenerator")
@@ -54,7 +54,7 @@ def get_ffmpeg_binary() -> str:
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     candidates = [
         PROJECT_ROOT / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
@@ -67,7 +67,7 @@ def get_ffmpeg_binary() -> str:
     raise FileNotFoundError("FFmpeg binary not found on this system.")
 
 
-def build_shorts_filter_chain(srt_file: Optional[Path] = None) -> str:
+def build_shorts_filter_chain(srt_file: Path | None = None) -> str:
     """Builds a high-grade 9:16 FFmpeg filter chain with blurred backdrop and stylized subtitles."""
     # Split input into background (scale & blur) and foreground (sharp center)
     filter_complex = (
@@ -92,10 +92,10 @@ def build_shorts_filter_chain(srt_file: Optional[Path] = None) -> str:
 def generate_vertical_short(
     video_input: Path,
     output_short: Path,
-    srt_input: Optional[Path] = None,
+    srt_input: Path | None = None,
     start_time: float = 0.0,
     duration_sec: float = 55.0,
-    ffmpeg_bin: Optional[str] = None,
+    ffmpeg_bin: str | None = None,
 ) -> bool:
     """Generates an optimized 1080x1920 vertical Short clip under 60 seconds."""
     if not video_input.exists():
@@ -129,7 +129,7 @@ def generate_vertical_short(
     ]
 
     logger.info(f"Rendering 9:16 Vertical Short ({duration_sec:.1f}s) -> {output_short.name}...")
-    res = subprocess.run(
+    res = subprocess.run(  # noqa: PLW1510
         cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -153,10 +153,10 @@ def generate_vertical_short(
 def generate_funnel_shorts_package(
     video_input: Path,
     master_video_id: str = "PENDING_MASTER_UPLOAD",
-    srt_input: Optional[Path] = None,
-    output_dir: Optional[Path] = None,
-    ffmpeg_bin: Optional[str] = None,
-) -> List[Dict[str, Any]]:
+    srt_input: Path | None = None,
+    output_dir: Path | None = None,
+    ffmpeg_bin: str | None = None,
+) -> list[dict[str, Any]]:
     """Generates the multi-slice Shorts-to-Long-Form funnel package.
 
     Extracts 3 distinct 50-second micro-mysteries from the master documentary,
@@ -216,7 +216,7 @@ def generate_funnel_shorts_package(
                 salient_x = repurposer.detect_salient_center_x(
                     video_input, start_sec=cfg["start_time"], window_sec=cfg["duration"]
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001
                 salient_x = 0.5
 
         results.append({
@@ -244,7 +244,7 @@ def generate_funnel_shorts_package(
 def repurpose_with_engine(
     video_input: Path,
     title: str,
-    output_dir: Optional[Path] = None,
+    output_dir: Path | None = None,
     style: str = "editorial_karaoke",
     target_duration: float = 15.0,
 ):

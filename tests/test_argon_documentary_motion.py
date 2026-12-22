@@ -13,17 +13,16 @@ Verifies:
 6. Deterministic preview render verification.
 """
 
-import os
 import re
-from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
 from src.video.argon_documentary_motion import (
-    ArgonMotionArchetype,
-    ArgonDocumentaryConfig,
-    ArgonMotionEngine,
     BANNED_FONTS,
+    ArgonDocumentaryConfig,
+    ArgonMotionArchetype,
+    ArgonMotionEngine,
 )
 
 

@@ -1,17 +1,17 @@
-import os
+import base64
 import json
 import logging
+import os
+import subprocess
 import sys
 import time
-import base64
-import uuid
-import re
 import urllib.request
-import subprocess
+import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Union
+from typing import Any
+
 from dotenv import load_dotenv
-from playwright.sync_api import sync_playwright, Page, Frame, Error as PlaywrightError, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import Frame, Page, sync_playwright
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - [%(levelname)s] - %(message)s")
 logger: logging.Logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ class RunningHubWorkflowNotFoundError(RuntimeError):
         self.message = message
 
 
-def detect_runninghub_workflow_error(page: Page) -> Optional[str]:
+def detect_runninghub_workflow_error(page: Page) -> str | None:
     """Inspects the page to detect if RunningHub indicates that the workflow was deleted or doesn't exist."""
     try:
         body_text = page.evaluate("() => document.body ? document.body.innerText : ''")
@@ -44,16 +44,16 @@ def detect_runninghub_workflow_error(page: Page) -> Optional[str]:
         for indicator in error_indicators:
             if indicator.lower() in body_text.lower():
                 return f"RunningHub: {indicator}"
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug(f"Aviso ao checar erro de workflow no RunningHub: {exc}")
     return None
 
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception as _rh_exc:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception as _rh_exc:  # noqa: BLE001
         logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
 BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent
@@ -145,7 +145,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - [%(levelname)s] - 
 logger: logging.Logger = logging.getLogger(__name__)
 
 
-def get_account_config(account: Union[int, str] = 1) -> Dict[str, Any]:
+def get_account_config(account: int | str = 1) -> dict[str, Any]:
     """Retorna o dicionário de configuração DarkFactory (CosyVoice, MiniMax Music ou MiniMax H3) sempre vinculado à Conta 1."""
     acc_str = str(account).lower()
     if acc_str in ("5", "minimax_music", "minimax", "music", "soundtrack", "soundtrack_minimax_music"):
@@ -155,7 +155,7 @@ def get_account_config(account: Union[int, str] = 1) -> Dict[str, Any]:
     return dict(CONTA_COSYVOICE_CONFIG)
 
 
-def _load_next_pending_minimax_prompt() -> Optional[Dict[str, Any]]:
+def _load_next_pending_minimax_prompt() -> dict[str, Any] | None:
     """Carrega o próximo prompt pendente de minimax_t2v_queue.json (se existir)."""
     if not MINIMAX_T2V_QUEUE_FILE.is_file():
         return None
@@ -165,7 +165,7 @@ def _load_next_pending_minimax_prompt() -> Optional[Dict[str, Any]]:
             for idx, item in enumerate(data):
                 if isinstance(item, dict) and item.get("status", "pending") == "pending":
                     return {"index": idx, "prompt": item.get("prompt") or item.get("text") or ""}
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug("Falha ao ler minimax_t2v_queue.json: %s", exc)
     return None
 
@@ -182,7 +182,7 @@ def _mark_minimax_prompt_generated(index: int, saved_video: str) -> None:
             tmp = MINIMAX_T2V_QUEUE_FILE.with_name(f"{MINIMAX_T2V_QUEUE_FILE.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:6]}")
             tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
             tmp.replace(MINIMAX_T2V_QUEUE_FILE)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug("Falha ao atualizar minimax_t2v_queue.json: %s", exc)
 
 
@@ -201,7 +201,7 @@ def cancel_runninghub_task(page: Page, max_wait_sec: int = 45) -> bool:
                         if c.count() > 0 and c.first.is_visible():
                             has_cancel = True
                             break
-                    except Exception as _rh_exc:
+                    except Exception as _rh_exc:  # noqa: BLE001
                         logger.debug(f"RunningHub operation notice: {_rh_exc}")
                 if has_cancel:
                     break
@@ -215,7 +215,7 @@ def cancel_runninghub_task(page: Page, max_wait_sec: int = 45) -> bool:
                             drawer_btn.first.click(timeout=1500)
                             time.sleep(1.0)
                             break
-                    except Exception as _rh_exc:
+                    except Exception as _rh_exc:  # noqa: BLE001
                         logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
             clicked = False
@@ -227,7 +227,7 @@ def cancel_runninghub_task(page: Page, max_wait_sec: int = 45) -> bool:
                         specific_cancel.first.click(timeout=3000)
                         clicked = True
                         break
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
                 if clicked:
                     break
@@ -244,7 +244,7 @@ def cancel_runninghub_task(page: Page, max_wait_sec: int = 45) -> bool:
                                     item.click(timeout=3000)
                                     clicked = True
                                     break
-                        except Exception as _rh_exc:
+                        except Exception as _rh_exc:  # noqa: BLE001
                             logger.debug(f"RunningHub operation notice: {_rh_exc}")
                         if clicked:
                             break
@@ -263,12 +263,12 @@ def cancel_runninghub_task(page: Page, max_wait_sec: int = 45) -> bool:
                                 logger.info(f"🎯 Botão de confirmação '{ok_word}' clicado!")
                                 confirm_btn.first.click(timeout=2000)
                                 break
-                        except Exception as _rh_exc:
+                        except Exception as _rh_exc:  # noqa: BLE001
                             logger.debug(f"RunningHub operation notice: {_rh_exc}")
                 logger.info("✅ Tarefa cancelada com sucesso na 'Lista de tarefas'!")
                 return True
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.debug(f"Tentativa de cancelamento falhou nesta iteração: {e}")
 
         time.sleep(1.5)
@@ -320,12 +320,12 @@ def optimize_reference_image_for_video(
                 f"(redução de {pct:.1f}% em pixels): {out_path.name}"
             )
             return out_path
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"Aviso ao otimizar resolução da imagem para vídeo ({e}). Mantendo original: {image_path.name}")
         return image_path
 
 
-def upload_image_to_node(page: Page, frame: Optional[Frame], node_id: int, image_path: Path) -> bool:
+def upload_image_to_node(page: Page, frame: Frame | None, node_id: int, image_path: Path) -> bool:
     """
     Injeta uma imagem de referência no Nó ComfyUI especificado (ex: Nó #164 'Load Image').
     Aplica arquitetura multi-camadas de injeção e upload com verificação remota:
@@ -577,7 +577,7 @@ def upload_image_to_node(page: Page, frame: Optional[Frame], node_id: int, image
             elif api_res.get("nodeConfigured"):
                 logger.warning(f"⚠️ Widget do Nó #{node_id} configurado, mas sem confirmação explícita da API: {api_res.get('errors')}")
                 uploaded = True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.debug(f"Aviso no upload via API ComfyUI do Nó #{node_id}: {e}")
 
     # 3. Fallback: FileChooser nativo do Playwright disparado via clique no botão do Nó
@@ -616,7 +616,7 @@ def upload_image_to_node(page: Page, frame: Optional[Frame], node_id: int, image
                 fc.set_files(str(image_path))
                 logger.info(f"🎯 Imagem injetada via clique direto no botão e FileChooser no Nó #{node_id}.")
                 uploaded = True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.debug(f"Aviso no clique de FileChooser do Nó #{node_id}: {e}")
 
     # 4. Fallback: Inputs file no DOM de todos os frames
@@ -631,9 +631,9 @@ def upload_image_to_node(page: Page, frame: Optional[Frame], node_id: int, image
                             inputs.nth(i).set_input_files(str(image_path))
                             logger.info(f"🎯 Imagem injetada via input[type='file'] no frame {f.name or 'default'}.")
                             uploaded = True
-                        except Exception as _rh_exc:
+                        except Exception as _rh_exc:  # noqa: BLE001
                             logger.debug(f"RunningHub operation notice: {_rh_exc}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.debug(f"Aviso no input file do DOM: {e}")
 
     return uploaded
@@ -673,12 +673,12 @@ def inject_video_prompt_to_node(frame: Frame, node_id: int, prompt_text: str) ->
             return false;
         }""", {"nodeId": node_id, "text": prompt_text})
         return bool(res)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"Erro ao injetar prompt no nó #{node_id}: {e}")
         return False
 
 
-def get_node_videos(page: Page, node_id: int) -> List[str]:
+def get_node_videos(page: Page, node_id: int) -> list[str]:
     """Extrai URLs ou referências de vídeos gerados estritamente no nó de saída (#185 Feihou Preview Video) do ComfyUI/LiteGraph, ignorando elementos marcados como pré-existentes."""
     node_videos = []
     for frame in page.frames:
@@ -745,7 +745,7 @@ def get_node_videos(page: Page, node_id: int) -> List[str]:
             }""", node_id)
             if vids:
                 node_videos.extend(vids)
-        except Exception as _rh_exc:
+        except Exception as _rh_exc:  # noqa: BLE001
             logger.debug(f"RunningHub operation notice: {_rh_exc}")
     return list(dict.fromkeys(node_videos))
 
@@ -753,9 +753,9 @@ def get_node_videos(page: Page, node_id: int) -> List[str]:
 def save_video_from_src(
     page: Page,
     src: str,
-    destination_dir: Optional[Path] = None,
+    destination_dir: Path | None = None,
     prefix: str = "final_4k_video",
-) -> Optional[str]:
+) -> str | None:
     """Salva o vídeo do canvas/DOM/blob em disco de forma transacional (.tmp) (ADR-02)."""
     target_dir = destination_dir or FINAL_VIDEOS_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -765,13 +765,13 @@ def save_video_from_src(
     tmp_filename = filename.with_suffix(".tmp")
 
     try:
-        data: Optional[bytes] = None
+        data: bytes | None = None
         if src.startswith("data:video"):
-            header, encoded = src.split(",", 1)
+            header, encoded = src.split(",", 1)  # noqa: RUF059
             raw_data = base64.b64decode(encoded)
             if len(raw_data) > 50000:
                 data = raw_data
-        elif src.startswith("blob:") or src.startswith("http") or src.startswith("/"):
+        elif src.startswith(("blob:", "http", "/")):
             # Extrair dentro do contexto autenticado do navegador
             for frame in page.frames:
                 try:
@@ -791,12 +791,12 @@ def save_video_from_src(
                         }
                     }""", src)
                     if b64_url and "," in b64_url:
-                        header, encoded = b64_url.split(",", 1)
+                        _header, encoded = b64_url.split(",", 1)
                         raw_data = base64.b64decode(encoded)
                         if len(raw_data) > 50000:
                             data = raw_data
                             break
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
             if data is None and src.startswith("http"):
@@ -806,7 +806,7 @@ def save_video_from_src(
                         http_data = response.read()
                         if len(http_data) > 50000:
                             data = http_data
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
         if data:
@@ -815,17 +815,17 @@ def save_video_from_src(
             tmp_filename.replace(filename)
             logger.info("🎬 Vídeo 4K gravado com sucesso: %s (%d KB)", filename.name, len(data) // 1024)
             return filename.name
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("Erro ao salvar vídeo de '%s': %s", src[:60], e)
         if tmp_filename.exists():
             try:
                 tmp_filename.unlink()
-            except Exception as _rh_exc:
+            except Exception as _rh_exc:  # noqa: BLE001
                 logger.debug(f"RunningHub operation notice: {_rh_exc}")
     return None
 
 
-def get_node_audios(page: Page, node_id: int) -> List[str]:
+def get_node_audios(page: Page, node_id: int) -> list[str]:
     """Extrai URLs ou referências de áudio gerados no nó SaveAudio (#346) do ComfyUI/LiteGraph."""
     node_audios = []
     for frame in page.frames:
@@ -889,7 +889,7 @@ def get_node_audios(page: Page, node_id: int) -> List[str]:
             }""", node_id)
             if auds:
                 node_audios.extend(auds)
-        except Exception as _rh_exc:
+        except Exception as _rh_exc:  # noqa: BLE001
             logger.debug(f"RunningHub operation notice: {_rh_exc}")
     return list(dict.fromkeys(node_audios))
 
@@ -897,9 +897,9 @@ def get_node_audios(page: Page, node_id: int) -> List[str]:
 def save_audio_from_src(
     page: Page,
     src: str,
-    destination_dir: Optional[Path] = None,
+    destination_dir: Path | None = None,
     prefix: str = "narration",
-) -> Optional[str]:
+) -> str | None:
     """Salva o áudio do canvas/DOM/blob em disco de forma transacional (.tmp) (ADR-02)."""
     target_dir = destination_dir or FINAL_AUDIO_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -910,13 +910,13 @@ def save_audio_from_src(
     tmp_filename = filename.with_suffix(".tmp")
 
     try:
-        data: Optional[bytes] = None
+        data: bytes | None = None
         if src.startswith("data:audio"):
-            header, encoded = src.split(",", 1)
+            header, encoded = src.split(",", 1)  # noqa: RUF059
             raw_data = base64.b64decode(encoded)
             if len(raw_data) > 5000:
                 data = raw_data
-        elif src.startswith("blob:") or src.startswith("http") or src.startswith("/"):
+        elif src.startswith(("blob:", "http", "/")):
             for frame in page.frames:
                 try:
                     b64_url = frame.evaluate("""async (url) => {
@@ -935,12 +935,12 @@ def save_audio_from_src(
                         }
                     }""", src)
                     if b64_url and "," in b64_url:
-                        header, encoded = b64_url.split(",", 1)
+                        _header, encoded = b64_url.split(",", 1)
                         raw_data = base64.b64decode(encoded)
                         if len(raw_data) > 5000:
                             data = raw_data
                             break
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
             if data is None and src.startswith("http"):
@@ -950,7 +950,7 @@ def save_audio_from_src(
                         http_data = response.read()
                         if len(http_data) > 5000:
                             data = http_data
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
         if data:
@@ -959,12 +959,12 @@ def save_audio_from_src(
             tmp_filename.replace(filename)
             logger.info("🎙️ Áudio de narração gravado com sucesso: %s (%d KB)", filename.name, len(data) // 1024)
             return filename.name
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("Erro ao salvar áudio de '%s': %s", src[:60], e)
         if tmp_filename.exists():
             try:
                 tmp_filename.unlink()
-            except Exception as _rh_exc:
+            except Exception as _rh_exc:  # noqa: BLE001
                 logger.debug(f"RunningHub operation notice: {_rh_exc}")
     return None
 
@@ -986,9 +986,9 @@ def close_unwanted_tabs(browser: Any, workflow_id: str) -> None:
                     if workflow_id not in p.url and "task" not in url and "workbench" not in url:
                         logger.info(f"🛡️ [Anti-Popup] Fechando aba secundária/propaganda: {p.url}")
                         p.close()
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
-    except Exception as _rh_exc:
+    except Exception as _rh_exc:  # noqa: BLE001
         logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
 
@@ -997,7 +997,7 @@ def dismiss_runninghub_popups(page: Page) -> bool:
     dismissed = False
     try:
         page.keyboard.press("Escape")
-    except Exception as _rh_exc:
+    except Exception as _rh_exc:  # noqa: BLE001
         logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
     close_selectors = [
@@ -1049,7 +1049,7 @@ def dismiss_runninghub_popups(page: Page) -> bool:
                         logger.info(f"🛡️ [Anti-Popup] Fechou modal de marketing via seletor: {sel}")
                         time.sleep(0.3)
                         break
-        except Exception as _rh_exc:
+        except Exception as _rh_exc:  # noqa: BLE001
             logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
     try:
@@ -1083,7 +1083,7 @@ def dismiss_runninghub_popups(page: Page) -> bool:
         if removed and removed > 0:
             logger.info(f"🛡️ [Anti-Popup] Removidos {removed} overlays de marketing/bloqueio via DOM.")
             dismissed = True
-    except Exception as _rh_exc:
+    except Exception as _rh_exc:  # noqa: BLE001
         logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
     return dismissed
@@ -1225,9 +1225,9 @@ def click_runninghub_execute(page: Page, mode: str = "lite_plus") -> bool:
                 try:
                     page.mouse.click(res["x"], res["y"])
                     logger.info(f"🖱️ Clique físico de mouse enviado nas coordenadas ({res['x']:.0f}, {res['y']:.0f}).")
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.debug(f"Aviso no clique evaluate do botão de execução: {e}")
 
     # 2. Fallback via seletores Playwright
@@ -1251,7 +1251,7 @@ def click_runninghub_execute(page: Page, mode: str = "lite_plus") -> bool:
                             logger.info(f"✅ Botão Executar Ultra 6000D acionado via seletor: {sel}")
                             clicked = True
                             break
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
                 if clicked:
                     break
@@ -1266,7 +1266,7 @@ def click_runninghub_execute(page: Page, mode: str = "lite_plus") -> bool:
                             ultra_btn.click(timeout=3000)
                             logger.info("✅ Botão Executar Ultra 6000D (da direita - índice 2) acionado com sucesso!")
                             clicked = True
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
         else:
             # Padrão Mandatório: Lite/Plus (botão do meio)
@@ -1291,7 +1291,7 @@ def click_runninghub_execute(page: Page, mode: str = "lite_plus") -> bool:
                             logger.info(f"✅ Botão Executar Lite/Plus (do meio) acionado via seletor: {sel}")
                             clicked = True
                             break
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
                 if clicked:
                     break
@@ -1311,7 +1311,7 @@ def click_runninghub_execute(page: Page, mode: str = "lite_plus") -> bool:
                     elif cnt == 1:
                         exec_btns.first.click(timeout=3000)
                         clicked = True
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.debug(f"Aviso no fallback de índice para Lite/Plus: {e}")
 
     # 3. Fallback de emergência (Control+Enter)
@@ -1331,10 +1331,10 @@ def ensure_chrome_cdp_desktop(account: int, workflow_url: str) -> bool:
     """
     import urllib.request
     try:
-        with urllib.request.urlopen("http://localhost:9222/json/version", timeout=1) as resp:
+        with urllib.request.urlopen("http://localhost:9222/json/version", timeout=1):
             logger.info("⚡ Porta 9222 já está ativa e pronta para conexão CDP!")
             return True
-    except Exception as _rh_exc:
+    except Exception as _rh_exc:  # noqa: BLE001
         logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
     if sys.platform != "win32":
@@ -1368,7 +1368,7 @@ def ensure_chrome_cdp_desktop(account: int, workflow_url: str) -> bool:
                     else:
                         shutil.copy2(s, d)
             logger.info(f"📂 Perfil do Chrome clonado com sucesso para ambiente CDP ({debug_user_data})")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Aviso ao clonar perfil do Chrome: {e}")
 
     # Limpar eventuais locks órfãos
@@ -1376,7 +1376,7 @@ def ensure_chrome_cdp_desktop(account: int, workflow_url: str) -> bool:
     if singleton_lock.exists():
         try:
             singleton_lock.unlink()
-        except Exception as _rh_exc:
+        except Exception as _rh_exc:  # noqa: BLE001
             logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
     si = subprocess.STARTUPINFO()
@@ -1386,7 +1386,7 @@ def ensure_chrome_cdp_desktop(account: int, workflow_url: str) -> bool:
         hdesk = user32.OpenDesktopW("Default", 0, False, 0x01FF)
         if hdesk:
             si.lpDesktop = r"WinSta0\Default"
-    except Exception as _rh_exc:
+    except Exception as _rh_exc:  # noqa: BLE001
         logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
     unified_rh_session = BASE_DIR / "chrome_session" / "runninghub"
@@ -1417,15 +1417,15 @@ def ensure_chrome_cdp_desktop(account: int, workflow_url: str) -> bool:
                 with urllib.request.urlopen("http://localhost:9222/json/version", timeout=1):
                     logger.info("⚡ Porta 9222 confirmada online via CDP!")
                     return True
-            except Exception as _rh_exc:
+            except Exception as _rh_exc:  # noqa: BLE001
                 logger.debug(f"RunningHub operation notice: {_rh_exc}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"Falha ao iniciar Chrome interativo com porta 9222: {e}")
 
     return False
 
 
-def resolve_execution_mode(execute_mode: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> str:
+def resolve_execution_mode(execute_mode: str | None, cfg: dict[str, Any] | None = None) -> str:
     """Resolve effective RunningHub execution mode, enforcing Lite/Plus over prohibited Standard."""
     effective = execute_mode or (cfg or {}).get("execute_mode", "lite_plus")
     if not effective or effective.strip().lower() == "standard":
@@ -1438,26 +1438,26 @@ def resolve_execution_mode(execute_mode: Optional[str], cfg: Optional[Dict[str, 
 
 
 def run_factory_bot(
-    account: Union[int, str] = DEFAULT_ACCOUNT,
-    output_node_id: Optional[int] = None,
+    account: int | str = DEFAULT_ACCOUNT,
+    output_node_id: int | None = None,
     max_batches: int = 1,
     all_batches: bool = False,
-    batch_size: Optional[int] = None,
-    prompt_nodes: Optional[List[int]] = None,
-    destination_dir: Optional[Path] = None,
-    session_dir: Optional[Path] = None,
-    input_image_path: Optional[Union[str, Path]] = None,
-    custom_prompt_text: Optional[str] = None,
-    custom_script_text: Optional[str] = None,
-    custom_emotion_text: Optional[str] = None,
-    custom_speed: Optional[float] = None,
-    custom_music_style: Optional[str] = None,
-    custom_music_structure: Optional[str] = None,
-    custom_music_duration: Optional[float] = None,
-    custom_video_duration: Optional[float] = None,
-    upload_wait_sec: Optional[int] = None,
-    execute_mode: Optional[str] = None,
-) -> Dict[str, Any]:
+    batch_size: int | None = None,
+    prompt_nodes: list[int] | None = None,
+    destination_dir: Path | None = None,
+    session_dir: Path | None = None,
+    input_image_path: str | Path | None = None,
+    custom_prompt_text: str | None = None,
+    custom_script_text: str | None = None,
+    custom_emotion_text: str | None = None,
+    custom_speed: float | None = None,
+    custom_music_style: str | None = None,
+    custom_music_structure: str | None = None,
+    custom_music_duration: float | None = None,
+    custom_video_duration: float | None = None,
+    upload_wait_sec: int | None = None,
+    execute_mode: str | None = None,
+) -> dict[str, Any]:
     """
     Executa a Fábrica RPA DarkFactory entre CosyVoice (#4), MiniMax Music 3 (#5) e MiniMax H3 Cinematic (#7):
     - CosyVoice (Conta 4): Roteiro no Nó #345, Emoção no Nó #355, e captura direta no SaveAudio #346.
@@ -1477,8 +1477,8 @@ def run_factory_bot(
     account = cfg["account"]
     out_node = output_node_id if output_node_id is not None else cfg["output_node"]
     input_node = cfg.get("input_node", 48)
-    b_size = batch_size if batch_size is not None else cfg["default_batch_size"]
-    target_nodes = prompt_nodes if prompt_nodes is not None else cfg["prompt_nodes"]
+    batch_size if batch_size is not None else cfg["default_batch_size"]
+    prompt_nodes if prompt_nodes is not None else cfg["prompt_nodes"]
     target_dir = destination_dir if destination_dir is not None else cfg["destination_dir"]
     target_dir.mkdir(parents=True, exist_ok=True)
     save_mode = cfg["save_mode"]  # 'video_output' or 'audio_output'
@@ -1487,9 +1487,9 @@ def run_factory_bot(
     workflow_id = cfg["workflow_id"]
 
     from src.factory.stealth_profile import (
-        get_stealth_fingerprint,
         build_stealth_init_script,
         get_playwright_launch_options,
+        get_stealth_fingerprint,
     )
 
     fp = get_stealth_fingerprint(account)
@@ -1550,7 +1550,7 @@ def run_factory_bot(
         try:
             browser = p.chromium.connect_over_cdp("http://localhost:9222")
             logger.info("⚡ Conectado ao Chrome existente via porta 9222!")
-        except Exception as _rh_exc:
+        except Exception as _rh_exc:  # noqa: BLE001
             logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
         if not browser:
@@ -1569,7 +1569,7 @@ def run_factory_bot(
                     elif hasattr(browser, "contexts") and browser.contexts:
                         for ctx in browser.contexts:
                             ctx.add_cookies(cookies)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.debug(f"Aviso ao injetar cookies: {e}")
 
         try:
@@ -1579,7 +1579,7 @@ def run_factory_bot(
                 for ctx in browser.contexts:
                     ctx.add_init_script(stealth_script)
             logger.info(f"🛡️ Script stealth ativado com sucesso para Conta {account} ({fp.screen_width}x{fp.screen_height})!")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Aviso ao injetar script stealth no contexto: {e}")
 
         try:
@@ -1597,32 +1597,32 @@ def run_factory_bot(
                         target_page = p_cand
                         logger.info(f"🎯 Aba existente do RunningHub encontrada ({p_cand.url})!")
                         break
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
             if target_page:
                 page = target_page
                 try:
                     page.evaluate(stealth_script)
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
                 try:
                     page.bring_to_front()
                     if workflow_id not in page.url:
                         logger.info(f"Navegando para o workflow {workflow_id}...")
                         page.goto(workflow_url, wait_until="domcontentloaded", timeout=60000)
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
             else:
                 page = all_pages[0] if all_pages else browser.new_page()
                 try:
                     page.evaluate(stealth_script)
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
                 logger.info(f"Abrindo workflow ({workflow_id})...")
                 try:
                     page.goto(workflow_url, wait_until="domcontentloaded", timeout=60000)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(f"Aviso ao abrir RunningHub ({e}). Prosseguindo...")
 
             # Limpeza preventiva imediata de abas promocionais e popups de marketing
@@ -1652,7 +1652,7 @@ def run_factory_bot(
                     is_login = page.evaluate("() => window.location.href.includes('/login') || !!document.querySelector('.login-modal, .login-container, .ant-modal-content form input[type=\"password\"]')")
                     if is_login and step % 5 == 0:
                         logger.info(f"🔑 [Conta {account}] Aguardando login do usuário na janela do navegador... (step {step+1}/120)")
-                except Exception as _rh_exc:
+                except Exception as _rh_exc:  # noqa: BLE001
                     logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
                 for f in page.frames:
@@ -1663,7 +1663,7 @@ def run_factory_bot(
                             loaded = True
                             logger.info(f"✅ Workflow carregado! Total de nós no grafo: {cnt}")
                             break
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S112
                         continue
                 if loaded:
                     break
@@ -1683,7 +1683,7 @@ def run_factory_bot(
                 v_item = None
                 ref_img = None
                 p_text_video = ""
-                batch_prompts: List[str] = []
+                batch_prompts: list[str] = []
 
                 if account in (7, "minimax_h3") or cfg.get("role") == "video_minimax_h3_cinematic":
                     p_text_video = custom_prompt_text or ""
@@ -1727,7 +1727,7 @@ def run_factory_bot(
                                     }
                                 }
                             }""", {"nodeId": sp_node, "speed": custom_speed})
-                        except Exception as _rh_exc:
+                        except Exception as _rh_exc:  # noqa: BLE001
                             logger.debug(f"RunningHub operation notice: {_rh_exc}")
                     time.sleep(1.0)
 
@@ -1769,7 +1769,7 @@ def run_factory_bot(
                             }
                         }""", {"nodeId": dur_node, "dur": dur_val})
                         logger.info(f"⏱️ [MiniMax Music] Duração configurada para {dur_val}s no Nó #{dur_node}.")
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         logger.warning(f"⚠️ Aviso ao configurar duração no Nó #{dur_node}: {e}")
                     time.sleep(1.0)
 
@@ -1815,12 +1815,12 @@ def run_factory_bot(
                             }
                         }""", {"nodeId": dur_node, "dur": dur_val})
                         logger.info(f"⏱️ [MiniMax H3] Duração configurada para {dur_val}s no Nó #{dur_node}.")
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         logger.warning(f"⚠️ Aviso ao configurar duração no Nó #{dur_node}: {e}")
 
                 # Captura pré-existente no nó de saída
-                initial_node_videos: List[str] = []
-                initial_node_audios: List[str] = []
+                initial_node_videos: list[str] = []
+                initial_node_audios: list[str] = []
                 if account in (4, 5) or cfg.get("role") in ("audio_narration_cosyvoice", "soundtrack_minimax_music"):
                     initial_node_audios = get_node_audios(page, out_node)
                     logger.info(f"🚫 [{cfg['role']}] Registrados {len(initial_node_audios)} áudios pré-existentes na blacklist antes da execução no Nó #{out_node}.")
@@ -1836,7 +1836,7 @@ def run_factory_bot(
                             }""")
                             if dom_vids:
                                 initial_node_videos.extend(dom_vids)
-                        except Exception as _rh_exc:
+                        except Exception as _rh_exc:  # noqa: BLE001
                             logger.debug(f"RunningHub operation notice: {_rh_exc}")
                     initial_node_videos = list(dict.fromkeys(initial_node_videos))
                     logger.info(f"🚫 [{tag_v}] Registrados {len(initial_node_videos)} vídeos pré-existentes na blacklist antes da execução no Nó #{out_node}.")
@@ -1873,7 +1873,7 @@ def run_factory_bot(
                             allVids.forEach(v => { if (v.setAttribute) v.setAttribute('data-pre-existing', 'true'); });
                         }""", out_node)
                         logger.info(f"🧹 [{tag_v}] Nó #{out_node} limpo e isolado no ComfyUI. Nenhum vídeo antigo será aceito.")
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         logger.debug(f"Aviso ao limpar Nó #{out_node}: {e}")
 
                 # 3. Disparar Execução
@@ -1898,16 +1898,16 @@ def run_factory_bot(
                             if val_err:
                                 has_val_err = True
                                 break
-                        except Exception as _rh_exc:
+                        except Exception as _rh_exc:  # noqa: BLE001
                             logger.debug(f"RunningHub operation notice: {_rh_exc}")
                     if has_val_err:
                         logger.warning("⚠️ Detectado alerta de validação no ComfyUI pós-execução. Fechando modal...")
                         dismiss_runninghub_popups(page)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.error(f"Erro ao clicar em Executar: {e}")
 
                 # 4. Estratégia de Captura (Audio CosyVoice/Music ou Vídeo MiniMax H3)
-                batch_saved_files: List[str] = []
+                batch_saved_files: list[str] = []
                 batch_start_time = time.time()
                 images_saved = 0
 
@@ -1938,7 +1938,7 @@ def run_factory_bot(
                                 const hasFailed = !!activeError && !isGenerating;
                                 return { isGenerating, timer, hasFailed };
                             }""")
-                        except Exception as _rh_exc:
+                        except Exception as _rh_exc:  # noqa: BLE001
                             logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
                         is_generating = task_state.get("isGenerating", False)
@@ -2086,17 +2086,17 @@ def run_factory_bot(
         finally:
             try:
                 browser.close()
-            except Exception as _rh_exc:
+            except Exception as _rh_exc:  # noqa: BLE001
                 logger.debug(f"RunningHub operation notice: {_rh_exc}")
 
 
 def run_narration_bot(
     script: str,
-    emotion: Optional[str] = None,
+    emotion: str | None = None,
     speed: float = 1.0,
-    destination_dir: Optional[Path] = None,
+    destination_dir: Path | None = None,
     timeout_sec: int = 300,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Dispara a geração de áudio no CosyVoice via RunningHub (Conta 1) e retorna os metadados do áudio gerado."""
     return run_factory_bot(
         account=1,
@@ -2108,12 +2108,12 @@ def run_narration_bot(
 
 
 def run_minimax_music_bot(
-    style: Optional[str] = None,
-    structure: Optional[str] = None,
+    style: str | None = None,
+    structure: str | None = None,
     duration_sec: float = 180.0,
-    destination_dir: Optional[Path] = None,
+    destination_dir: Path | None = None,
     timeout_sec: int = 300,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Dispara a geração de trilha sonora no MiniMax Music 3 via RunningHub (Conta 1) e retorna metadados."""
     return run_factory_bot(
         account="minimax_music",
@@ -2126,11 +2126,11 @@ def run_minimax_music_bot(
 
 def run_minimax_h3_video_bot(
     prompt: str,
-    reference_image_path: Optional[Union[str, Path]] = None,
+    reference_image_path: str | Path | None = None,
     duration_sec: float = 10.0,
-    destination_dir: Optional[Path] = None,
+    destination_dir: Path | None = None,
     timeout_sec: int = 1800,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Dispara a geração de vídeo via MiniMax H3 Cinemático V2 Turbo no RunningHub (Conta 1) e salva no Nó #107 FeiHou sem marca d'água."""
     return run_factory_bot(
         account="minimax_h3",

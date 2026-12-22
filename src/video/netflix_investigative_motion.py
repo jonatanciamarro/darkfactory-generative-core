@@ -30,15 +30,12 @@ import argparse
 import json
 import logging
 import math
-import os
-import random
 import shutil
 import subprocess
 import sys
-import time
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -48,9 +45,9 @@ from pydantic import BaseModel, Field
 # Force UTF-8 on Windows consoles (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -79,9 +76,9 @@ class PinnedEvidenceItem(BaseModel):
     item_id: str
     title: str
     item_type: str = Field(default="photo", description="'photo', 'map', 'note', 'document', 'footprint'")
-    image_path: Optional[str] = None
-    note_text: Optional[str] = None
-    position_xy: Tuple[int, int] = (960, 540)
+    image_path: str | None = None
+    note_text: str | None = None
+    position_xy: tuple[int, int] = (960, 540)
     rotation_deg: float = 0.0
     pin_color: str = "red"  # 'red', 'yellow', 'brass'
 
@@ -102,7 +99,7 @@ class DossierConfig(BaseModel):
     stamp_headline: str = "INCIDENTE 17-B"
     stamp_subtitle: str = "ARQUIVO DESCLASSIFICADO // CONFIDENCIAL"
     stamped_badge: str = "TOP SECRET // KGB ARCHIVE"
-    pinned_photo_path: Optional[str] = None
+    pinned_photo_path: str | None = None
     paperclip_type: str = "brass_metallic"
     has_volumetric_light: bool = True
     light_beam_angle_deg: float = 45.0
@@ -114,8 +111,8 @@ class OSINTWindow(BaseModel):
     window_id: str
     title: str
     window_type: str = Field(default="map_route", description="'map_route', 'split_evidence', 'teletype', 'radar_sweep'")
-    rect: Tuple[int, int, int, int] = (100, 100, 600, 400)  # x, y, width, height
-    content_data: Dict[str, Any] = Field(default_factory=dict)
+    rect: tuple[int, int, int, int] = (100, 100, 600, 400)  # x, y, width, height
+    content_data: dict[str, Any] = Field(default_factory=dict)
     z_index: int = 1
 
 
@@ -124,12 +121,12 @@ class NetflixInvestigativeSceneDTO(BaseModel):
     scene_id: int
     archetype: MotionArchetype
     duration_sec: float = 6.0
-    resolution: Tuple[int, int] = (1920, 1080)
+    resolution: tuple[int, int] = (1920, 1080)
     fps: int = 30
-    corkboard_items: List[PinnedEvidenceItem] = Field(default_factory=list)
-    red_strings: List[RedStringConnection] = Field(default_factory=list)
-    dossier_config: Optional[DossierConfig] = None
-    osint_windows: List[OSINTWindow] = Field(default_factory=list)
+    corkboard_items: list[PinnedEvidenceItem] = Field(default_factory=list)
+    red_strings: list[RedStringConnection] = Field(default_factory=list)
+    dossier_config: DossierConfig | None = None
+    osint_windows: list[OSINTWindow] = Field(default_factory=list)
     camera_movement: str = "slow_dramatic_push_in"
     output_mp4_path: str = ""
     mirror_to_broll: bool = True
@@ -145,7 +142,7 @@ def get_system_font(size: int = 24, bold: bool = False) -> ImageFont.ImageFont:
     for c in candidates:
         try:
             return ImageFont.truetype(c, size)
-        except Exception:
+        except Exception:  # noqa: BLE001, S112
             continue
     return ImageFont.load_default()
 
@@ -154,8 +151,8 @@ def get_system_font(size: int = 24, bold: bool = False) -> ImageFont.ImageFont:
 # ARQUÉTIPO 1: CORKBOARD CONSPIRACY (Ref Imagem 1)
 # ═════════════════════════════════════════════════════════════════════════
 
-_CACHED_CORK_TEXTURE: Optional[np.ndarray] = None
-_CACHED_LIGHT_MASK: Optional[np.ndarray] = None
+_CACHED_CORK_TEXTURE: np.ndarray | None = None
+_CACHED_LIGHT_MASK: np.ndarray | None = None
 
 
 def generate_procedural_cork_texture(width: int, height: int) -> np.ndarray:
@@ -206,7 +203,7 @@ def render_corkboard_scene(
     pil_canvas = Image.fromarray(cv2.cvtColor(cork, cv2.COLOR_BGR2RGB))
 
     # Pre-calculate positions of pinned items to link red strings
-    item_centers: Dict[str, Tuple[int, int]] = {}
+    item_centers: dict[str, tuple[int, int]] = {}
 
     # 1. Render Shadow Layer for items first
     shadow_img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -272,7 +269,7 @@ def render_corkboard_scene(
                     loaded_img = Image.open(item.image_path).convert("RGB")
                     loaded_img = loaded_img.resize((img_interior_x2 - img_interior_x1, img_interior_y2 - img_interior_y1))
                     pil_canvas.paste(loaded_img, (img_interior_x1, img_interior_y1))
-                except Exception:
+                except Exception:  # noqa: BLE001
                     loaded_img = None
 
             if loaded_img is None:
@@ -425,7 +422,7 @@ def render_tactile_dossier_scene(
             raw_p = raw_p.convert("L").convert("RGB")
             loaded_broll = raw_p.resize((photo_interior_x2 - photo_interior_x1, photo_interior_y2 - photo_interior_y1))
             pil_canvas.paste(loaded_broll, (photo_interior_x1, photo_interior_y1))
-        except Exception:
+        except Exception:  # noqa: BLE001
             loaded_broll = None
 
     if loaded_broll is None:
@@ -645,7 +642,7 @@ def render_netflix_osint_desktop_scene(
                     raw_broll = Image.open(photo_src).convert("RGB")
                     raw_broll = raw_broll.resize((half_w - 6, cy2 - cy1))
                     pil_canvas.paste(raw_broll, (cx1, cy1))
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
 
             # CRT Radar wireframe on right side
@@ -693,9 +690,9 @@ class NetflixInvestigativeMotionEngine:
 
     def __init__(
         self,
-        broll_dir: Optional[Path | str] = None,
-        output_dir: Optional[Path | str] = None,
-        sfx_dir: Optional[Path | str] = None,
+        broll_dir: Path | str | None = None,
+        output_dir: Path | str | None = None,
+        sfx_dir: Path | str | None = None,
         width: int = 1920,
         height: int = 1080,
         fps: int = 30,
@@ -711,18 +708,18 @@ class NetflixInvestigativeMotionEngine:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.sfx_manifest = self._load_sfx_manifest()
 
-    def _load_sfx_manifest(self) -> Dict[str, List[str]]:
+    def _load_sfx_manifest(self) -> dict[str, list[str]]:
         """Loads sfx_manifest.json from 1,220 SFX library."""
         manifest_file = self.sfx_dir / "sfx_manifest.json"
         if manifest_file.is_file():
             try:
                 with open(manifest_file, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not read SFX manifest: {e}")
         return {}
 
-    def _get_sfx_path(self, category: str) -> Optional[Path]:
+    def _get_sfx_path(self, category: str) -> Path | None:
         """Resolves SFX path from library."""
         files = self.sfx_manifest.get(category, [])
         if files:
@@ -805,7 +802,7 @@ class NetflixInvestigativeMotionEngine:
                 "-shortest",
                 str(out_mp4),
             ]
-            res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
             if res.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 1000:
                 temp_video.unlink(missing_ok=True)
             else:

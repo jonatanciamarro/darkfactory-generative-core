@@ -3,30 +3,27 @@ Tests for grill-me-v2 (grill-v2) - Shift-Left TDD Suite
 Phase 2: Red Phase (Ensures automated tests exist and fail before implementation)
 """
 
-import os
-import json
-import pytest
 from pathlib import Path
 
 # Tentativa de importação dos módulos que serão desenvolvidos
 try:
     from agents.skills.grill_v2.scripts.grill_analyzer import (
-        GrillAnalyzer,
-        CodebaseContext,
-        SocraticQuestion,
-        GrillSessionResult,
         ADRGenerator,
+        CodebaseContext,
+        GrillAnalyzer,
+        GrillSessionResult,
+        SocraticQuestion,
     )
 except ImportError:
     try:
         import sys
         sys.path.insert(0, str(Path(__file__).parent.parent / ".agents" / "skills" / "grill-v2" / "scripts"))
         from grill_analyzer import (
-            GrillAnalyzer,
-            CodebaseContext,
-            SocraticQuestion,
-            GrillSessionResult,
             ADRGenerator,
+            CodebaseContext,
+            GrillAnalyzer,
+            GrillSessionResult,
+            SocraticQuestion,
         )
     except ImportError:
         GrillAnalyzer = None

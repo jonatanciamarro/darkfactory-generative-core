@@ -40,7 +40,7 @@ def read_state() -> str:
         if not content:
             return "⚠️ state.md is empty. Run /status to populate."
         return content
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         return f"⚠️ Error reading state.md: {exc}"
 
 
@@ -51,7 +51,7 @@ def main() -> None:
             print(json.dumps({}))
             return
         payload = json.loads(raw_input)
-    except (json.JSONDecodeError, Exception):
+    except (json.JSONDecodeError, Exception):  # noqa: BLE001
         print(json.dumps({}))
         return
 

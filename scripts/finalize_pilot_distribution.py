@@ -9,7 +9,6 @@ Executes final post-production steps for the 14-minute Master Documentary:
 """
 import json
 import logging
-import os
 import sys
 from pathlib import Path
 
@@ -29,6 +28,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.shorts_generator import generate_funnel_shorts_package
 from src.youtube_algorithm_booster import YouTubeAlgorithmBooster
 from src.youtube_compliance_qc import YouTubeComplianceQC
+
 
 def main():
     logger.info("🎬 Starting DarkFactory Full Episode Post-Production & Distribution...")
@@ -68,7 +68,7 @@ def main():
         "academic research, and archival reenactment under Fair Use guidelines."
     )
     booster = YouTubeAlgorithmBooster()
-    algo_pkg = booster.build_complete_algorithm_package(
+    booster.build_complete_algorithm_package(
         project_id="the_1983_soviet_glitch",
         english_title=title_en,
         english_description=desc_en,

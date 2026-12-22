@@ -9,9 +9,11 @@ non-linear Cold War and historical documentary productions:
 - Act V: The Silence // Aftermath & The Declassified Legacy (Scenes 33 - 40)
 """
 from __future__ import annotations
-from typing import Any, Dict, List
 
-def get_5act_soviet_glitch_screenplay() -> List[Dict[str, Any]]:
+from typing import Any
+
+
+def get_5act_soviet_glitch_screenplay() -> list[dict[str, Any]]:
     """Returns the master 40-scene 5-Act screenplay for the 1983 Soviet Glitch incident."""
     return [
     {

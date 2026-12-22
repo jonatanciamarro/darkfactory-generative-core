@@ -17,7 +17,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger("darkfactory.video.master_knowledge")
 
@@ -35,7 +35,7 @@ class MurchEvaluationResult:
     eye_trace_continuity: float
     plane_compliance_2d: float
     space_continuity_3d: float
-    notes: List[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -47,8 +47,8 @@ class MrBeastRetentionResult:
     has_dead_air: bool
     has_60s_rehook: bool
     has_exit_cue_risk: bool
-    identified_issues: List[str] = field(default_factory=list)
-    remediation_steps: List[str] = field(default_factory=list)
+    identified_issues: list[str] = field(default_factory=list)
+    remediation_steps: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -60,8 +60,8 @@ class CronCuriosityResult:
     max_interval_without_gap_sec: float
     has_internal_stakes: bool
     cause_effect_score: float
-    critical_drop_timestamps: List[float] = field(default_factory=list)
-    recommendations: List[str] = field(default_factory=list)
+    critical_drop_timestamps: list[float] = field(default_factory=list)
+    recommendations: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -81,7 +81,7 @@ class STEPPSViralityScore:
 class MasterKnowledgeEngine:
     """Carregador e avaliador central de regras cinematográficas e de retenção."""
 
-    def __init__(self, knowledge_dir: Optional[Path] = None):
+    def __init__(self, knowledge_dir: Path | None = None):
         self.knowledge_dir = Path(knowledge_dir) if knowledge_dir else KNOWLEDGE_DIR
         self.murch_data = self._load_module("walter_murch_editing.json")
         self.mrbeast_data = self._load_module("mrbeast_production.json")
@@ -89,7 +89,7 @@ class MasterKnowledgeEngine:
         self.viral_data = self._load_module("viral_retention_stepps.json")
         self.growth_data = self._load_module("youtube_growth_packaging.json")
 
-    def _load_module(self, filename: str) -> Dict[str, Any]:
+    def _load_module(self, filename: str) -> dict[str, Any]:
         path = self.knowledge_dir / filename
         if not path.exists():
             logger.warning(f"Arquivo de conhecimento não encontrado: {path}")
@@ -97,7 +97,7 @@ class MasterKnowledgeEngine:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error(f"Erro ao carregar {filename}: {e}")
             return {}
 
@@ -175,7 +175,7 @@ class MasterKnowledgeEngine:
 
     def evaluate_mrbeast_retention(
         self,
-        shot_durations_first_60s: List[float],
+        shot_durations_first_60s: list[float],
         script_full_text: str,
         has_60s_rehook: bool = True,
     ) -> MrBeastRetentionResult:
@@ -250,7 +250,7 @@ class MasterKnowledgeEngine:
 
     def evaluate_cron_storytelling(
         self,
-        scene_timestamps_and_questions: List[Dict[str, Any]],
+        scene_timestamps_and_questions: list[dict[str, Any]],
         has_internal_stakes: bool = True,
         cause_and_effect_ratio: float = 0.85,
     ) -> CronCuriosityResult:
@@ -270,8 +270,7 @@ class MasterKnowledgeEngine:
             prev_t = scene_timestamps_and_questions[i - 1].get("timestamp_sec", 0.0)
             curr_t = scene_timestamps_and_questions[i].get("timestamp_sec", 0.0)
             diff = curr_t - prev_t
-            if diff > max_interval:
-                max_interval = diff
+            max_interval = max(max_interval, diff)
             if diff > 28.0:
                 critical_drops.append(curr_t)
                 recommendations.append(f"Janela de {diff:.1f}s sem nova pergunta narrativa próxima ao segundo {curr_t:.0f}.")
@@ -306,7 +305,7 @@ class MasterKnowledgeEngine:
         self,
         title: str,
         premise: str,
-        tags: List[str],
+        tags: list[str],
         has_declassified_secrets: bool = True,
         high_arousal_type: str = "dread",  # 'dread', 'awe', 'shock', 'anger'
     ) -> STEPPSViralityScore:
@@ -381,7 +380,7 @@ class MasterKnowledgeEngine:
 
 
 # Singleton para uso nos demais módulos do DarkFactory
-_engine_instance: Optional[MasterKnowledgeEngine] = None
+_engine_instance: MasterKnowledgeEngine | None = None
 
 
 def get_master_knowledge_engine() -> MasterKnowledgeEngine:

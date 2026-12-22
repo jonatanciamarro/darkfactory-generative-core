@@ -12,14 +12,14 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from src.dashboard.app import app
-from src.video.ffmpeg_processor import get_ffmpeg_binary, probe_video
+from src.video.ffmpeg_processor import get_ffmpeg_binary
 
 
 def _make_sample_master_mp4(path: Path, duration_sec: float = 4.0, width: int = 640, height: int = 360, fps: int = 12) -> Path:
     """Create a short muxed A/V master MP4 so -an audio stripping is strictly proven."""
     path.parent.mkdir(parents=True, exist_ok=True)
     raw_frames = bytearray()
-    total_frames = int(round(duration_sec * fps))
+    total_frames = round(duration_sec * fps)
     for i in range(total_frames):
         frm = np.full((height, width, 3), (18, 28 + (i * 3) % 80, 48 + (i * 4) % 90), dtype=np.uint8)
         cv2.rectangle(frm, (40 + i * 5, 60), (220 + i * 5, 240), (56, 189, 248), 3)
@@ -43,7 +43,7 @@ def _make_sample_master_mp4(path: Path, duration_sec: float = 4.0, width: int = 
         "-shortest",
         path.as_posix(),
     ]
-    res = subprocess.run(cmd, input=bytes(raw_frames), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    res = subprocess.run(cmd, input=bytes(raw_frames), capture_output=True, timeout=30)  # noqa: PLW1510
     assert res.returncode == 0, res.stderr.decode("utf-8", errors="replace")[:300]
     return path
 

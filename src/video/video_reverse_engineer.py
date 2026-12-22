@@ -14,9 +14,10 @@ import os
 import re
 import sys
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 import cv2
 import numpy as np
@@ -29,9 +30,9 @@ from src.video.story_validator import DarkFactoryStoryValidator
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.reverse_engineer")
@@ -39,7 +40,7 @@ logger = logging.getLogger("darkfactory.video.reverse_engineer")
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DEFAULT_REVERSE_DIR = BASE_DIR / "data" / "processed" / "reverse_engineered"
 
-VisionCallback = Callable[[Path, int, float], Dict[str, Any]]
+VisionCallback = Callable[[Path, int, float], dict[str, Any]]
 
 
 @dataclass
@@ -59,7 +60,7 @@ class ReverseEngineeredShot:
     minimax_prompt: str
     google_veo_prompt: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -73,12 +74,12 @@ class VideoReverseResult:
     mode: str
     total_duration_sec: float
     mean_shot_length: float
-    shots: List[Dict[str, Any]] = field(default_factory=list)
-    story_audit: Dict[str, Any] = field(default_factory=dict)
-    manifest_path: Optional[str] = None
-    error: Optional[str] = None
+    shots: list[dict[str, Any]] = field(default_factory=list)
+    story_audit: dict[str, Any] = field(default_factory=dict)
+    manifest_path: str | None = None
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -102,7 +103,7 @@ def _atomic_write_json(path: Path, payload: Any) -> Path:
 class VideoReverseEngineer:
     """Deconstructs reference video clips into production-ready T2V/I2V prompt sheets."""
 
-    def __init__(self, output_dir: Optional[Path | str] = None) -> None:
+    def __init__(self, output_dir: Path | str | None = None) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_REVERSE_DIR.resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -113,7 +114,7 @@ class VideoReverseEngineer:
         start_sec: float,
         end_sec: float,
         output_png: Path,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Extract 3 representative frames across a shot into one horizontal PNG contact sheet."""
         span = max(0.1, end_sec - start_sec)
         sample_times = [
@@ -121,9 +122,9 @@ class VideoReverseEngineer:
             start_sec + span * 0.50,
             start_sec + span * 0.85,
         ]
-        frames: List[np.ndarray] = []
+        frames: list[np.ndarray] = []
         for ts in sample_times:
-            frame_idx = max(0, int(round(ts * max(1.0, fps))))
+            frame_idx = max(0, round(ts * max(1.0, fps)))
             cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
             ok, frm = cap.read()
             if not ok or frm is None:
@@ -182,7 +183,7 @@ class VideoReverseEngineer:
             "auto_mode": auto_mode,
         }
 
-    def _call_gemini_vision(self, sheet_path: Path, shot_idx: int, duration_sec: float) -> Optional[Dict[str, Any]]:
+    def _call_gemini_vision(self, sheet_path: Path, shot_idx: int, duration_sec: float) -> dict[str, Any] | None:
         """Optionally inspect a contact sheet with Gemini Vision when configured."""
         api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
         if not api_key:
@@ -207,17 +208,17 @@ class VideoReverseEngineer:
             parsed = json.loads(raw)
             if isinstance(parsed, dict) and parsed.get("subject"):
                 return parsed
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug("Gemini Vision inspection fallback triggered: %s", exc)
         return None
 
     def reverse_engineer_video(
         self,
         video_path: Path | str,
-        topic: Optional[str] = None,
+        topic: str | None = None,
         mode: str = "AUTO",
         use_vision: bool = False,
-        vision_callback: Optional[VisionCallback] = None,
+        vision_callback: VisionCallback | None = None,
     ) -> VideoReverseResult:
         """Analyze video shots, synthesize dual-engine prompts, and run StoryValidator audit."""
         src = Path(video_path).resolve()
@@ -235,7 +236,7 @@ class VideoReverseEngineer:
         fps = max(1.0, float(props.fps or 24.0))
 
         pacing = CinematicPacingAnalyzer().analyze_pacing(src)
-        boundaries: List[tuple[float, float]] = [
+        boundaries: list[tuple[float, float]] = [
             (float(seg.start_sec), float(seg.end_sec))
             for seg in (pacing.shots or [])
             if float(seg.end_sec) - float(seg.start_sec) >= 0.2
@@ -254,7 +255,7 @@ class VideoReverseEngineer:
         if not cap.isOpened():
             raise RuntimeError(f"OpenCV could not open video: {src}")
 
-        shots: List[ReverseEngineeredShot] = []
+        shots: list[ReverseEngineeredShot] = []
         requested_mode = (mode or "AUTO").strip().upper()
         if requested_mode not in {"AUTO", "T2VA", "I2V", "DUAL"}:
             requested_mode = "AUTO"
@@ -271,7 +272,7 @@ class VideoReverseEngineer:
                     output_png=sheet_png,
                 )
 
-                vision_data: Optional[Dict[str, Any]] = None
+                vision_data: dict[str, Any] | None = None
                 if vision_callback is not None:
                     vision_data = vision_callback(sheet_png, idx, dur)
                 elif use_vision:
@@ -333,7 +334,7 @@ class VideoReverseEngineer:
             cap.release()
 
         # Pair shots into Dual-Shot A/B scenes for StoryValidator retention audit
-        validator_scenes: List[Dict[str, Any]] = []
+        validator_scenes: list[dict[str, Any]] = []
         for idx in range(0, len(shots), 2):
             shot_a = shots[idx]
             shot_b = shots[idx + 1] if (idx + 1) < len(shots) else shots[idx]

@@ -1,8 +1,8 @@
 """Tests for Video Rendering quarantine and procedural fallback rejection."""
 import json
-import pytest
-from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 from src.render_pilot_video import render_single_clip
 

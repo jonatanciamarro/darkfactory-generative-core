@@ -13,14 +13,11 @@ Ultra-high-fidelity motion design engine unifying:
 from __future__ import annotations
 
 import base64
-from enum import Enum
-import json
 import logging
-import os
-from pathlib import Path
 import subprocess
-import sys
-from typing import Any, Dict, List, Optional
+from enum import Enum
+from pathlib import Path
+
 from pydantic import BaseModel, Field
 
 from src.video.ffmpeg_processor import get_ffmpeg_binary
@@ -34,7 +31,7 @@ VENDOR_DIR = SKILL_DIR / "vendor"
 DEFAULT_OUTPUT_DIR = BASE_DIR / "data" / "final" / "motion_overlays"
 BROLL_DIR = BASE_DIR / "data" / "broll"
 
-BANNED_FONTS: List[str] = [
+BANNED_FONTS: list[str] = [
     "Inter",
     "Roboto",
     "Open Sans",
@@ -73,8 +70,8 @@ class ArgonDocumentaryConfig(BaseModel):
     subtitle: str = Field(default="", description="Subtítulo em Big Shoulders Display 300")
     narrative_thesis: str = Field(default="", description="Texto editorial em IBM Plex Mono + Instrument Serif")
     telemetry_code: str = Field(default="SERPUKHOV-15 // OKO-4", description="Código de cabeçalho HUD")
-    metrics: Dict[str, str] = Field(default_factory=dict, description="Métricas tabulares (font-variant-numeric: tabular-nums)")
-    archival_image_path: Optional[str] = None
+    metrics: dict[str, str] = Field(default_factory=dict, description="Métricas tabulares (font-variant-numeric: tabular-nums)")
+    archival_image_path: str | None = None
     duration_sec: float = Field(default=6.0, gt=0.0, le=30.0)
     fps: int = Field(default=30, ge=24, le=60)
     width: int = 1920
@@ -85,7 +82,7 @@ class ArgonRenderResult(BaseModel):
     """DTO representing the result of an Argon motion render operation."""
     video_path: Path
     html_path: Path
-    preview_image_path: Optional[Path] = None
+    preview_image_path: Path | None = None
     duration_sec: float
     fps: int
     width: int
@@ -94,8 +91,8 @@ class ArgonRenderResult(BaseModel):
     engine: str = "playwright_argon_hyperframes"
 
 
-_CACHED_FONTS_BASE64: Dict[str, str] = {}
-_CACHED_GSAP_CODE: Optional[str] = None
+_CACHED_FONTS_BASE64: dict[str, str] = {}
+_CACHED_GSAP_CODE: str | None = None
 
 
 def _get_font_base64(font_filename: str) -> str:
@@ -127,7 +124,7 @@ def _get_gsap_code() -> str:
 class ArgonMotionEngine:
     """Master Swiss-Telemetry Kinetic Engine for DarkFactory."""
 
-    def __init__(self, output_dir: Optional[Path] = None, broll_dir: Optional[Path] = None):
+    def __init__(self, output_dir: Path | None = None, broll_dir: Path | None = None):
         self.output_dir = Path(output_dir) if output_dir else DEFAULT_OUTPUT_DIR
         self.broll_dir = Path(broll_dir) if broll_dir else BROLL_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -156,7 +153,7 @@ class ArgonMotionEngine:
             if p.is_file():
                 try:
                     img_b64 = "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
-                except Exception:
+                except Exception:  # noqa: BLE001
                     img_b64 = ""
 
         # Build specific archetype HTML blocks
@@ -525,15 +522,15 @@ class ArgonMotionEngine:
         </div>
         """
 
-        anim = f"""
-        tl.fromTo("#shutter-top", {{ y: 0 }}, {{ y: -540, duration: 0.6, ease: "power3.inOut" }}, 0.1);
-        tl.fromTo("#shutter-bot", {{ y: 0 }}, {{ y: 540, duration: 0.6, ease: "power3.inOut" }}, 0.1);
-        tl.from("#dossier-hud-top", {{ y: -30, opacity: 0, duration: 0.5, ease: "power3.out" }}, 0.4);
-        tl.from("#dossier-hud-bot", {{ y: 30, opacity: 0, duration: 0.5, ease: "power3.out" }}, 0.45);
-        tl.from("#dossier-photo-card", {{ x: -60, opacity: 0, duration: 0.7, ease: "expo.out" }}, 0.5);
-        tl.from("#dossier-title", {{ y: 40, opacity: 0, duration: 0.6, ease: "expo.out" }}, 0.55);
-        tl.from("#dossier-subtitle", {{ y: 40, opacity: 0, duration: 0.6, ease: "expo.out" }}, 0.65);
-        tl.from("#dossier-stamp", {{ scale: 1.8, opacity: 0, duration: 0.5, ease: "back.out(2)" }}, 0.9);
+        anim = """
+        tl.fromTo("#shutter-top", { y: 0 }, { y: -540, duration: 0.6, ease: "power3.inOut" }, 0.1);
+        tl.fromTo("#shutter-bot", { y: 0 }, { y: 540, duration: 0.6, ease: "power3.inOut" }, 0.1);
+        tl.from("#dossier-hud-top", { y: -30, opacity: 0, duration: 0.5, ease: "power3.out" }, 0.4);
+        tl.from("#dossier-hud-bot", { y: 30, opacity: 0, duration: 0.5, ease: "power3.out" }, 0.45);
+        tl.from("#dossier-photo-card", { x: -60, opacity: 0, duration: 0.7, ease: "expo.out" }, 0.5);
+        tl.from("#dossier-title", { y: 40, opacity: 0, duration: 0.6, ease: "expo.out" }, 0.55);
+        tl.from("#dossier-subtitle", { y: 40, opacity: 0, duration: 0.6, ease: "expo.out" }, 0.65);
+        tl.from("#dossier-stamp", { scale: 1.8, opacity: 0, duration: 0.5, ease: "back.out(2)" }, 0.9);
         """
         return content, anim
 
@@ -616,20 +613,20 @@ class ArgonMotionEngine:
         """
         content = f"<style>{style_extra}</style>" + content
 
-        anim = f"""
-        tl.from("#osint-hud-top", {{ y: -40, opacity: 0, duration: 0.5, ease: "power3.out" }}, 0.1);
-        tl.from("#osint-hud-bot", {{ y: 40, opacity: 0, duration: 0.5, ease: "power3.out" }}, 0.15);
-        tl.from("#osint-title", {{ x: -50, opacity: 0, duration: 0.6, ease: "expo.out" }}, 0.25);
-        tl.from("#osint-subtitle", {{ x: -50, opacity: 0, duration: 0.6, ease: "expo.out" }}, 0.35);
-        tl.from("#osint-screen", {{ scale: 0.95, opacity: 0, duration: 0.7, ease: "power2.out" }}, 0.3);
-        tl.from("#osint-orbit", {{ strokeDashoffset: 1000, duration: 2.2, ease: "power2.inOut" }}, 0.6);
+        anim = """
+        tl.from("#osint-hud-top", { y: -40, opacity: 0, duration: 0.5, ease: "power3.out" }, 0.1);
+        tl.from("#osint-hud-bot", { y: 40, opacity: 0, duration: 0.5, ease: "power3.out" }, 0.15);
+        tl.from("#osint-title", { x: -50, opacity: 0, duration: 0.6, ease: "expo.out" }, 0.25);
+        tl.from("#osint-subtitle", { x: -50, opacity: 0, duration: 0.6, ease: "expo.out" }, 0.35);
+        tl.from("#osint-screen", { scale: 0.95, opacity: 0, duration: 0.7, ease: "power2.out" }, 0.3);
+        tl.from("#osint-orbit", { strokeDashoffset: 1000, duration: 2.2, ease: "power2.inOut" }, 0.6);
         """
         return content, anim
 
     def render_scene_video(
         self,
         config: ArgonDocumentaryConfig,
-        output_path: Optional[Path] = None,
+        output_path: Path | None = None,
         preview_only: bool = False,
     ) -> ArgonRenderResult:
         """Render the Argon scene composition using Playwright Headless Chromium and FFmpeg."""
@@ -749,7 +746,7 @@ class ArgonMotionEngine:
             engine="playwright_argon_hyperframes",
         )
 
-    def render_scene_clip(self, config: ArgonDocumentaryConfig, output_path: Optional[Path] = None) -> Path:
+    def render_scene_clip(self, config: ArgonDocumentaryConfig, output_path: Path | None = None) -> Path:
         """Helper to render scene and mirror directly to data/broll/ for montage assembly."""
         res = self.render_scene_video(config=config, output_path=output_path, preview_only=False)
         mirror_path = self.broll_dir / f"scene_{config.scene_id}.mp4"
@@ -757,6 +754,6 @@ class ArgonMotionEngine:
             import shutil
             shutil.copy2(res.video_path, mirror_path)
             logger.info(f"🔄 Mirrored Argon motion scene {config.scene_id} to {mirror_path}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Could not mirror to broll: {e}")
         return res.video_path

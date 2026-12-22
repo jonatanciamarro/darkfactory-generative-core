@@ -74,7 +74,7 @@ def run_script(
         cmd.append("--dry-run")
     if extra_args:
         cmd.extend(extra_args)
-    res = subprocess.run(cmd)
+    res = subprocess.run(cmd)  # noqa: PLW1510
     return res.returncode == 0
 
 
@@ -98,7 +98,7 @@ def clean_pipeline_cache(max_age_days: int = 7) -> None:
                     else:
                         item.unlink(missing_ok=True)
                     purged_count += 1
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 print(f"Warning purging {item.name}: {e}")
     print(
         f"🧹 Cleaned {purged_count} expired quarantine items (> {max_age_days} days old)."
@@ -113,7 +113,7 @@ def clean_pipeline_cache(max_age_days: int = 7) -> None:
                 if cache_path.is_dir():
                     shutil.rmtree(cache_path, ignore_errors=True)
                     cache_cleaned += 1
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
     print(f"🧹 Cleaned {cache_cleaned} browser cache directories.")
 
@@ -408,7 +408,7 @@ def main() -> None:
                 "render_pilot_video.py",
             ):
                 extra.append("--teaser")
-        if args.allow_procedural_fallback:
+        if args.allow_procedural_fallback:  # noqa: SIM102
             if s in ("google_flow_bot.py", "render_pilot_video.py"):
                 extra.append("--allow-procedural-fallback")
         signature = PipelineCheckpointStore.signature(s, extra, args.dry_run)
@@ -455,7 +455,7 @@ def main() -> None:
                             file=sys.stderr,
                         )
                         sys.exit(1)
-                except Exception as ex:
+                except Exception as ex:  # noqa: BLE001
                     print(f"⚠️ Warning reading story audit: {ex}")
 
     print("\n🎉 ALL STEPS COMPLETED SUCCESSFULLY!")

@@ -15,9 +15,9 @@ from pathlib import Path
 
 # Force UTF-8 on Windows
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("CosyVoiceMaster")
@@ -42,7 +42,7 @@ def get_ffmpeg_binary() -> str:
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
     # Common Windows fallback paths
@@ -67,7 +67,7 @@ def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
         "-f", "null",
         "-"
     ]
-    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
     # Parse duration from ffmpeg output: Duration: 00:00:13.45
     for line in res.stderr.splitlines():
         if "Duration:" in line:
@@ -75,7 +75,7 @@ def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
                 part = line.split("Duration:")[1].split(",")[0].strip()
                 h, m, s = part.split(":")
                 return float(h) * 3600 + float(m) * 60 + float(s)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 break
     return 0.0
 
@@ -90,7 +90,7 @@ def check_is_already_normalized(ffmpeg_bin: str, input_audio: Path) -> bool:
         "-"
     ]
     try:
-        res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+        res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
         for line in res.stderr.splitlines():
             if "Integrated loudness:" in line and "I:" in line:
                 try:
@@ -98,9 +98,9 @@ def check_is_already_normalized(ffmpeg_bin: str, input_audio: Path) -> bool:
                     val = float(part)
                     if -15.5 <= val <= -12.5:
                         return True
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     return False
 
@@ -137,7 +137,7 @@ def apply_broadcast_mastering(ffmpeg_bin: str, input_audio: Path, output_audio: 
     cmd = [c for c in cmd if c is not None]
 
     logger.info(f"Mastering (Natural 1-Semitone Baritone): {input_audio.name} -> {output_audio.name}")
-    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
     if res.returncode != 0:
         logger.error(f"FFmpeg mastering failed: {res.stderr}")
         return False
@@ -259,7 +259,7 @@ def main() -> None:
                 success = True
             else:
                 cmd = [ffmpeg_bin, "-y", "-i", str(chosen_input), "-c:a", "libmp3lame", "-b:a", "320k", "-ar", "44100", str(mastered_out)]
-                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
                 success = (res.returncode == 0)
         else:
             success = apply_broadcast_mastering(ffmpeg_bin, chosen_input, mastered_out)
@@ -291,7 +291,7 @@ def main() -> None:
         "-c", "copy",
         str(full_mastered)
     ]
-    res = subprocess.run(concat_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(concat_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
     if res.returncode != 0:
         logger.error(f"FFmpeg audio concat failed (code {res.returncode}): {res.stderr}")
         raise RuntimeError(f"FFmpeg audio concat failed (code {res.returncode}): {res.stderr}")

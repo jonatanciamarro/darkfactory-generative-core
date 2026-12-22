@@ -17,9 +17,9 @@ import logging
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 logger = logging.getLogger("darkfactory.video.tactical_graphics")
 
@@ -47,7 +47,7 @@ class TacticalGraphicsEngine:
         stamp_text: str = "TOP SECRET // DECLASSIFIED",
         sub_text: str = "ARCHIVE ORDER NO. 49-B // EYES ONLY",
         angle_deg: float = -12.0,
-        stamp_color: Tuple[int, int, int, int] = (204, 34, 34, 215),  # Vermelho carimbo carmesim
+        stamp_color: tuple[int, int, int, int] = (204, 34, 34, 215),  # Vermelho carimbo carmesim
     ) -> Path:
         """
         Gera uma imagem PNG transparente com um carimbo tático militar angulado.
@@ -89,7 +89,7 @@ class TacticalGraphicsEngine:
         coordinates: str = "54°54'57\"N 37°24'42\"E",
         target_name: str = "TARGET: SERPUKHOV-15 MISSILE BUNKER",
         warning_status: str = "DEFCON 2 // EARLY WARNING MISSILE RADAR",
-        color_rgba: Tuple[int, int, int, int] = (0, 240, 255, 175),  # Ciano tático
+        color_rgba: tuple[int, int, int, int] = (0, 240, 255, 175),  # Ciano tático
     ) -> Path:
         """
         Gera um HUD militar com mira de radar, cantoneiras angulares e telemetria.
@@ -183,7 +183,7 @@ class TacticalGraphicsEngine:
         return out_file
 
     @staticmethod
-    def _resolve_ffmpeg_bin(ffmpeg_bin: Optional[str]) -> str:
+    def _resolve_ffmpeg_bin(ffmpeg_bin: str | None) -> str:
         """Resolve explicit FFmpeg path using Windows-aware fallback."""
         if ffmpeg_bin and ffmpeg_bin != "ffmpeg":
             return ffmpeg_bin
@@ -197,8 +197,8 @@ class TacticalGraphicsEngine:
         overlay_png_path: str | Path,
         output_video_path: str | Path,
         start_time_sec: float = 0.0,
-        duration_sec: Optional[float] = None,
-        ffmpeg_bin: Optional[str] = None,
+        duration_sec: float | None = None,
+        ffmpeg_bin: str | None = None,
     ) -> bool:
         """
         Aplica o overlay PNG sobre o vídeo via filtro overlay do FFmpeg.
@@ -240,8 +240,7 @@ class TacticalGraphicsEngine:
         try:
             subprocess.run(
                 cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
@@ -256,8 +255,8 @@ class TacticalGraphicsEngine:
         self,
         fg_hex: str = "#F1F5F9",
         bg_hex: str = "#0A0F18",
-        accent_hex: Optional[str] = "#38BDF8",
-    ) -> Dict[str, Any]:
+        accent_hex: str | None = "#38BDF8",
+    ) -> dict[str, Any]:
         """Run WCAG contrast verification before rasterizing tactical overlays."""
         from src.video.motion_qa import MotionQAInspector
 
@@ -279,11 +278,11 @@ class TacticalGraphicsEngine:
         overlay_video_path: str | Path,
         output_video_path: str | Path,
         start_time_sec: float = 0.0,
-        duration_sec: Optional[float] = None,
+        duration_sec: float | None = None,
         opacity: float = 0.90,
         scale_to_frame: bool = True,
-        colorkey: Optional[str] = None,
-        ffmpeg_bin: Optional[str] = None,
+        colorkey: str | None = None,
+        ffmpeg_bin: str | None = None,
         qa_check: bool = False,
         strict_qa: bool = False,
     ) -> bool:
@@ -335,7 +334,7 @@ class TacticalGraphicsEngine:
                 base_props = probe_video(in_base, ffmpeg_bin=resolved_ffmpeg)
                 if base_props.width > 0 and base_props.height > 0:
                     target_w, target_h = base_props.width, base_props.height
-            except Exception as probe_err:
+            except Exception as probe_err:  # noqa: BLE001
                 logger.debug(f"Could not probe base video dimensions for overlay scale: {probe_err}")
 
             ov_chain += f",scale={target_w}:{target_h}"
@@ -373,8 +372,7 @@ class TacticalGraphicsEngine:
         try:
             subprocess.run(
                 cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",

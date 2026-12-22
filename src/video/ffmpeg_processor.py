@@ -14,14 +14,14 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("FFmpegProcessor")
@@ -36,7 +36,7 @@ class VideoProperties:
     duration_seconds: float
     fps: float
     video_codec: str
-    audio_codec: Optional[str]
+    audio_codec: str | None
     has_audio: bool
     bitrate_kbps: int
     filesize_bytes: int
@@ -66,7 +66,7 @@ def get_ffmpeg_binary() -> str:
         exe = imageio_ffmpeg.get_ffmpeg_exe()
         if exe and os.path.isfile(exe):
             return exe
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     for candidate in [
         r"C:\ffmpeg\bin\ffmpeg.exe",
@@ -111,8 +111,7 @@ def probe_video(video_path: Path | str) -> VideoProperties:
     try:
         res = subprocess.run(
             ffprobe_cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
             check=True,
             timeout=15.0
@@ -122,8 +121,8 @@ def probe_video(video_path: Path | str) -> VideoProperties:
         logger.error(f"Failed to probe video {path}: {e}")
         raise RuntimeError(f"Error probing video {path}: {e}") from e
 
-    video_stream: Optional[Dict[str, Any]] = None
-    audio_stream: Optional[Dict[str, Any]] = None
+    video_stream: dict[str, Any] | None = None
+    audio_stream: dict[str, Any] | None = None
 
     for stream in info.get("streams", []):
         codec_type = stream.get("codec_type")
@@ -146,21 +145,21 @@ def probe_video(video_path: Path | str) -> VideoProperties:
             fps = float(num) / float(den) if float(den) != 0 else 30.0
         else:
             fps = float(r_frame_rate)
-    except Exception:
+    except Exception:  # noqa: BLE001
         fps = 30.0
 
     # Duration parsing
     duration_str = info.get("format", {}).get("duration") or video_stream.get("duration", "0")
     try:
         duration_sec = float(duration_str)
-    except Exception:
+    except Exception:  # noqa: BLE001
         duration_sec = 0.0
 
     filesize = path.stat().st_size
     bitrate_str = info.get("format", {}).get("bit_rate", "0")
     try:
         bitrate_kbps = int(int(bitrate_str) / 1000)
-    except Exception:
+    except Exception:  # noqa: BLE001
         bitrate_kbps = 0
 
     video_codec = video_stream.get("codec_name", "unknown")
@@ -218,7 +217,7 @@ def extract_poster_frame(
         str(out_path)
     ]
 
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20.0)
+    res = subprocess.run(cmd, capture_output=True, timeout=20.0)  # noqa: PLW1510
     if res.returncode != 0:
         logger.error(f"FFmpeg poster extraction failed: {res.stderr.decode('utf-8', errors='ignore')}")
         raise RuntimeError(f"Failed to extract poster frame from {in_path}")
@@ -270,7 +269,7 @@ def transcode_to_h264_master(
     cmd.append(str(temp_out))
 
     logger.info(f"Transcoding video to H.264 Master: {in_path.name} -> {out_path.name}")
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300.0)
+    res = subprocess.run(cmd, capture_output=True, timeout=300.0)  # noqa: PLW1510
     if res.returncode != 0:
         if temp_out.exists():
             temp_out.unlink()
@@ -310,7 +309,7 @@ def transcode_to_prores_master(
     ]
 
     logger.info(f"Transcoding video to Apple ProRes 422 HQ: {in_path.name} -> {out_path.name}")
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600.0)
+    res = subprocess.run(cmd, capture_output=True, timeout=600.0)  # noqa: PLW1510
     if res.returncode != 0:
         if temp_out.exists():
             temp_out.unlink()
@@ -374,7 +373,7 @@ def create_seamless_loop(
     ]
 
     logger.info(f"Generating Seamless Loop ({crossfade_sec}s fade): {in_path.name}")
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180.0)
+    res = subprocess.run(cmd, capture_output=True, timeout=180.0)  # noqa: PLW1510
     if res.returncode != 0:
         if temp_out.exists():
             temp_out.unlink()
@@ -427,7 +426,7 @@ def time_stretch_audio_complex_pro(
     cmd = [c for c in cmd if c is not None]
 
     logger.info(f"Applying Complex Pro Voice Warp (tempo={tempo:.2f}, pitch={pitch:.2f}): {in_path.name}")
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120.0)
+    res = subprocess.run(cmd, capture_output=True, timeout=120.0)  # noqa: PLW1510
     if res.returncode != 0:
         if temp_out.exists():
             temp_out.unlink()
@@ -443,9 +442,10 @@ def time_stretch_audio_complex_pro(
 def decode_audio_pcm_mono(
     audio_path: Path | str,
     target_sr: int = 16000,
-) -> Tuple[Any, int]:
+) -> tuple[Any, int]:
     """Decode WAV/MP3/FLAC/AAC audio to normalized mono float32 PCM samples."""
     import wave
+
     import numpy as np
 
     src = Path(audio_path).resolve()
@@ -486,7 +486,7 @@ def decode_audio_pcm_mono(
         "-f", "s16le",
         "-",
     ]
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60.0)
+    res = subprocess.run(cmd, capture_output=True, timeout=60.0)  # noqa: PLW1510
     if res.returncode != 0 or not res.stdout:
         err_msg = res.stderr.decode("utf-8", errors="replace")[:300]
         raise RuntimeError(f"FFmpeg PCM decode failed for {src.name}: {err_msg}")
@@ -496,7 +496,7 @@ def decode_audio_pcm_mono(
 
 def probe_audio_duration(
     audio_path: Path | str,
-    fallback_word_count: Optional[int] = None,
+    fallback_word_count: int | None = None,
 ) -> float:
     """Measure exact duration in seconds via WAV header, ffprobe, or explicit word fallback."""
     import wave
@@ -520,7 +520,7 @@ def probe_audio_duration(
                 "-of", "default=noprint_wrappers=1:nokey=1",
                 str(src),
             ]
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10.0)
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=10.0)  # noqa: PLW1510
             if res.returncode == 0 and res.stdout.strip():
                 val = float(res.stdout.strip())
                 if val > 0:

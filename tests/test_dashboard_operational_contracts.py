@@ -14,7 +14,6 @@ from pydantic import ValidationError
 
 from src.dashboard import readers, schemas
 
-
 # ---------------------------------------------------------------------------
 # 1. DTO invariants
 # ---------------------------------------------------------------------------

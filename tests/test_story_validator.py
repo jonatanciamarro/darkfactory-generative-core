@@ -1,6 +1,6 @@
 """Unit tests for DarkFactory Story & Retention Validator."""
 
-from src.video.story_validator import DarkFactoryStoryValidator, DarkFactoryAuditReport
+from src.video.story_validator import DarkFactoryAuditReport, DarkFactoryStoryValidator
 
 
 def test_story_validator_with_cold_war_manifest():

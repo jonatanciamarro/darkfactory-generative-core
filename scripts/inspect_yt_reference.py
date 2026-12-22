@@ -1,5 +1,5 @@
-import urllib.request
 import re
+import urllib.request
 
 url = "https://www.youtube.com/watch?v=E-2U8oqZr4M"
 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
@@ -18,5 +18,5 @@ try:
     
     keywords_m = re.search(r'"keywords":(\[[^\]]+\])', html)
     print("KEYWORDS:", keywords_m.group(1)[:300] if keywords_m else "N/A")
-except Exception as e:
+except Exception as e:  # noqa: BLE001
     print("ERROR:", e)

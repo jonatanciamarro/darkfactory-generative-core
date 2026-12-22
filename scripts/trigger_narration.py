@@ -1,6 +1,7 @@
-import requests
 import json
 import time
+
+import requests
 
 payload = {
     "script": "At 12:15 AM on September 26, 1983, a red siren illuminated a top-secret Soviet bunker outside Moscow. The radar screens confirmed what every officer dreaded: five American nuclear warheads were already in the air.",
@@ -16,7 +17,7 @@ try:
     print(f"Status: {resp.status_code} ({dur:.1f}s)")
     try:
         print("Resposta:", json.dumps(resp.json(), indent=2, ensure_ascii=False))
-    except Exception:
+    except Exception:  # noqa: BLE001
         print("Resposta texto:", resp.text)
-except Exception as e:
+except Exception as e:  # noqa: BLE001
     print(f"Erro na requisição: {e}")

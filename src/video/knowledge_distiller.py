@@ -18,13 +18,14 @@ src/video/knowledge/*.json
 """
 
 from __future__ import annotations
+
 import json
 import logging
 import os
-import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 try:
@@ -91,13 +92,13 @@ class DistilledBookSummary:
     book_id: str
     filename: str
     title: str
-    authors: List[str]
+    authors: list[str]
     core_domain: str
     total_pages: int
-    executive_principles: List[str]
-    quantitative_rules: Dict[str, Any]
-    checklists: List[str]
-    anti_patterns: List[str]
+    executive_principles: list[str]
+    quantitative_rules: dict[str, Any]
+    checklists: list[str]
+    anti_patterns: list[str]
     darkfactory_application: str
 
 
@@ -105,7 +106,7 @@ class MasterKnowledgeDistiller:
     """Motor de extração, estruturação e consulta do conhecimento dos livros."""
 
     def __init__(
-        self, books_dir: Optional[Path] = None, output_dir: Optional[Path] = None
+        self, books_dir: Path | None = None, output_dir: Path | None = None
     ) -> None:
         self.books_dir = Path(books_dir) if books_dir else DEFAULT_BOOKS_DIR
         self.output_dir = Path(output_dir) if output_dir else KNOWLEDGE_STORE_DIR
@@ -116,7 +117,7 @@ class MasterKnowledgeDistiller:
         if not self.books_dir.exists():
             logger.warning(f"Diretório de livros não encontrado: {self.books_dir}")
             return []
-        pdf_files = sorted(list(self.books_dir.glob("*.pdf")))
+        pdf_files = sorted(self.books_dir.glob("*.pdf"))
         results = []
         for pdf in pdf_files:
             try:
@@ -139,16 +140,16 @@ class MasterKnowledgeDistiller:
                         path=str(pdf),
                     )
                 )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.error(f"Erro ao ler PDF {pdf.name}: {e}")
         return results
 
-    def distill_all_and_save(self) -> Dict[str, Path]:
+    def distill_all_and_save(self) -> dict[str, Path]:
         """
         Processa todos os livros fundamentais e gera os artefatos JSON canônicos
         com as regras quantitativas, heurísticas de montagem e checklists de IA.
         """
-        generated_files: Dict[str, Path] = {}
+        generated_files: dict[str, Path] = {}
         murch_data = self._build_murch_knowledge()
         p1 = self._save_json("walter_murch_editing.json", murch_data)
         generated_files["walter_murch"] = p1
@@ -187,7 +188,7 @@ class MasterKnowledgeDistiller:
         )
         return generated_files
 
-    def _save_json(self, filename: str, data: Dict[str, Any]) -> Path:
+    def _save_json(self, filename: str, data: dict[str, Any]) -> Path:
         target_path = self.output_dir / filename
         tmp_path = self.output_dir / f".tmp.{os.getpid()}.{filename}"
         with open(tmp_path, "w", encoding="utf-8") as f:
@@ -195,7 +196,7 @@ class MasterKnowledgeDistiller:
         tmp_path.replace(target_path)
         return target_path
 
-    def _build_murch_knowledge(self) -> Dict[str, Any]:
+    def _build_murch_knowledge(self) -> dict[str, Any]:
         """Walter Murch: In the Blink of an Eye & Suddenly Something Clicked."""
         return {
             "source_books": [
@@ -252,7 +253,7 @@ class MasterKnowledgeDistiller:
             },
         }
 
-    def _build_mrbeast_knowledge(self) -> Dict[str, Any]:
+    def _build_mrbeast_knowledge(self) -> dict[str, Any]:
         """MrBeast: How To Succeed At MrBeast Production (Manual Interno Confidencial)."""
         return {
             "source_books": [
@@ -305,7 +306,7 @@ class MasterKnowledgeDistiller:
             },
         }
 
-    def _build_cron_knowledge(self) -> Dict[str, Any]:
+    def _build_cron_knowledge(self) -> dict[str, Any]:
         """Lisa Cron: Wired for Story (The Writer's Guide to Using Brain Science to Hook Readers)."""
         return {
             "source_books": [
@@ -339,7 +340,7 @@ class MasterKnowledgeDistiller:
             },
         }
 
-    def _build_virality_knowledge(self) -> Dict[str, Any]:
+    def _build_virality_knowledge(self) -> dict[str, Any]:
         """Jonah Berger (Contagious), Brendan Kane (Going Viral / Hook Point), Derek Thompson (Hit Makers)."""
         return {
             "source_books": [
@@ -377,7 +378,7 @@ class MasterKnowledgeDistiller:
             },
         }
 
-    def _build_growth_knowledge(self) -> Dict[str, Any]:
+    def _build_growth_knowledge(self) -> dict[str, Any]:
         """Derral Eves (The YouTube Formula), Alex Hormozi (100M Leads), GaryVee (Day Trading Attention)."""
         return {
             "source_books": [

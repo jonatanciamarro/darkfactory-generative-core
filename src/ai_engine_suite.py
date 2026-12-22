@@ -20,18 +20,17 @@ import json
 import logging
 import os
 import sys
-import time
 from enum import Enum
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
 # Force UTF-8 on Windows stdout/stderr (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -169,7 +168,7 @@ class EngineSuiteReport(_FrozenDTO):
 class DarkFactoryAITester:
     """Orchestrator for testing and diagnosing all 6 generative engines."""
 
-    def __init__(self, output_dir: Optional[Path] = None, dry_run: bool = False):
+    def __init__(self, output_dir: Path | None = None, dry_run: bool = False):
         self.output_dir = output_dir or TEST_OUTPUT_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.dry_run = dry_run or os.getenv("DARKFACTORY_DRY_RUN", "0") == "1"
@@ -268,7 +267,7 @@ class DarkFactoryAITester:
                 output_file=str(out_video) if success else None,
                 prompt=sample_prompt,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"Flow Video live test error: {exc}. Falling back to dry-run metadata.")
             return FlowVideoResult(engine="google_flow_video", status=EngineStatus.ERROR, error=str(exc))
 
@@ -291,11 +290,12 @@ class DarkFactoryAITester:
 
         if flow_video.exists() and flow_video.stat().st_size > 50000:
             try:
-                from src.music_flow_bot import get_ffmpeg_binary
                 import subprocess
+
+                from src.music_flow_bot import get_ffmpeg_binary
                 ffmpeg_bin = get_ffmpeg_binary()
                 cmd = [ffmpeg_bin, "-y", "-ss", "00:00:02", "-i", str(flow_video), "-vframes", "1", str(out_img)]
-                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
                 if res.returncode == 0 and out_img.exists() and out_img.stat().st_size > 1000:
                     logger.info(f"✅ Extracted authentic 70mm still from Google Flow render: {out_img.name} ({out_img.stat().st_size} bytes)")
                     return FlowImageResult(
@@ -307,7 +307,7 @@ class DarkFactoryAITester:
                         resolution="1280x720 (Kodak Vision3 500T 70mm)",
                         size_bytes=out_img.stat().st_size,
                     )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not extract frame via ffmpeg: {e}")
 
         if out_img.exists() and out_img.stat().st_size > 50000:
@@ -330,7 +330,7 @@ class DarkFactoryAITester:
                 d.text((40, 40), "DarkFactory - Google Flow Imagen 3 [TEST]", fill=(200, 220, 240))
                 d.text((40, 80), prompt[:80] + "...", fill=(140, 160, 180))
                 img.save(out_img)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 out_img.write_bytes(b"DUMMY_PNG_IMAGE_BYTES")
             return FlowImageResult(
                 engine="google_flow_image",
@@ -366,7 +366,7 @@ class DarkFactoryAITester:
                 generate_free_cinematic_ost(wav_temp, duration=10.0)
                 if wav_temp.exists():
                     out_music = wav_temp
-            except Exception:
+            except Exception:  # noqa: BLE001
                 out_music.write_bytes(b"DUMMY_MP3_MUSIC_BYTES")
             return FlowMusicResult(
                 engine="google_flow_music",
@@ -386,7 +386,7 @@ class DarkFactoryAITester:
                 status=EngineStatus.SUCCESS if res else EngineStatus.FAILED,
                 output_file=str(res),
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return FlowMusicResult(engine="google_flow_music", status=EngineStatus.ERROR, error=str(exc))
 
     # 4. RunningHub MiniMax H3 Video Test
@@ -419,7 +419,7 @@ class DarkFactoryAITester:
             return MiniMaxVideoResult(
                 engine="runninghub_minimax_h3", status=EngineStatus.SUCCESS, result=res
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return MiniMaxVideoResult(
                 engine="runninghub_minimax_h3", status=EngineStatus.ERROR, error=str(exc)
             )
@@ -452,7 +452,7 @@ class DarkFactoryAITester:
             return MiniMaxMusicResult(
                 engine="runninghub_minimax_music", status=EngineStatus.SUCCESS, result=res
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return MiniMaxMusicResult(
                 engine="runninghub_minimax_music", status=EngineStatus.ERROR, error=str(exc)
             )
@@ -474,7 +474,7 @@ class DarkFactoryAITester:
                 success = router.synthesize_speech(script, out_audio, voice="bm_george", speed=0.98)
                 if not success:
                     out_audio.write_bytes(b"DUMMY_WAV_COSYVOICE_BYTES")
-            except Exception:
+            except Exception:  # noqa: BLE001
                 out_audio.write_bytes(b"DUMMY_WAV_COSYVOICE_BYTES")
             return CosyVoiceResult(
                 engine="runninghub_cosyvoice",
@@ -492,7 +492,7 @@ class DarkFactoryAITester:
             return CosyVoiceResult(
                 engine="runninghub_cosyvoice", status=EngineStatus.SUCCESS, result=res
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return CosyVoiceResult(
                 engine="runninghub_cosyvoice", status=EngineStatus.ERROR, error=str(exc)
             )
@@ -521,7 +521,7 @@ class DarkFactoryAITester:
                 duration_sec=res.duration_sec,
                 placement_type="timestamp-accurate (narrative event driven)",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return FoleyResult(engine="foley_sfx_library", status=EngineStatus.ERROR, error=str(exc))
 
     def run_all(self) -> EngineSuiteReport:

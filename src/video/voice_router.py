@@ -19,16 +19,16 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Literal, Optional
+from typing import Literal
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict
 
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 load_dotenv()
 logger = logging.getLogger("VoiceRouter")
@@ -101,7 +101,7 @@ class NarratorLock:
     engine: str
     voice_id: str
     created_at: str = field(default_factory=lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ"))
-    scenes_completed: List[str] = field(default_factory=list)
+    scenes_completed: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -117,7 +117,7 @@ class RoutedNarrationResult:
     engine_used: str
     voice_used: str
     is_gold_standard: bool
-    subtitles_path: Optional[Path] = None
+    subtitles_path: Path | None = None
     word_timings: tuple[WordTimingDTO, ...] = field(default_factory=tuple)
     word_triggers: tuple[WordTriggerDTO, ...] = field(default_factory=tuple)
     metadata: NarrationMetadata = field(default_factory=NarrationMetadata)
@@ -128,8 +128,8 @@ class MasterVoiceRouter:
 
     def __init__(
         self,
-        locks_persistence_path: Optional[Path | str] = None,
-        output_dir: Optional[Path | str] = None,
+        locks_persistence_path: Path | str | None = None,
+        output_dir: Path | str | None = None,
     ) -> None:
         base_dir = Path(__file__).resolve().parent.parent.parent
         self.output_dir = (
@@ -144,9 +144,9 @@ class MasterVoiceRouter:
             else base_dir / "data" / "processed" / "narrator_locks.json"
         )
         self.persistence_path.parent.mkdir(parents=True, exist_ok=True)
-        self._locks: Dict[str, NarratorLock] = self._load_locks()
+        self._locks: dict[str, NarratorLock] = self._load_locks()
 
-    def _load_locks(self) -> Dict[str, NarratorLock]:
+    def _load_locks(self) -> dict[str, NarratorLock]:
         """Load persisted video narrator locks."""
         if not self.persistence_path.exists():
             return {}
@@ -156,7 +156,7 @@ class MasterVoiceRouter:
                 return {
                     vid: NarratorLock(**lock_dict) for vid, lock_dict in data.items()
                 }
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Failed to read narrator locks: {e}")
             return {}
 
@@ -170,12 +170,12 @@ class MasterVoiceRouter:
             with open(tmp_file, "w", encoding="utf-8") as f:
                 json.dump(serialized, f, indent=2, ensure_ascii=False)
             tmp_file.replace(self.persistence_path)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             if tmp_file.exists():
                 tmp_file.unlink()
             logger.error(f"Failed to save narrator locks: {e}")
 
-    def get_lock(self, video_id: str) -> Optional[NarratorLock]:
+    def get_lock(self, video_id: str) -> NarratorLock | None:
         """Retrieve existing narrator lock for a video project."""
         return self._locks.get(video_id)
 
@@ -203,7 +203,7 @@ class MasterVoiceRouter:
         script: str,
         emotion: str = "Speak with controlled urgency and rising dread, deep baritone documentary tone.",
         speed: float = 1.0,
-        preferred_engine: Optional[str] = None,
+        preferred_engine: str | None = None,
         force_reassign_all: bool = False,
     ) -> RoutedNarrationResult:
         """Synthesize audio for a scene respecting the video's locked narrator.
@@ -239,7 +239,7 @@ class MasterVoiceRouter:
         if preferred_engine and preferred_engine in candidates:
             candidates.remove(preferred_engine)
             candidates.insert(0, preferred_engine)
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
         for candidate_engine in candidates:
             try:
                 result = self._attempt_engine(
@@ -258,7 +258,7 @@ class MasterVoiceRouter:
                 lock.scenes_completed.append(scene_id)
                 self._save_locks()
                 return result
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(
                     f"Tier {candidate_engine} failed for video '{video_id}' scene '{scene_id}': {e}. Proceeding to next fallback..."
                 )
@@ -306,7 +306,7 @@ class MasterVoiceRouter:
         emotion: str,
         speed: float,
         engine: str,
-        explicit_voice: Optional[str] = None,
+        explicit_voice: str | None = None,
     ) -> RoutedNarrationResult:
         """Synthesize using a single candidate engine."""
         timestamp = time.strftime("%Y%m%d_%H%M%S")
@@ -427,7 +427,7 @@ class MasterVoiceRouter:
 
     @staticmethod
     def _align_audio_output(
-        audio_path: Path, script: str, existing_srt: Optional[Path] = None
+        audio_path: Path, script: str, existing_srt: Path | None = None
     ) -> AlignmentResult:
         """Probe actual duration and derive word-level timings + triggers safely."""
         from src.video.ffmpeg_processor import probe_audio_duration
@@ -464,7 +464,7 @@ class MasterVoiceRouter:
                 ),
                 backend_used=aligned.backend_used,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning("Voice alignment fallback for %s: %s", audio_path.name, exc)
             return AlignmentResult(
                 duration_sec=probe_audio_duration(

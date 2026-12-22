@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for DarkFactory Kokoro-82M TTS Local Fallback Engine."""
-import json
 import sys
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 # ADR-01: Windows UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):

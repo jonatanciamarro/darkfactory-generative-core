@@ -9,8 +9,8 @@ from __future__ import annotations
 import pytest
 
 from src.video.youtube_booster import (
-    ChaptersAudit,
     ChapterEntry,
+    ChaptersAudit,
     CodecReadinessAudit,
     OutroAudit,
     RetentionAudit,

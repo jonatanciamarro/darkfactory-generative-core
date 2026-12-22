@@ -17,14 +17,13 @@ Motor de engenharia cromática, psicologia das cores e semiótica cinematográfi
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
 
 logger = logging.getLogger("darkfactory.video.color_psychology")
 
@@ -54,7 +53,7 @@ class ColorSwatch:
     """Definição de uma cor na paleta."""
     name: str
     hex_code: str
-    rgb: Tuple[int, int, int]
+    rgb: tuple[int, int, int]
     role: str  # 'dominant_60', 'secondary_30', 'accent_10'
     psychological_meaning: str
 
@@ -83,7 +82,7 @@ class CinematicPalette:
         )
 
 
-PALETTE_REGISTRY: Dict[ColorPsychologyArchetype, CinematicPalette] = {
+PALETTE_REGISTRY: dict[ColorPsychologyArchetype, CinematicPalette] = {
     ColorPsychologyArchetype.COLD_WAR_PARANOIA: CinematicPalette(
         id="cold_war_paranoia",
         name="Cold War Bunker Paranoia",
@@ -302,7 +301,7 @@ class ColorDistributionAudit:
     dominant_color_hex: str
     secondary_color_hex: str
     accent_color_hex: str
-    annotated_palette_card_path: Optional[str] = None
+    annotated_palette_card_path: str | None = None
 
 
 class ColorPsychologyEngine:
@@ -318,7 +317,7 @@ class ColorPsychologyEngine:
             logger.warning(f"Paleta '{archetype}' desconhecida. Usando 'cold_war_paranoia'.")
             return PALETTE_REGISTRY[ColorPsychologyArchetype.COLD_WAR_PARANOIA]
 
-    def list_palettes(self) -> List[Dict[str, Any]]:
+    def list_palettes(self) -> list[dict[str, Any]]:
         """Lista todas as paletas cinematográficas disponíveis."""
         return [
             {
@@ -462,7 +461,7 @@ class ColorPsychologyEngine:
         # Larguras das 3 faixas cromáticas
         w_dom = int(w * (dom_pct / 100.0))
         w_sec = int(w * (sec_pct / 100.0))
-        w_acc = w - (w_dom + w_sec)
+        w - (w_dom + w_sec)
 
         # Desenha as 3 faixas proporcionais no topo do banner (altura 30px)
         # Nota: cv_bgr usa BGR, então convertemos RGB -> BGR

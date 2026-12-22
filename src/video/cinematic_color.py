@@ -14,7 +14,7 @@ import subprocess
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger("darkfactory.video.cinematic_color")
 
@@ -46,7 +46,7 @@ class LookSpecification:
     recommended_grain: float  # 0.0 a 1.0
 
 
-LOOK_REGISTRY: Dict[FilmLookProfile, LookSpecification] = {
+LOOK_REGISTRY: dict[FilmLookProfile, LookSpecification] = {
     FilmLookProfile.KODAK_2383: LookSpecification(
         id="kodak_2383",
         name="Kodak Vision3 / 2383 Print Look",
@@ -151,7 +151,7 @@ class CinematicColorGrader:
             logger.warning(f"Perfil '{profile}' desconhecido. Utilizando 'kodak_2383' como fallback.")
             return LOOK_REGISTRY[FilmLookProfile.KODAK_2383]
 
-    def list_profiles(self) -> List[Dict[str, Any]]:
+    def list_profiles(self) -> list[dict[str, Any]]:
         """Retorna metadados de todos os perfis disponíveis."""
         return [
             {
@@ -168,16 +168,16 @@ class CinematicColorGrader:
         self,
         profile: str | FilmLookProfile,
         film_grain: bool = True,
-        grain_strength: Optional[float] = None,
+        grain_strength: float | None = None,
         letterbox_239: bool = False,
-        custom_lut_path: Optional[str | Path] = None,
+        custom_lut_path: str | Path | None = None,
     ) -> str:
         """
         Gera a string de filtros complexos (filter_complex) do FFmpeg.
         Combina curva paramétrica, balanceamento de cor, grão de película e matte 2.39:1.
         """
         spec = self.get_profile(profile)
-        filters: List[str] = []
+        filters: list[str] = []
 
         # 1. Se houver LUT 3D externa fornecida (.cube), aplica prioritariamente
         if custom_lut_path and Path(custom_lut_path).exists():
@@ -233,9 +233,9 @@ class CinematicColorGrader:
         output_path: str | Path,
         profile: str | FilmLookProfile = FilmLookProfile.KODAK_2383,
         film_grain: bool = True,
-        grain_strength: Optional[float] = None,
+        grain_strength: float | None = None,
         letterbox_239: bool = False,
-        custom_lut_path: Optional[str | Path] = None,
+        custom_lut_path: str | Path | None = None,
     ) -> bool:
         """
         Executa a aplicação do color grading no arquivo de vídeo com aceleração libx264.
@@ -271,7 +271,7 @@ class CinematicColorGrader:
 
         logger.info(f"Aplicando Look '{profile}' no vídeo: {in_file.name} ➔ {out_file.name}")
         try:
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+            subprocess.run(cmd, capture_output=True, text=True, check=True)
             return out_file.exists() and out_file.stat().st_size > 0
         except subprocess.CalledProcessError as e:
             logger.error(f"Erro ao aplicar grading FFmpeg: {e.stderr}")

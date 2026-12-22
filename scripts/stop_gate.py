@@ -9,7 +9,6 @@ import os
 import subprocess
 import sys
 
-
 # Reasons where we should NOT force continuation
 TERMINAL_REASONS = {
     "USER_CANCELED",
@@ -37,7 +36,7 @@ def main() -> None:
             print(json.dumps({"decision": "stop"}))
             return
         payload = json.loads(raw_input)
-    except (json.JSONDecodeError, Exception):
+    except (json.JSONDecodeError, Exception):  # noqa: BLE001
         print(json.dumps({"decision": "stop"}))
         return
 
@@ -66,7 +65,7 @@ def main() -> None:
     project_root = find_project_root()
     if execution_num < 3:
         try:
-            status_proc = subprocess.run(
+            status_proc = subprocess.run(  # noqa: PLW1510
                 ["git", "status", "--porcelain"],
                 cwd=project_root,
                 capture_output=True,
@@ -75,7 +74,7 @@ def main() -> None:
             )
             has_uncommitted = bool(status_proc.stdout and status_proc.stdout.strip())
 
-            cherry_proc = subprocess.run(
+            cherry_proc = subprocess.run(  # noqa: PLW1510
                 ["git", "cherry", "-v", "origin/main"],
                 cwd=project_root,
                 capture_output=True,
@@ -97,7 +96,7 @@ def main() -> None:
                 )
                 print(json.dumps({"decision": "continue", "reason": reason}))
                 return
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
     # Normal completion — allow stop

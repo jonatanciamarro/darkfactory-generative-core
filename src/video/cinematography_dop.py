@@ -19,16 +19,13 @@ Incorpora:
 from __future__ import annotations
 
 import logging
-import math
 import subprocess
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
 
 logger = logging.getLogger("darkfactory.video.cinematography_dop")
 
@@ -76,7 +73,7 @@ class LensSpecification:
     dop_aesthetic_notes: str
 
 
-LENS_CATALOG: Dict[LensOpticsType, LensSpecification] = {
+LENS_CATALOG: dict[LensOpticsType, LensSpecification] = {
     LensOpticsType.ANAMORPHIC_PANAVISION: LensSpecification(
         model_name="Panavision C-Series 40mm Anamorphic",
         focal_length_mm=40,
@@ -203,7 +200,7 @@ class KeyframeCompositionAudit:
     chiaroscuro_contrast_ratio: float  # Ex: 8.4:1
     warm_cold_kelvin_bias: str    # 'warm_dominant', 'cold_dominant', 'balanced_split'
     visual_balance_horizontal: float  # -1.0 (esquerda) a +1.0 (direita)
-    annotated_guide_path: Optional[str] = None
+    annotated_guide_path: str | None = None
 
 
 class CinematographyEngine:
@@ -245,7 +242,7 @@ class CinematographyEngine:
         video_path: str | Path,
         output_dir: str | Path,
         ffmpeg_bin: str = "ffmpeg",
-    ) -> List[Path]:
+    ) -> list[Path]:
         """
         Extrai keyframes cinematográficos estratégicos de um vídeo:
         - Keyframe 1: Abertura (t = 0.5s)
@@ -270,7 +267,7 @@ class CinematographyEngine:
             ("t_closing", max(0.6, dur - 0.5)),
         ]
 
-        extracted: List[Path] = []
+        extracted: list[Path] = []
         for tag, timestamp in sample_times:
             out_img = out_folder / f"{in_vid.stem}_{tag}.jpg"
             cmd = [
@@ -283,10 +280,10 @@ class CinematographyEngine:
                 str(out_img),
             ]
             try:
-                subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+                subprocess.run(cmd, capture_output=True, check=True)
                 if out_img.exists() and out_img.stat().st_size > 0:
                     extracted.append(out_img)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Falha ao extrair keyframe {tag} em {timestamp:.2f}s: {e}")
 
         logger.info(f"Extraídos {len(extracted)} keyframes cinematográficos para {in_vid.name}")
@@ -438,7 +435,7 @@ class CinematographyEngine:
             str(video_file),
         ]
         try:
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+            res = subprocess.run(cmd, capture_output=True, text=True, check=True)
             return float(res.stdout.strip())
-        except Exception:
+        except Exception:  # noqa: BLE001
             return 10.0

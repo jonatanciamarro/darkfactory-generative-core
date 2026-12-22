@@ -1,13 +1,14 @@
 """Unit tests for Google Flow Scene Inspector (Shift-Left TDD)."""
-import pytest
 from pathlib import Path
+
 from src.video.flow_inspector import (
-    FlowShotType,
-    FlowSceneStatus,
-    FlowSceneItemDTO,
     FlowInspectionReportDTO,
+    FlowSceneItemDTO,
+    FlowSceneStatus,
+    FlowShotType,
     GoogleFlowInspector,
 )
+
 
 def test_flow_scene_item_dto_creation():
     item = FlowSceneItemDTO(

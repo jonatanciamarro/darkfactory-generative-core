@@ -19,7 +19,7 @@ def main() -> None:
             print(json.dumps({}))
             return
         payload = json.loads(raw_input)
-    except (json.JSONDecodeError, Exception):
+    except (json.JSONDecodeError, Exception):  # noqa: BLE001
         print(json.dumps({}))
         return
 

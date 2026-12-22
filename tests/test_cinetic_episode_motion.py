@@ -12,12 +12,10 @@ inspired by Felipe Borges (Felpborges/claude-video) and Cinetic:
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -28,10 +26,10 @@ import numpy as np
 import pytest
 
 from src.video.cinetic_episode_motion import (
+    INK_STAGE_PALETTE,
     CineticEpisodeMotionEngine,
     CineticSceneConfig,
     extract_kinetic_statement,
-    INK_STAGE_PALETTE,
 )
 
 
