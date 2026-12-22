@@ -35,6 +35,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r "$RUNNER_TEMP/requirements-ci.txt" -r requirements-dev.txt
 
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+
       - name: Install FFmpeg (system media tooling)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
