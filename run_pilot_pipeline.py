@@ -19,7 +19,10 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
+
+from src.pipeline_checkpoints import PipelineCheckpointStore
 
 # Force UTF-8 on Windows
 if hasattr(sys.stdout, "reconfigure"):
@@ -29,6 +32,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 SRC_DIR = PROJECT_ROOT / "src"
+CHECKPOINT_PATH = PROJECT_ROOT / "data" / "pipeline_state" / "checkpoints.json"
 
 
 def _resolve_python_executable(project_root: Path) -> str:
@@ -183,12 +187,27 @@ def main() -> None:
         action="store_true",
         help="Purge quarantine artifacts older than 7 days and clear browser cache",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip steps already completed with the same inputs (IMP-0015 checkpoints)",
+    )
+    parser.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Clear pipeline checkpoints before running",
+    )
     args = parser.parse_args()
 
     if args.clean_cache:
         clean_pipeline_cache()
         if not args.step and not args.phase:
             sys.exit(0)
+
+    checkpoint_store = PipelineCheckpointStore(CHECKPOINT_PATH)
+    if args.fresh:
+        checkpoint_store.reset()
+        print(f"[CHECKPOINTS] Cleared: {CHECKPOINT_PATH}")
 
     print("\n" + "=" * 65)
     print("🏛️ DARKFACTORY CANONICAL PRODUCTION STANDARDS (v2.0)")
@@ -392,7 +411,18 @@ def main() -> None:
         if args.allow_procedural_fallback:
             if s in ("google_flow_bot.py", "render_pilot_video.py"):
                 extra.append("--allow-procedural-fallback")
+        signature = PipelineCheckpointStore.signature(s, extra, args.dry_run)
+        if args.resume and checkpoint_store.is_completed(s, signature):
+            print(f"[RESUME] Step already completed, skipping: {s}")
+            continue
+
+        step_started = time.perf_counter()
         success = run_script(s, dry_run=args.dry_run, extra_args=extra)
+        step_duration = time.perf_counter() - step_started
+        if success:
+            checkpoint_store.mark_completed(s, signature, step_duration)
+        else:
+            checkpoint_store.mark_failed(s, signature, f"{s} exited non-zero")
         if not success:
             print(f"\n❌ Pipeline failed at step: {s}", file=sys.stderr)
             sys.exit(1)
