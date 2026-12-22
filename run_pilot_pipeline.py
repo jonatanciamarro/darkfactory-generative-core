@@ -14,6 +14,7 @@ One-click command center to produce the pilot documentary:
   - Step 9: YouTube Compliance QC
   - Step 10: YouTube Algorithm Booster
 """
+
 import argparse
 import json
 import subprocess
@@ -29,12 +30,23 @@ if hasattr(sys.stderr, "reconfigure"):
 PROJECT_ROOT = Path(__file__).resolve().parent
 SRC_DIR = PROJECT_ROOT / "src"
 
-# Auto-resolve virtual environment Python if available
-_venv_python = PROJECT_ROOT / "venv" / "Scripts" / "python.exe"
-if _venv_python.exists():
-    PYTHON_EXE = str(_venv_python)
-else:
-    PYTHON_EXE = sys.executable
+
+def _resolve_python_executable(project_root: Path) -> str:
+    """Resolve the project virtualenv interpreter across platforms, else the current one."""
+    candidates = (
+        project_root / ".venv" / "Scripts" / "python.exe",
+        project_root / ".venv" / "bin" / "python",
+        project_root / "venv" / "Scripts" / "python.exe",
+        project_root / "venv" / "bin" / "python",
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+    return sys.executable
+
+
+# Auto-resolve virtual environment Python if available (Windows, Linux or macOS)
+PYTHON_EXE = _resolve_python_executable(PROJECT_ROOT)
 
 DRY_RUN_SUPPORTED = {
     "auth_gate.py",
@@ -46,7 +58,9 @@ DRY_RUN_SUPPORTED = {
 }
 
 
-def run_script(script_name: str, dry_run: bool = False, extra_args: list | None = None) -> bool:
+def run_script(
+    script_name: str, dry_run: bool = False, extra_args: list | None = None
+) -> bool:
     target = SRC_DIR / script_name
     print("\n=======================================================")
     print(f"🎬 EXECUTING: {script_name}")
@@ -82,7 +96,9 @@ def clean_pipeline_cache(max_age_days: int = 7) -> None:
                     purged_count += 1
             except Exception as e:
                 print(f"Warning purging {item.name}: {e}")
-    print(f"🧹 Cleaned {purged_count} expired quarantine items (> {max_age_days} days old).")
+    print(
+        f"🧹 Cleaned {purged_count} expired quarantine items (> {max_age_days} days old)."
+    )
 
     # Clean chrome_session Cache directories
     chrome_sessions = PROJECT_ROOT / "chrome_session"
@@ -99,18 +115,47 @@ def clean_pipeline_cache(max_age_days: int = 7) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DarkFactory Pilot Production Orchestrator")
+    parser = argparse.ArgumentParser(
+        description="DarkFactory Pilot Production Orchestrator"
+    )
     parser.add_argument(
         "--step",
-        choices=["auth", "direct", "research", "flow", "tts", "tts-local", "master", "sound", "motion", "video", "shorts", "qc", "boost", "publish", "all", "all-local"],
+        choices=[
+            "auth",
+            "direct",
+            "research",
+            "flow",
+            "tts",
+            "tts-local",
+            "master",
+            "sound",
+            "motion",
+            "video",
+            "shorts",
+            "qc",
+            "boost",
+            "publish",
+            "all",
+            "all-local",
+        ],
         default=None,
-        help="Step to execute"
+        help="Step to execute",
     )
     parser.add_argument(
         "--phase",
-        choices=["auth", "research", "script", "visual", "audio", "video", "render", "assembly", "all"],
+        choices=[
+            "auth",
+            "research",
+            "script",
+            "visual",
+            "audio",
+            "video",
+            "render",
+            "assembly",
+            "all",
+        ],
         default=None,
-        help="Cinematic phase to execute (alias mapping to pipeline steps)"
+        help="Cinematic phase to execute (alias mapping to pipeline steps)",
     )
     parser.add_argument(
         "--topic",
@@ -148,11 +193,21 @@ def main() -> None:
     print("\n" + "=" * 65)
     print("🏛️ DARKFACTORY CANONICAL PRODUCTION STANDARDS (v2.0)")
     print("=" * 65)
-    print("  [1] Auth Gate: Google Flow + RunningHub + Flow Music (Sessões Obrigatórias)")
-    print("  [2] Video Dual-Shot: Google Flow Veo 3.1 & Omni Flash (Fallback: MiniMax H3)")
-    print("  [3] Narração Estelar: CosyVoice 3 (Fallback: Kokoro-82M com Narrator Lock)")
-    print("  [4] Trilha Sonora: Flow Music Hans Zimmer/Lyria (Fallback: MiniMax Music 3)")
-    print("  [5] Sound Design: Biblioteca Curada CC0 Gratuita (Whooshes, Selos, Teletipos)")
+    print(
+        "  [1] Auth Gate: Google Flow + RunningHub + Flow Music (Sessões Obrigatórias)"
+    )
+    print(
+        "  [2] Video Dual-Shot: Google Flow Veo 3.1 & Omni Flash (Fallback: MiniMax H3)"
+    )
+    print(
+        "  [3] Narração Estelar: CosyVoice 3 (Fallback: Kokoro-82M com Narrator Lock)"
+    )
+    print(
+        "  [4] Trilha Sonora: Flow Music Hans Zimmer/Lyria (Fallback: MiniMax Music 3)"
+    )
+    print(
+        "  [5] Sound Design: Biblioteca Curada CC0 Gratuita (Whooshes, Selos, Teletipos)"
+    )
     print("  [6] GPU Economy: Cancelamento Instantâneo RunningHub Pós-Download")
     print("=" * 65)
     if args.topic:
@@ -171,11 +226,26 @@ def main() -> None:
         elif args.phase == "visual":
             steps = ["auth_gate.py", "google_flow_bot.py", "generate_motion_assets.py"]
         elif args.phase == "audio":
-            steps = ["auth_gate.py", "generate_pilot_audio.py", "cosyvoice_master.py", "audio_mixer_master.py"]
+            steps = [
+                "auth_gate.py",
+                "generate_pilot_audio.py",
+                "cosyvoice_master.py",
+                "audio_mixer_master.py",
+            ]
         elif args.phase == "video":
-            steps = ["auth_gate.py", "google_flow_bot.py", "generate_motion_assets.py", "render_pilot_video.py"]
+            steps = [
+                "auth_gate.py",
+                "google_flow_bot.py",
+                "generate_motion_assets.py",
+                "render_pilot_video.py",
+            ]
         elif args.phase in ("render", "assembly"):
-            steps = ["render_pilot_video.py", "shorts_generator.py", "youtube_compliance_qc.py", "youtube_algorithm_booster.py"]
+            steps = [
+                "render_pilot_video.py",
+                "shorts_generator.py",
+                "youtube_compliance_qc.py",
+                "youtube_algorithm_booster.py",
+            ]
         elif args.phase in ("boost", "seo"):
             steps = ["youtube_algorithm_booster.py"]
         elif args.phase == "all":
@@ -213,7 +283,11 @@ def main() -> None:
         elif step_val == "sound":
             steps = ["audio_mixer_master.py"]
         elif step_val == "video":
-            steps = ["google_flow_bot.py", "generate_motion_assets.py", "render_pilot_video.py"]
+            steps = [
+                "google_flow_bot.py",
+                "generate_motion_assets.py",
+                "render_pilot_video.py",
+            ]
         elif step_val == "shorts":
             steps = ["shorts_generator.py"]
         elif step_val == "qc":
@@ -240,13 +314,21 @@ def main() -> None:
 
     for s in steps:
         extra = []
-        if args.topic and s in ("nolan_director.py", "research_engine.py", "youtube_algorithm_booster.py"):
+        if args.topic and s in (
+            "nolan_director.py",
+            "research_engine.py",
+            "youtube_algorithm_booster.py",
+        ):
             extra.extend(["--topic", args.topic])
         if s == "nolan_director.py":
             # Auto-wire pre-researched Step 1 dossier if present
             dossier_candidates = [
                 PROJECT_ROOT / "data" / "scripts" / "research_soviet_glitch.json",
-                PROJECT_ROOT / "data" / "processed" / "research_dossiers" / "stanislav_petrov.json",
+                PROJECT_ROOT
+                / "data"
+                / "processed"
+                / "research_dossiers"
+                / "stanislav_petrov.json",
             ]
             for dc in dossier_candidates:
                 if dc.exists():
@@ -255,25 +337,57 @@ def main() -> None:
         if s == "generate_pilot_audio.py" and (args.step in ("tts-local", "all-local")):
             extra.extend(["--engine", "kokoro"])
         if s == "youtube_publisher.py":
-            video_file = PROJECT_ROOT / "data" / "output" / "the_1983_soviet_glitch_final_1080p.mp4"
+            video_file = (
+                PROJECT_ROOT
+                / "data"
+                / "output"
+                / "the_1983_soviet_glitch_final_1080p.mp4"
+            )
             pub_title = args.topic or "The 1983 Glitch: 20 Minutes to Armageddon"
-            extra.extend([
-                "--video", str(video_file),
-                "--title", pub_title,
-            ])
+            extra.extend(
+                [
+                    "--video",
+                    str(video_file),
+                    "--title",
+                    pub_title,
+                ]
+            )
         if s == "youtube_compliance_qc.py":
-            video_file = PROJECT_ROOT / "data" / "output" / "the_1983_soviet_glitch_final_1080p.mp4"
-            extra.extend([
-                "--title", "The 1983 Glitch: 20 Minutes to Armageddon",
-                "--video", str(video_file),
-            ])
+            video_file = (
+                PROJECT_ROOT
+                / "data"
+                / "output"
+                / "the_1983_soviet_glitch_final_1080p.mp4"
+            )
+            extra.extend(
+                [
+                    "--title",
+                    "The 1983 Glitch: 20 Minutes to Armageddon",
+                    "--video",
+                    str(video_file),
+                ]
+            )
         if args.teaser:
             if s == "nolan_director.py":
-                extra.extend([
-                    "--mode", "teaser",
-                    "--output", str(PROJECT_ROOT / "data" / "scripts" / "nolan_soviet_glitch_teaser.json"),
-                ])
-            elif s in ("google_flow_bot.py", "generate_motion_assets.py", "generate_pilot_audio.py", "render_pilot_video.py"):
+                extra.extend(
+                    [
+                        "--mode",
+                        "teaser",
+                        "--output",
+                        str(
+                            PROJECT_ROOT
+                            / "data"
+                            / "scripts"
+                            / "nolan_soviet_glitch_teaser.json"
+                        ),
+                    ]
+                )
+            elif s in (
+                "google_flow_bot.py",
+                "generate_motion_assets.py",
+                "generate_pilot_audio.py",
+                "render_pilot_video.py",
+            ):
                 extra.append("--teaser")
         if args.allow_procedural_fallback:
             if s in ("google_flow_bot.py", "render_pilot_video.py"):
@@ -285,7 +399,16 @@ def main() -> None:
 
         # ADR-HardGate: Verify 27-Book Story Audit score after nolan_director step
         if s == "nolan_director.py":
-            manifest_file = PROJECT_ROOT / "data" / "scripts" / ("nolan_soviet_glitch_teaser.json" if args.teaser else "nolan_soviet_glitch.json")
+            manifest_file = (
+                PROJECT_ROOT
+                / "data"
+                / "scripts"
+                / (
+                    "nolan_soviet_glitch_teaser.json"
+                    if args.teaser
+                    else "nolan_soviet_glitch.json"
+                )
+            )
             if manifest_file.exists():
                 try:
                     with open(manifest_file, "r", encoding="utf-8") as mf:
@@ -293,15 +416,22 @@ def main() -> None:
                     audit = m_data.get("story_audit", {})
                     score = audit.get("overall_retention_score", 0)
                     is_ready = audit.get("is_production_ready", False)
-                    print(f"\n📖 [HARD GATE] Story Audit: Score={score}/100, Grade={audit.get('grade')}, Ready={is_ready}")
+                    print(
+                        f"\n📖 [HARD GATE] Story Audit: Score={score}/100, Grade={audit.get('grade')}, Ready={is_ready}"
+                    )
                     if score < 70:
-                        print("❌ Pipeline aborted: Story retention score below 70 threshold.", file=sys.stderr)
+                        print(
+                            "❌ Pipeline aborted: Story retention score below 70 threshold.",
+                            file=sys.stderr,
+                        )
                         sys.exit(1)
                 except Exception as ex:
                     print(f"⚠️ Warning reading story audit: {ex}")
 
     print("\n🎉 ALL STEPS COMPLETED SUCCESSFULLY!")
-    print(f"Output video ready at: {PROJECT_ROOT / 'data' / 'output' / 'the_1983_soviet_glitch_final_1080p.mp4'}")
+    print(
+        f"Output video ready at: {PROJECT_ROOT / 'data' / 'output' / 'the_1983_soviet_glitch_final_1080p.mp4'}"
+    )
 
 
 if __name__ == "__main__":

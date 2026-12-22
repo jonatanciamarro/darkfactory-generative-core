@@ -13,6 +13,7 @@ Renders and stitches the complete pilot documentary video:
 8. Burns in broadcast-standard documentary subtitles inside the lower letterbox matte.
 9. Outputs final master to data/output/the_1983_soviet_glitch_final_1080p.mp4.
 """
+
 import json
 import logging
 import shutil
@@ -28,7 +29,9 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("VideoRenderer")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -51,11 +54,18 @@ def get_ffmpeg_binary() -> str:
         return path
     try:
         import imageio_ffmpeg
+
         return imageio_ffmpeg.get_ffmpeg_exe()
     except Exception:
         pass
     candidates = [
-        PROJECT_ROOT / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
+        PROJECT_ROOT
+        / "venv"
+        / "Lib"
+        / "site-packages"
+        / "imageio_ffmpeg"
+        / "binaries"
+        / "ffmpeg-win-x86_64-v9.0.2.exe",
         Path(r"C:\ffmpeg\bin\ffmpeg.exe"),
         Path(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"),
     ]
@@ -73,6 +83,7 @@ def ensure_cinematic_lut() -> Path:
             from scripts.tools.generate_cinematic_lut import (
                 create_historical_documentary_lut,
             )
+
             create_historical_documentary_lut(lut_path)
             logger.info(f"Generated missing 3D LUT at {lut_path}")
         except Exception as e:
@@ -83,7 +94,14 @@ def ensure_cinematic_lut() -> Path:
 def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
     """Probe audio duration in seconds."""
     cmd = [ffmpeg_bin, "-i", str(file_path), "-f", "null", "-"]
-    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(
+        cmd,
+        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     for line in res.stderr.splitlines():
         if "Duration:" in line:
             try:
@@ -106,9 +124,19 @@ def create_procedural_broll_image(
 
     width, height = 1920, 1080
     act_num = scene_info.get("act_number", 1) if scene_info else 1
-    act_title = scene_info.get("act_title", "DARKFACTORY") if scene_info else "DARKFACTORY"
-    style_type = scene_info.get("visual_style_type", "HERO_AI_DUAL_SHOT") if scene_info else "HERO_AI_DUAL_SHOT"
-    ts_marker = scene_info.get("timestamp_marker", f"SCENE 0{scene_id}") if scene_info else f"SCENE 0{scene_id}"
+    act_title = (
+        scene_info.get("act_title", "DARKFACTORY") if scene_info else "DARKFACTORY"
+    )
+    style_type = (
+        scene_info.get("visual_style_type", "HERO_AI_DUAL_SHOT")
+        if scene_info
+        else "HERO_AI_DUAL_SHOT"
+    )
+    ts_marker = (
+        scene_info.get("timestamp_marker", f"SCENE 0{scene_id}")
+        if scene_info
+        else f"SCENE 0{scene_id}"
+    )
 
     # Palette selection based on act and mood
     if act_num in (1, 3):  # Extreme tension
@@ -135,25 +163,66 @@ def create_procedural_broll_image(
 
     # Outer border & crosshairs
     margin = 80
-    draw.rectangle([margin, margin, width - margin, height - margin], outline=(40, 50, 70), width=2)
+    draw.rectangle(
+        [margin, margin, width - margin, height - margin], outline=(40, 50, 70), width=2
+    )
 
     # Corner brackets
-    for cx, cy in [(margin, margin), (width - margin, margin), (margin, height - margin), (width - margin, height - margin)]:
+    for cx, cy in [
+        (margin, margin),
+        (width - margin, margin),
+        (margin, height - margin),
+        (width - margin, height - margin),
+    ]:
         draw.rectangle([cx - 4, cy - 4, cx + 4, cy + 4], fill=accent_color)
 
     # Headers & Telemetry
-    draw.text((margin + 30, margin + 25), f"SOVIET AIR DEFENCE // CLASSIFIED ARCHIVE // {act_title.upper()}", fill=secondary_color)
-    draw.text((margin + 30, margin + 60), f"TELEMETRY: {ts_marker.upper()}", fill=(240, 245, 250))
-    draw.text((margin + 30, margin + 95), f"VISUAL CLUSTER: {style_type} [35MM ANAMORPHIC]", fill=(140, 160, 180))
+    draw.text(
+        (margin + 30, margin + 25),
+        f"SOVIET AIR DEFENCE // CLASSIFIED ARCHIVE // {act_title.upper()}",
+        fill=secondary_color,
+    )
+    draw.text(
+        (margin + 30, margin + 60),
+        f"TELEMETRY: {ts_marker.upper()}",
+        fill=(240, 245, 250),
+    )
+    draw.text(
+        (margin + 30, margin + 95),
+        f"VISUAL CLUSTER: {style_type} [35MM ANAMORPHIC]",
+        fill=(140, 160, 180),
+    )
 
     # Center dramatic focal box
-    draw.rectangle([width // 2 - 250, height // 2 - 80, width // 2 + 250, height // 2 + 80], outline=accent_color, width=2)
-    draw.text((width // 2, height // 2 - 20), f"DARKFACTORY SHOT 0{scene_id}", fill=accent_color, anchor="mm")
-    draw.text((width // 2, height // 2 + 25), scene_title.upper()[:45], fill=(220, 230, 240), anchor="mm")
+    draw.rectangle(
+        [width // 2 - 250, height // 2 - 80, width // 2 + 250, height // 2 + 80],
+        outline=accent_color,
+        width=2,
+    )
+    draw.text(
+        (width // 2, height // 2 - 20),
+        f"DARKFACTORY SHOT 0{scene_id}",
+        fill=accent_color,
+        anchor="mm",
+    )
+    draw.text(
+        (width // 2, height // 2 + 25),
+        scene_title.upper()[:45],
+        fill=(220, 230, 240),
+        anchor="mm",
+    )
 
     # Bottom status
-    draw.text((margin + 30, height - margin - 45), "STATUS: ARCHIVAL SYNCHRONIZATION // KODAK 2383 BLEACH BYPASS", fill=(100, 120, 140))
-    draw.text((width - margin - 350, height - margin - 45), "COORDINATES: 54°54'57\"N 37°24'42\"E", fill=secondary_color)
+    draw.text(
+        (margin + 30, height - margin - 45),
+        "STATUS: ARCHIVAL SYNCHRONIZATION // KODAK 2383 BLEACH BYPASS",
+        fill=(100, 120, 140),
+    )
+    draw.text(
+        (width - margin - 350, height - margin - 45),
+        "COORDINATES: 54°54'57\"N 37°24'42\"E",
+        fill=secondary_color,
+    )
 
     img.save(image_path, "JPEG", quality=95)
     logger.info(f"Generated procedural cinematic plate: {image_path.name}")
@@ -221,7 +290,10 @@ def render_scene_video(
         ok_a = render_single_clip(
             ffmpeg_bin=ffmpeg_bin,
             clip_candidates=[shot_a_src],
-            fallback_img_candidates=[BROLL_DIR / f"scene_{scene_id}.jpg", BROLL_DIR / f"scene_{scene_id}.png"],
+            fallback_img_candidates=[
+                BROLL_DIR / f"scene_{scene_id}.jpg",
+                BROLL_DIR / f"scene_{scene_id}.png",
+            ],
             scene_id=scene_id,
             duration=dur_a,
             output_mp4=temp_a,
@@ -254,13 +326,37 @@ def render_scene_video(
             with open(concat_txt, "w", encoding="utf-8") as f:
                 f.write(f"file '{temp_a.resolve().as_posix()}'\n")
                 f.write(f"file '{temp_b.resolve().as_posix()}'\n")
-            cmd_cat = [ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(output_mp4)]
-            res = subprocess.run(cmd_cat, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
-            if temp_a.exists(): temp_a.unlink()
-            if temp_b.exists(): temp_b.unlink()
-            if concat_txt.exists(): concat_txt.unlink()
+            cmd_cat = [
+                ffmpeg_bin,
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(concat_txt),
+                "-c",
+                "copy",
+                str(output_mp4),
+            ]
+            res = subprocess.run(
+                cmd_cat,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            if temp_a.exists():
+                temp_a.unlink()
+            if temp_b.exists():
+                temp_b.unlink()
+            if concat_txt.exists():
+                concat_txt.unlink()
             if res.returncode == 0:
-                logger.info(f"Successfully stitched Scene {scene_id} Dual-Shot (Shot {scene_id}A + Shot {scene_id}B)!")
+                logger.info(
+                    f"Successfully stitched Scene {scene_id} Dual-Shot (Shot {scene_id}A + Shot {scene_id}B)!"
+                )
                 return True
 
     # Standard single clip render with speed matching (Shot A candidates, then Shot B fallback)
@@ -269,10 +365,25 @@ def render_scene_video(
     # Check for tactical vector maps if style is TACTICAL_MAP_MOTION
     if scene_info and scene_info.get("visual_style_type") == "TACTICAL_MAP_MOTION":
         map_cands = [
-            DATA_DIR / "final" / "motion_overlays" / "maps" / f"tactical_map_scene_{scene_id}.mp4",
-            DATA_DIR / "final" / "motion_overlays" / "maps" / "map_north_atlantic_north_atlantic_corridor.mp4",
-            DATA_DIR / "final" / "motion_overlays" / "maps" / "map_europe_cold_war_europe_theater.mp4",
-            DATA_DIR / "final" / "motion_overlays" / "tactical_hud_bunker_diagnostic.mp4",
+            DATA_DIR
+            / "final"
+            / "motion_overlays"
+            / "maps"
+            / f"tactical_map_scene_{scene_id}.mp4",
+            DATA_DIR
+            / "final"
+            / "motion_overlays"
+            / "maps"
+            / "map_north_atlantic_north_atlantic_corridor.mp4",
+            DATA_DIR
+            / "final"
+            / "motion_overlays"
+            / "maps"
+            / "map_europe_cold_war_europe_theater.mp4",
+            DATA_DIR
+            / "final"
+            / "motion_overlays"
+            / "tactical_hud_bunker_diagnostic.mp4",
         ]
         valid_map = next((m for m in map_cands if m.is_file()), None)
         if valid_map:
@@ -280,13 +391,23 @@ def render_scene_video(
 
     # Check for HyperFrames isometric blueprints or dossiers
     if scene_info and (
-        scene_info.get("visual_style_type") in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER")
+        scene_info.get("visual_style_type")
+        in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER")
         or "blueprint" in str(scene_info.get("visual_style_type", "")).lower()
     ):
         hf_cands = [
-            DATA_DIR / "final" / "motion_overlays" / f"hyperframes_scene_{scene_id}_anatomy_isometric.mp4",
-            DATA_DIR / "final" / "motion_overlays" / f"hyperframes_scene_{scene_id}_declassified_dossier.mp4",
-            DATA_DIR / "final" / "motion_overlays" / f"hyperframes_scene_{scene_id}.mp4",
+            DATA_DIR
+            / "final"
+            / "motion_overlays"
+            / f"hyperframes_scene_{scene_id}_anatomy_isometric.mp4",
+            DATA_DIR
+            / "final"
+            / "motion_overlays"
+            / f"hyperframes_scene_{scene_id}_declassified_dossier.mp4",
+            DATA_DIR
+            / "final"
+            / "motion_overlays"
+            / f"hyperframes_scene_{scene_id}.mp4",
         ]
         valid_hf = next((h for h in hf_cands if h.is_file()), None)
         if valid_hf:
@@ -324,6 +445,7 @@ def render_scene_video(
                 LowerThirdData,
                 TacticalGraphicsEngine,
             )
+
             tg = TacticalGraphicsEngine(default_width=1920, default_height=1080)
             overlay_cfg = scene_info["overlay_recipe"]
             template = overlay_cfg.get("template", "tactical_hud")
@@ -332,26 +454,49 @@ def render_scene_video(
             if template == "tactical_hud":
                 tg.create_tactical_hud_overlay(
                     output_png_path=temp_overlay,
-                    coordinates=overlay_cfg.get("coordinates", "54°54'57\"N 37°24'42\"E"),
-                    target_name=scene_info.get("timestamp_marker", "TARGET: SERPUKHOV-15 BUNKER"),
-                    warning_status=overlay_cfg.get("stamp_text", "DEFCON 2 // EARLY WARNING MISSILE RADAR"),
+                    coordinates=overlay_cfg.get(
+                        "coordinates", "54°54'57\"N 37°24'42\"E"
+                    ),
+                    target_name=scene_info.get(
+                        "timestamp_marker", "TARGET: SERPUKHOV-15 BUNKER"
+                    ),
+                    warning_status=overlay_cfg.get(
+                        "stamp_text", "DEFCON 2 // EARLY WARNING MISSILE RADAR"
+                    ),
                 )
             elif template == "declassified_dossier":
                 tg.create_declassified_stamp_overlay(
                     output_png_path=temp_overlay,
-                    stamp_text=overlay_cfg.get("stamp_text", "TOP SECRET // DECLASSIFIED"),
-                    sub_text=scene_info.get("timestamp_marker", "ARCHIVE ORDER NO. 49-B // EYES ONLY"),
+                    stamp_text=overlay_cfg.get(
+                        "stamp_text", "TOP SECRET // DECLASSIFIED"
+                    ),
+                    sub_text=scene_info.get(
+                        "timestamp_marker", "ARCHIVE ORDER NO. 49-B // EYES ONLY"
+                    ),
                 )
-            elif template in ("lower_third", "blueprint_notebook", "anatomy_mechanical"):
+            elif template in (
+                "lower_third",
+                "blueprint_notebook",
+                "anatomy_mechanical",
+            ):
                 lt_data = overlay_cfg.get("lower_third_data", {})
                 tg.create_cinematic_lower_third(
                     output_png_path=temp_overlay,
                     data=LowerThirdData(
                         title=lt_data.get("title", f"SCENE 0{scene_id}"),
-                        subtitle=lt_data.get("subtitle", scene_info.get("act_title", "DARKFACTORY")),
-                        coordinates=lt_data.get("coordinates", "54.9158° N, 37.4116° E"),
-                        date_timestamp=lt_data.get("date_timestamp", scene_info.get("timestamp_marker", "26 SEP 1983")),
-                        classification=lt_data.get("classification", "TOP SECRET // LEVEL 1 SPECIAL PROTOCOL"),
+                        subtitle=lt_data.get(
+                            "subtitle", scene_info.get("act_title", "DARKFACTORY")
+                        ),
+                        coordinates=lt_data.get(
+                            "coordinates", "54.9158° N, 37.4116° E"
+                        ),
+                        date_timestamp=lt_data.get(
+                            "date_timestamp",
+                            scene_info.get("timestamp_marker", "26 SEP 1983"),
+                        ),
+                        classification=lt_data.get(
+                            "classification", "TOP SECRET // LEVEL 1 SPECIAL PROTOCOL"
+                        ),
                     ),
                 )
 
@@ -395,10 +540,14 @@ def render_single_clip(
     if not video_src and not actual_img:
         if allow_procedural_fallback:
             fallback_img = BROLL_DIR / f"scene_{scene_id}.jpg"
-            create_procedural_broll_image(fallback_img, scene_id, f"Scene {scene_id}", scene_info=scene_info)
+            create_procedural_broll_image(
+                fallback_img, scene_id, f"Scene {scene_id}", scene_info=scene_info
+            )
             actual_img = fallback_img
         else:
-            quarantine_dir = DATA_DIR / "quarantine" / f"scene_{scene_id}_missing_footage"
+            quarantine_dir = (
+                DATA_DIR / "quarantine" / f"scene_{scene_id}_missing_footage"
+            )
             quarantine_dir.mkdir(parents=True, exist_ok=True)
             report = {
                 "scene_id": scene_id,
@@ -406,7 +555,9 @@ def render_single_clip(
                 "searched_clips": [str(c) for c in clip_candidates],
                 "timestamp": time.time(),
             }
-            (quarantine_dir / "quarantine_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+            (quarantine_dir / "quarantine_report.json").write_text(
+                json.dumps(report, indent=2), encoding="utf-8"
+            )
             raise RuntimeError(
                 f"CRITICAL: Scene {scene_id} has no real AI video footage in {BROLL_DIR}. "
                 f"Procedural fallback is disabled in DarkFactory production. "
@@ -427,13 +578,15 @@ def render_single_clip(
             pts_factor = duration / src_dur
             logger.info(
                 f"Adaptive Speed-Matching for Scene {scene_id}: source {src_dur:.2f}s -> target {duration:.2f}s "
-                f"(playback speed: {1.0/pts_factor:.2f}x, pts_factor={pts_factor:.4f})"
+                f"(playback speed: {1.0 / pts_factor:.2f}x, pts_factor={pts_factor:.4f})"
             )
             speed_filter = f"setpts={pts_factor:.4f}*PTS,"
         else:
             speed_filter = ""
 
-        logger.info(f"Using live b-roll video for Scene {scene_id}: {video_src.name} (dur: {duration:.2f}s)")
+        logger.info(
+            f"Using live b-roll video for Scene {scene_id}: {video_src.name} (dur: {duration:.2f}s)"
+        )
         vf_pipeline = (
             f"{speed_filter}"
             f"scale=1920:1080:force_original_aspect_ratio=increase,"
@@ -443,18 +596,27 @@ def render_single_clip(
             f"format=yuv420p"
         )
         cmd = [
-            ffmpeg_bin, "-y",
-            "-i", str(video_src),
-            "-t", f"{duration:.3f}",
-            "-vf", vf_pipeline,
-            "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "18",
+            ffmpeg_bin,
+            "-y",
+            "-i",
+            str(video_src),
+            "-t",
+            f"{duration:.3f}",
+            "-vf",
+            vf_pipeline,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
             "-an",
-            str(output_mp4)
+            str(output_mp4),
         ]
     else:
-        logger.info(f"Applying Anamorphic Ken-Burns zoom on image: {actual_img.name} (dur: {duration:.2f}s)")
+        logger.info(
+            f"Applying Anamorphic Ken-Burns zoom on image: {actual_img.name} (dur: {duration:.2f}s)"
+        )
         zoom_expr = "min(zoom+0.0004,1.15)"
         vf_pipeline = (
             f"scale=8000:-1,"
@@ -463,20 +625,36 @@ def render_single_clip(
             f"format=yuv420p"
         )
         cmd = [
-            ffmpeg_bin, "-y",
-            "-loop", "1",
-            "-i", str(actual_img),
-            "-t", f"{duration:.3f}",
-            "-vf", vf_pipeline,
-            "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "18",
-            "-r", str(fps),
+            ffmpeg_bin,
+            "-y",
+            "-loop",
+            "1",
+            "-i",
+            str(actual_img),
+            "-t",
+            f"{duration:.3f}",
+            "-vf",
+            vf_pipeline,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
+            "-r",
+            str(fps),
             "-an",
-            str(output_mp4)
+            str(output_mp4),
         ]
 
-    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     if res.returncode != 0:
         logger.error(f"Scene {scene_id} render failed: {res.stderr}")
         return False
@@ -501,25 +679,42 @@ def assemble_final_video(
 
     temp_stitched = OUTPUT_DIR / "temp_stitched.mp4"
     cmd_concat = [
-        ffmpeg_bin, "-y",
-        "-f", "concat",
-        "-safe", "0",
-        "-i", str(concat_list),
-        "-c", "copy",
-        str(temp_stitched)
+        ffmpeg_bin,
+        "-y",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        str(concat_list),
+        "-c",
+        "copy",
+        str(temp_stitched),
     ]
-    res_concat = subprocess.run(cmd_concat, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    res_concat = subprocess.run(
+        cmd_concat,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     if res_concat.returncode != 0:
-        logger.error(f"FFmpeg video concat failed (code {res_concat.returncode}): {res_concat.stderr}")
+        logger.error(
+            f"FFmpeg video concat failed (code {res_concat.returncode}): {res_concat.stderr}"
+        )
         return False
 
-    logger.info("Applying Historical Documentary Color Grade, 2.39:1 Cinema Letterbox & Master Processing...")
+    logger.info(
+        "Applying Historical Documentary Color Grade, 2.39:1 Cinema Letterbox & Master Processing..."
+    )
     vf_filters = []
 
     # 1. Historical Documentary Color Grade (CinematicColorGrader with Kodak 2383 / Film Grain)
     if apply_lut:
         try:
             from src.video.cinematic_color import CinematicColorGrader
+
             grader = CinematicColorGrader(ffmpeg_bin=ffmpeg_bin)
             lut_path = ensure_cinematic_lut()
             lut_arg = lut_path if lut_path.is_file() else None
@@ -530,13 +725,17 @@ def assemble_final_video(
                 custom_lut_path=lut_arg,
             )
             vf_filters.append(grade_filter)
-            logger.info(f"Using CinematicColorGrader profile '{color_profile}' with analog film grain.")
+            logger.info(
+                f"Using CinematicColorGrader profile '{color_profile}' with analog film grain."
+            )
         except Exception as exc:
             lut_path = ensure_cinematic_lut()
             if lut_path.is_file():
                 lut_clean = lut_path.resolve().as_posix().replace(":", "\\:")
                 vf_filters.append(f"lut3d=file='{lut_clean}'")
-                logger.info("Using 3D LUT: Kodak 2383 / Cold War Bleach-Bypass profile.")
+                logger.info(
+                    "Using 3D LUT: Kodak 2383 / Cold War Bleach-Bypass profile."
+                )
             else:
                 # High-grade fallback filter chain
                 fallback_grade = (
@@ -563,29 +762,50 @@ def assemble_final_video(
             "Shadow=1,Alignment=2,MarginV=30'"
         )
         vf_filters.append(subtitle_filter)
-        logger.info("Burning subtitles inside lower cinema letterbox matte (burn_subtitles=True).")
+        logger.info(
+            "Burning subtitles inside lower cinema letterbox matte (burn_subtitles=True)."
+        )
     else:
-        logger.info("🎬 Clean Master mode: Speech subtitles excluded from video pixels; delivering external .SRT for native YouTube player CC.")
+        logger.info(
+            "🎬 Clean Master mode: Speech subtitles excluded from video pixels; delivering external .SRT for native YouTube player CC."
+        )
 
     vf_filters.append("format=yuv420p")
     vf_chain = ",".join(vf_filters)
 
     cmd_final = [
-        ffmpeg_bin, "-y",
-        "-i", str(temp_stitched),
-        "-i", str(audio_file),
-        "-vf", vf_chain,
-        "-c:v", "libx264",
-        "-preset", "fast",
-        "-crf", "18",
-        "-c:a", "aac",
-        "-b:a", "320k",
-        "-movflags", "+faststart",
+        ffmpeg_bin,
+        "-y",
+        "-i",
+        str(temp_stitched),
+        "-i",
+        str(audio_file),
+        "-vf",
+        vf_chain,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "18",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "320k",
+        "-movflags",
+        "+faststart",
         "-shortest",
-        str(output_video)
+        str(output_video),
     ]
 
-    res = subprocess.run(cmd_final, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(
+        cmd_final,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     if res.returncode != 0:
         logger.error(f"Final assembly failed: {res.stderr}")
         return False
@@ -597,14 +817,47 @@ def assemble_final_video(
     return True
 
 
+def resolve_script_path(scripts_dir: Path | None = None) -> Path:
+    """Find the best screenplay manifest, preferring the Nolan canonical one."""
+    base = scripts_dir or SCRIPTS_DIR
+    script_path = base / "nolan_soviet_glitch.json"
+    if not script_path.exists():
+        script_path = base / "pilot_soviet_glitch.json"
+    if not script_path.exists():
+        candidates = list(base.glob("*soviet_glitch.json"))
+        if candidates:
+            script_path = candidates[0]
+    return script_path
+
+
 def main() -> None:
     import argparse
+
     parser = argparse.ArgumentParser(description="DarkFactory Cinematic Video Renderer")
-    parser.add_argument("--limit-scenes", type=int, default=0, help="Limit number of scenes to render (0 for all)")
-    parser.add_argument("--teaser", action="store_true", help="Render only the 3-scene teaser")
-    parser.add_argument("--burn-subtitles", action="store_true", help="Burn speech subtitles directly into lower matte (default is Clean Master with external .SRT)")
-    parser.add_argument("--allow-procedural-fallback", action="store_true", help="Allow synthetic procedural plates when video files are missing (ONLY FOR UNIT TESTING)")
-    parser.add_argument("--dry-run", action="store_true", help="Simulate video generation / allow test fallback")
+    parser.add_argument(
+        "--limit-scenes",
+        type=int,
+        default=0,
+        help="Limit number of scenes to render (0 for all)",
+    )
+    parser.add_argument(
+        "--teaser", action="store_true", help="Render only the 3-scene teaser"
+    )
+    parser.add_argument(
+        "--burn-subtitles",
+        action="store_true",
+        help="Burn speech subtitles directly into lower matte (default is Clean Master with external .SRT)",
+    )
+    parser.add_argument(
+        "--allow-procedural-fallback",
+        action="store_true",
+        help="Allow synthetic procedural plates when video files are missing (ONLY FOR UNIT TESTING)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Simulate video generation / allow test fallback",
+    )
     args, _ = parser.parse_known_args()
     allow_procedural = args.allow_procedural_fallback or args.dry_run
 
@@ -618,13 +871,7 @@ def main() -> None:
     # Ensure LUT is ready
     ensure_cinematic_lut()
 
-    script_path = SCRIPTS_DIR / "nolan_soviet_glitch.json"
-    if not script_path.exists():
-        script_path = SCRIPTS_DIR / "pilot_soviet_glitch.json"
-    if not script_path.exists():
-        candidates = list(SCRIPTS_DIR.glob("*soviet_glitch.json"))
-        if candidates:
-            script_path = candidates[0]
+    script_path = resolve_script_path()
     with open(script_path, "r", encoding="utf-8") as f:
         script_data = json.load(f)
 
@@ -632,9 +879,11 @@ def main() -> None:
     if args.teaser:
         scenes = scenes[:3]
     elif args.limit_scenes > 0:
-        scenes = scenes[:args.limit_scenes]
+        scenes = scenes[: args.limit_scenes]
 
-    logger.info(f"Rendering pilot documentary: {script_data.get('title')} ({len(scenes)} scenes)")
+    logger.info(
+        f"Rendering pilot documentary: {script_data.get('title')} ({len(scenes)} scenes)"
+    )
 
     # Discover durations from mastered audio files
     durations = []
@@ -655,9 +904,11 @@ def main() -> None:
     for idx, (s, dur) in enumerate(zip(scenes, durations)):
         s_id = s["scene_id"]
         scene_mp4 = OUTPUT_DIR / f"temp_scene_{s_id}.mp4"
-        is_first = (idx == 0)
-        is_last = (idx == num_scenes - 1)
-        logger.info(f"Rendering Scene {s_id} video track ({dur:.2f}s) [first={is_first}, last={is_last}]...")
+        is_first = idx == 0
+        is_last = idx == num_scenes - 1
+        logger.info(
+            f"Rendering Scene {s_id} video track ({dur:.2f}s) [first={is_first}, last={is_last}]..."
+        )
         success = render_scene_video(
             ffmpeg_bin=ffmpeg_bin,
             scene_id=s_id,
@@ -686,9 +937,15 @@ def main() -> None:
 
     final_output = OUTPUT_DIR / "the_1983_soviet_glitch_final_1080p.mp4"
 
-    dominant_look = scenes[0].get("color_palette_archetype", "kodak_2383") if scenes else "kodak_2383"
+    dominant_look = (
+        scenes[0].get("color_palette_archetype", "kodak_2383")
+        if scenes
+        else "kodak_2383"
+    )
 
-    logger.info(f"Assembling final video with Color Grade ({dominant_look}), Cinema Letterbox, Audio & Subtitles...")
+    logger.info(
+        f"Assembling final video with Color Grade ({dominant_look}), Cinema Letterbox, Audio & Subtitles..."
+    )
     success = assemble_final_video(
         ffmpeg_bin=ffmpeg_bin,
         scene_videos=rendered_scenes,
@@ -706,7 +963,9 @@ def main() -> None:
         srt_master_dest = OUTPUT_DIR / "the_1983_soviet_glitch_final_1080p.srt"
         try:
             shutil.copy2(subtitles_file, srt_master_dest)
-            logger.info(f"📄 Clean Master SRT subtitle exported to: {srt_master_dest.name}")
+            logger.info(
+                f"📄 Clean Master SRT subtitle exported to: {srt_master_dest.name}"
+            )
         except Exception as ex:
             logger.warning(f"Could not copy master .srt: {ex}")
 
@@ -766,7 +1025,9 @@ def main() -> None:
         v2_clips = []
         for s, dur in zip(scenes, durations):
             s_id = s.get("scene_id", 1)
-            ol_path = DATA_DIR / "final" / "motion_overlays" / f"overlay_scene_{s_id}.png"
+            ol_path = (
+                DATA_DIR / "final" / "motion_overlays" / f"overlay_scene_{s_id}.png"
+            )
             if ol_path.exists():
                 v2_clips.append(
                     TimelineClipRef(
@@ -781,7 +1042,7 @@ def main() -> None:
 
         markers = [
             TimelineMarker(
-                name=f"SCENE_{s.get('scene_id', i+1)}",
+                name=f"SCENE_{s.get('scene_id', i + 1)}",
                 timecode_sec=sum(durations[:i]),
                 color="RED",
                 comment=s.get("timestamp_marker", f"Act {s.get('act_number', 1)}"),
@@ -801,7 +1062,9 @@ def main() -> None:
             markers=markers,
             overlay_clips=v2_clips,
         )
-        logger.info(f"🎬 Exported Master Multi-Track Timeline (.otio) to: {otio_path.name}")
+        logger.info(
+            f"🎬 Exported Master Multi-Track Timeline (.otio) to: {otio_path.name}"
+        )
     except Exception as exc:
         logger.warning(f"Could not export .otio timeline: {exc}")
 
@@ -826,11 +1089,17 @@ def main() -> None:
         if args.burn_subtitles:
             print("   Master Type: Burned-in Broadcast Typography")
         else:
-            print("   Master Type: Clean Master 1080p (Native YouTube .SRT Subtitles via Player CC)")
-            print(f"   Caption File: {OUTPUT_DIR / 'the_1983_soviet_glitch_final_1080p.srt'}")
+            print(
+                "   Master Type: Clean Master 1080p (Native YouTube .SRT Subtitles via Player CC)"
+            )
+            print(
+                f"   Caption File: {OUTPUT_DIR / 'the_1983_soviet_glitch_final_1080p.srt'}"
+            )
         print("=======================================================\n")
     else:
-        logger.error(f"❌ Final video assembly failed! Output file {final_output} was not created.")
+        logger.error(
+            f"❌ Final video assembly failed! Output file {final_output} was not created."
+        )
         sys.exit(1)
 
 

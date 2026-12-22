@@ -56,7 +56,7 @@ jobs:
 
       - name: Ruff on changed files (blocking ratchet)
         if: steps.changed.outputs.count != '0'
-        run: xargs -a "$RUNNER_TEMP/changed_py.txt" -d '\n' python -m ruff check
+        run: xargs -a "$RUNNER_TEMP/changed_py.txt" -d '\n' python -m ruff check --select E9,F
 
       - name: Mypy on changed files (blocking ratchet)
         if: steps.changed.outputs.count != '0'

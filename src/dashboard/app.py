@@ -65,10 +65,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Enable local CORS for DarkFactory Studio SPA (:8502)
+
+# Enable local CORS for DarkFactory Studio SPA (:8502) with explicit origins.
+def _allowed_origins() -> list[str]:
+    """Return allowed CORS origins (CSV override via DASHBOARD_ALLOWED_ORIGINS)."""
+    raw = (os.getenv("DASHBOARD_ALLOWED_ORIGINS") or "").strip()
+    if raw:
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return ["http://localhost:8502", "http://127.0.0.1:8502"]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
