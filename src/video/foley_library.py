@@ -37,7 +37,11 @@ logger = logging.getLogger("darkfactory.video.foley_library")
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DEFAULT_FOLEY_DIR = BASE_DIR / "data" / "final" / "audio" / "foley_stems"
-DEFAULT_CUSTOM_SFX_DIR = DEFAULT_SFX_DIR if DEFAULT_SFX_DIR.is_dir() else BASE_DIR / "data" / "raw" / "sfx_cc0"
+DEFAULT_CUSTOM_SFX_DIR = (
+    DEFAULT_SFX_DIR
+    if DEFAULT_SFX_DIR.is_dir()
+    else BASE_DIR / "data" / "raw" / "sfx_cc0"
+)
 
 CC0_SFX_CATALOG: dict[str, dict[str, Any]] = {
     "whoosh_subtle": {
@@ -103,10 +107,17 @@ class FoleyTrackResult:
 
 
 def _slugify(value: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9]+", "_", (value or "foley").strip().lower()).strip("_")[:50] or "foley"
+    return (
+        re.sub(r"[^a-zA-Z0-9]+", "_", (value or "foley").strip().lower()).strip("_")[
+            :50
+        ]
+        or "foley"
+    )
 
 
-def _atomic_write_stereo_wav(path: Path, stereo_samples: np.ndarray, sample_rate: int) -> Path:
+def _atomic_write_stereo_wav(
+    path: Path, stereo_samples: np.ndarray, sample_rate: int
+) -> Path:
     """Write float32 [-1, 1] stereo (2, N) array atomically as 16-bit PCM WAV."""
     path.parent.mkdir(parents=True, exist_ok=True)
     clipped = np.clip(stereo_samples, -0.95, 0.95)
@@ -136,12 +147,18 @@ class FoleyLibrary:
         output_dir: Path | str | None = None,
         custom_sfx_dir: Path | str | None = None,
     ) -> None:
-        self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_FOLEY_DIR.resolve()
+        self.output_dir = (
+            Path(output_dir).resolve() if output_dir else DEFAULT_FOLEY_DIR.resolve()
+        )
         self.custom_sfx_dir = (
-            Path(custom_sfx_dir).resolve() if custom_sfx_dir else DEFAULT_CUSTOM_SFX_DIR.resolve()
+            Path(custom_sfx_dir).resolve()
+            if custom_sfx_dir
+            else DEFAULT_CUSTOM_SFX_DIR.resolve()
         )
         self.sfx_manager = SFXManager(sfx_dir=self.custom_sfx_dir)
-        self.hybrid_engine = HybridFoleyEngine(output_dir=self.output_dir, sfx_dir=self.custom_sfx_dir)
+        self.hybrid_engine = HybridFoleyEngine(
+            output_dir=self.output_dir, sfx_dir=self.custom_sfx_dir
+        )
 
     def list_catalog(self) -> dict[str, dict[str, Any]]:
         """Return merged catalog of built-in CC0 effects and indexed local audio assets."""
@@ -166,7 +183,10 @@ class FoleyLibrary:
 
         # Also support legacy direct globbing of custom_sfx_dir
         if self.custom_sfx_dir.is_dir():
-            for audio_file in sorted(list(self.custom_sfx_dir.glob("*.wav")) + list(self.custom_sfx_dir.glob("*.mp3"))):
+            for audio_file in sorted(
+                list(self.custom_sfx_dir.glob("*.wav"))
+                + list(self.custom_sfx_dir.glob("*.mp3"))
+            ):
                 stem = audio_file.stem.lower()
                 if stem not in catalog:
                     catalog[stem] = {
@@ -189,18 +209,25 @@ class FoleyLibrary:
         req = FoleyCueRequest(
             cue_id=f"lib_{_slugify(raw_key)}",
             semantic_prompt=raw_key,
+            timestamp_sec=0.0,
             target_duration_sec=duration_sec,
             acoustic_space=AcousticSpace.BUNKER_CONCRETE,
+            gain_db=-8.0,
+            pan=0.0,
             allow_neural_fallback=True,
         )
         res = self.hybrid_engine.resolve_cue(req)
         if res.success and res.audio_path and Path(res.audio_path).is_file():
             try:
-                pcm, _ = decode_audio_pcm_mono(Path(res.audio_path), target_sr=sample_rate)
+                pcm, _ = decode_audio_pcm_mono(
+                    Path(res.audio_path), target_sr=sample_rate
+                )
                 if len(pcm) > 0:
                     return pcm.astype(np.float32)
             except Exception as exc:  # noqa: BLE001
-                logger.warning(f"Failed decoding hybrid foley result {res.audio_path}: {exc}")
+                logger.warning(
+                    f"Failed decoding hybrid foley result {res.audio_path}: {exc}"
+                )
 
         # Direct neural synthesis fallback with organic noise shaping (never raw sines)
         pcm_synth = self.hybrid_engine._synthesize_neural_sound(req)
@@ -217,26 +244,66 @@ class FoleyLibrary:
             kw = str(ev.get("keyword") or ev.get("sfx_name") or "").lower()
             ts = float(ev.get("timestamp_sec") or 0.0)
             sfx = default_sfx
-            if any(tok in kw for tok in ("glitch", "static", "tape", "distortion", "noise", "error")):
+            if any(
+                tok in kw
+                for tok in ("glitch", "static", "tape", "distortion", "noise", "error")
+            ):
                 sfx = "glitch_transition"
             elif any(tok in kw for tok in ("sub", "drop", "bass", "boom", "braam")):
                 sfx = "sub_drop"
             elif any(tok in kw for tok in ("horn", "brass", "inception")):
                 sfx = "dramatic_horn"
-            elif any(tok in kw for tok in ("camera", "shutter", "snapshot", "photo", "flash")):
+            elif any(
+                tok in kw for tok in ("camera", "shutter", "snapshot", "photo", "flash")
+            ):
                 sfx = "camera_shutter"
-            elif any(tok in kw for tok in ("radar", "missile", "sonar", "ping", "orbit", "satellit")):
+            elif any(
+                tok in kw
+                for tok in ("radar", "missile", "sonar", "ping", "orbit", "satellit")
+            ):
                 sfx = "radar_ping"
-            elif any(tok in kw for tok in ("declassified", "classified", "secret", "top secret", "stamp", "dossier", "paper")):
+            elif any(
+                tok in kw
+                for tok in (
+                    "declassified",
+                    "classified",
+                    "secret",
+                    "top secret",
+                    "stamp",
+                    "dossier",
+                    "paper",
+                )
+            ):
                 sfx = "stamp_slam"
-            elif any(tok in kw for tok in ("date", "1983", "teletype", "intercept", "cipher", "file", "hud", "button", "click")):
+            elif any(
+                tok in kw
+                for tok in (
+                    "date",
+                    "1983",
+                    "teletype",
+                    "intercept",
+                    "cipher",
+                    "file",
+                    "hud",
+                    "button",
+                    "click",
+                )
+            ):
                 sfx = "teletype_burst"
-            elif any(tok in kw for tok in ("tension", "countdown", "alert", "riser", "drone")):
+            elif any(
+                tok in kw for tok in ("tension", "countdown", "alert", "riser", "drone")
+            ):
                 sfx = "sub_riser"
-            elif any(tok in kw for tok in ("transition", "whoosh", "swoosh", "swish", "cut")):
+            elif any(
+                tok in kw for tok in ("transition", "whoosh", "swoosh", "swish", "cut")
+            ):
                 sfx = "whoosh_subtle"
             pan = -0.15 if idx % 2 == 0 else 0.15
-            cues.append(FoleyCue(sfx_name=sfx, timestamp_sec=max(0.0, ts), gain_db=-6.0, pan=pan))
+            cues.append(
+                FoleyCue(
+                    sfx_name=sfx, timestamp_sec=max(0.0, ts), gain_db=-6.0, pan=pan
+                )
+            )
         return cues
 
     def build_foley_stem(
@@ -284,7 +351,10 @@ class FoleyLibrary:
         out_path = (
             Path(output_wav_path).resolve()
             if output_wav_path
-            else (self.output_dir / f"foley_{_slugify('_'.join(used) or 'stem')}_{uuid.uuid4().hex[:6]}.wav").resolve()
+            else (
+                self.output_dir
+                / f"foley_{_slugify('_'.join(used) or 'stem')}_{uuid.uuid4().hex[:6]}.wav"
+            ).resolve()
         )
         _atomic_write_stereo_wav(out_path, stereo, sample_rate=sample_rate)
 
