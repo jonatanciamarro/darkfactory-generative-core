@@ -1,6 +1,5 @@
 """Unit tests for DarkFactory Story & Retention Validator."""
 
-import pytest
 from src.video.story_validator import DarkFactoryStoryValidator, DarkFactoryAuditReport
 
 
@@ -13,22 +12,40 @@ def test_story_validator_with_cold_war_manifest():
             "scene_id": 1,
             "title": "False Alarm Beacon",
             "narrative_beat": "Serpukhov-15 bunker sirens ignite under emergency red strobes.",
-            "shot_a": {"duration": 3.8, "subject": "Soviet duty officer Lieutenant Colonel Petrov staring in sheer disbelief at the flashing klaxon."},
-            "shot_b": {"duration": 4.0, "subject": "Macro probe lens drifting across glowing green phosphor CRT screen showing ballistic trajectories."},
+            "shot_a": {
+                "duration": 3.8,
+                "subject": "Soviet duty officer Lieutenant Colonel Petrov staring in sheer disbelief at the flashing klaxon.",
+            },
+            "shot_b": {
+                "duration": 4.0,
+                "subject": "Macro probe lens drifting across glowing green phosphor CRT screen showing ballistic trajectories.",
+            },
         },
         {
             "scene_id": 2,
             "title": "Defying Protocol",
             "narrative_beat": "Petrov grasps the bakelite phone, refusing to confirm automated retaliatory strike.",
-            "shot_a": {"duration": 3.5, "subject": "Petrov with beads of cold sweat on his forehead, speaking with hushed intensity into the receiver."},
-            "shot_b": {"duration": 3.8, "subject": "Mechanical analog timer ticking down towards zero with relentless precision."},
+            "shot_a": {
+                "duration": 3.5,
+                "subject": "Petrov with beads of cold sweat on his forehead, speaking with hushed intensity into the receiver.",
+            },
+            "shot_b": {
+                "duration": 3.8,
+                "subject": "Mechanical analog timer ticking down towards zero with relentless precision.",
+            },
         },
         {
             "scene_id": 3,
             "title": "The Sixty Second Rehook",
             "narrative_beat": "The computer repeats confirmation. Petrov has 30 seconds left.",
-            "shot_a": {"duration": 3.5, "subject": "Wide tracking shot of the bunker control room frozen in stunned dread."},
-            "shot_b": {"duration": 4.0, "subject": "Close-up on the radar satellite glitch telemetry."},
+            "shot_a": {
+                "duration": 3.5,
+                "subject": "Wide tracking shot of the bunker control room frozen in stunned dread.",
+            },
+            "shot_b": {
+                "duration": 4.0,
+                "subject": "Close-up on the radar satellite glitch telemetry.",
+            },
         },
     ]
 
@@ -83,3 +100,109 @@ def test_story_validator_catches_bad_retention():
     assert report.first_minute_audit.has_dead_air is True
     assert report.first_minute_audit.has_exit_cue_risk is True
     assert len(report.remediation_roadmap) > 0
+
+
+def test_episode_manifest_golden_characterization():
+    """Golden freeze of the full audit report (guards the IMP-0014 modularization)."""
+    validator = DarkFactoryStoryValidator()
+    scenes = [
+        {
+            "scene_id": 1,
+            "title": "False Alarm",
+            "narrative_beat": "Bunker sirens ignite.",
+            "shot_a": {
+                "duration": 3.8,
+                "subject": "Soviet duty officer staring at the flashing klaxon in disbelief.",
+            },
+            "shot_b": {
+                "duration": 4.0,
+                "subject": "Macro probe lens drifting across phosphor CRT telemetry.",
+            },
+        },
+        {
+            "scene_id": 2,
+            "title": "Defying Protocol",
+            "narrative_beat": "Petrov refuses to confirm the strike.",
+            "shot_a": {
+                "duration": 3.5,
+                "subject": "Petrov speaking with hushed intensity into the bakelite receiver.",
+            },
+            "shot_b": {
+                "duration": 3.8,
+                "subject": "Analog timer ticking towards zero with relentless precision.",
+            },
+        },
+    ]
+    report = validator.audit_episode_manifest(
+        project_title="Golden Manifest",
+        scenes=scenes,
+        script_narration_full="At 12:15 AM, the Soviet early warning system reported five inbound missiles.",
+        premise="Declassified archive of a Cold War false alarm.",
+        tags=["history", "documentary"],
+        has_declassified_secrets=True,
+    ).to_dict()
+
+    expected = {
+        "copy_clarity_audit": {
+            "estimated_spoken_sec": 4.29,
+            "filler_buzzwords": [],
+            "issues": [],
+            "opening_sentence": "At 12:15 AM, the Soviet early warning system reported five inbound missiles.",
+            "opening_word_count": 12,
+            "passed": True,
+            "recommendations": [],
+            "score": 100.0,
+        },
+        "cron_storytelling_audit": {
+            "cause_effect_score": 88.0,
+            "critical_drop_timestamps": [],
+            "has_internal_stakes": True,
+            "is_compliant": True,
+            "max_interval_without_gap_sec": 7.8,
+            "recommendations": [],
+            "score": 100.0,
+            "total_gaps_opened": 2,
+        },
+        "first_minute_audit": {
+            "avg_stimulus_interval_sec": 3.77,
+            "first_minute_score": 100.0,
+            "has_60s_rehook": True,
+            "has_dead_air": False,
+            "has_exit_cue_risk": False,
+            "identified_issues": [],
+            "is_compliant": True,
+            "remediation_steps": [],
+        },
+        "grade": "A+",
+        "hook_point_3s_compliant": True,
+        "is_production_ready": True,
+        "mean_shot_length": 3.78,
+        "murch_editing_audit": {
+            "emotion_preservation": 51.0,
+            "eye_trace_continuity": 7.0,
+            "is_compliant": True,
+            "notes": [],
+            "plane_compliance_2d": 5.0,
+            "rhythm_alignment": 10.0,
+            "score": 100.0,
+            "space_continuity_3d": 4.0,
+            "story_advancement": 23.0,
+        },
+        "overall_retention_score": 97.3,
+        "project_title": "Golden Manifest",
+        "remediation_roadmap": [],
+        "total_cuts": 3,
+        "total_duration_sec": 15.1,
+        "viral_stepps_audit": {
+            "high_arousal_emotion": 9.5,
+            "practical_value": 8.0,
+            "primary_arousal_emotion": "dread",
+            "public_visibility": 8.5,
+            "social_currency": 10.0,
+            "stories_trope": 9.0,
+            "total_score": 86.6,
+            "triggers": 6.2,
+            "virality_tier": "high",
+        },
+    }
+    assert report == expected
