@@ -12,7 +12,7 @@ import sys
 import wave
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 import numpy as np
 
@@ -26,8 +26,20 @@ if sys.platform.startswith("win"):
 
 logger = logging.getLogger("AudioEngine")
 
+
+class AcousticProfile(TypedDict):
+    """Typed acoustic tension profile consumed by the procedural soundbed synthesizer."""
+
+    base_freq_hz: float
+    overtone_freq_hz: float
+    lfo_rate_hz: float
+    tick_bpm: int
+    dissonance_factor: float
+    description: str
+
+
 # Pre-configured acoustic tensions for DarkFactory thrillers
-ACOUSTIC_PROFILES = {
+ACOUSTIC_PROFILES: dict[str, AcousticProfile] = {
     "cold_war_espionage": {
         "base_freq_hz": 55.0,  # A1 sub-bass
         "overtone_freq_hz": 110.0,
@@ -66,6 +78,7 @@ ACOUSTIC_PROFILES = {
 @dataclass
 class SoundtrackResult:
     """Result container for generated soundtrack."""
+
     audio_path: Path
     filename: str
     duration_seconds: float
@@ -120,7 +133,9 @@ class AutoFoleyMixResult:
 class DarkFactoryAudioEngine:
     """Cinematic Soundtrack Synthesizer & Audio Mixer."""
 
-    def __init__(self, output_dir: Path | str | None = None, sample_rate: int = 48000) -> None:
+    def __init__(
+        self, output_dir: Path | str | None = None, sample_rate: int = 48000
+    ) -> None:
         self.sample_rate = sample_rate
         if output_dir:
             self.output_dir = Path(output_dir).resolve()
@@ -144,7 +159,9 @@ class DarkFactoryAudioEngine:
         3. Dissonant frequency beat
         4. Optional 60 BPM acoustic clock tick (Zimmer Dunkirk technique)
         """
-        profile = ACOUSTIC_PROFILES.get(profile_name, ACOUSTIC_PROFILES["cold_war_espionage"])
+        profile = ACOUSTIC_PROFILES.get(
+            profile_name, ACOUSTIC_PROFILES["cold_war_espionage"]
+        )
         total_samples = int(self.sample_rate * duration_seconds)
         t = np.linspace(0, duration_seconds, total_samples, endpoint=False)
 
@@ -168,14 +185,14 @@ class DarkFactoryAudioEngine:
         tick_bpm = profile.get("tick_bpm", 0)
         if tick_bpm > 0:
             tick_interval_sec = 60.0 / tick_bpm
-            tick_indices = (np.arange(0, duration_seconds, tick_interval_sec) * self.sample_rate).astype(int)
+            tick_indices = (
+                np.arange(0, duration_seconds, tick_interval_sec) * self.sample_rate
+            ).astype(int)
             tick_samples_len = int(self.sample_rate * 0.035)  # 35ms sharp click
             tick_t = np.linspace(0, 0.035, tick_samples_len, endpoint=False)
             # High frequency metallic click + exponential decay
             click_wave = (
-                0.28
-                * np.sin(2 * np.pi * 1800 * tick_t)
-                * np.exp(-tick_t * 90.0)
+                0.28 * np.sin(2 * np.pi * 1800 * tick_t) * np.exp(-tick_t * 90.0)
             )
 
             for idx in tick_indices:
@@ -206,7 +223,10 @@ class DarkFactoryAudioEngine:
             out_file = Path(destination_path).resolve()
             out_file.parent.mkdir(parents=True, exist_ok=True)
         else:
-            out_file = self.output_dir / f"soundtrack_{profile_name}_{int(duration_seconds)}s.wav"
+            out_file = (
+                self.output_dir
+                / f"soundtrack_{profile_name}_{int(duration_seconds)}s.wav"
+            )
 
         tmp_out = out_file.with_suffix(f".tmp.{os.getpid()}{out_file.suffix}")
         with wave.open(str(tmp_out), "wb") as wf:
@@ -305,18 +325,26 @@ class DarkFactoryAudioEngine:
         cmd = [
             get_ffmpeg_binary(),
             "-y",
-            "-i", str(v_path),
-            "-stream_loop", "-1",
-            "-i", str(m_path),
-            "-filter_complex", filter_complex,
-            "-map", "[outa]",
-            "-c:a", "libmp3lame" if is_mp3 else "pcm_s16le",
+            "-i",
+            str(v_path),
+            "-stream_loop",
+            "-1",
+            "-i",
+            str(m_path),
+            "-filter_complex",
+            filter_complex,
+            "-map",
+            "[outa]",
+            "-c:a",
+            "libmp3lame" if is_mp3 else "pcm_s16le",
         ]
         if is_mp3:
             cmd.extend(["-b:a", "320k"])
         cmd.append(str(temp_out))
 
-        logger.info(f"Mixing narration and soundtrack via FFmpeg (ducking={ducking})...")
+        logger.info(
+            f"Mixing narration and soundtrack via FFmpeg (ducking={ducking})..."
+        )
         res = subprocess.run(cmd, capture_output=True, timeout=120.0)  # noqa: PLW1510
 
         if res.returncode != 0:
@@ -369,9 +397,13 @@ class DarkFactoryAudioEngine:
             shutil.copy2(v_path, out_p)
             return out_p
         if not f_path and m_path:
-            return self.mix_voice_and_soundtrack(v_path, m_path, output_path, music_volume=music_volume, ducking=ducking)
+            return self.mix_voice_and_soundtrack(
+                v_path, m_path, output_path, music_volume=music_volume, ducking=ducking
+            )
         if not m_path and f_path:
-            return self.mix_voice_and_soundtrack(v_path, f_path, output_path, music_volume=foley_volume, ducking=False)
+            return self.mix_voice_and_soundtrack(
+                v_path, f_path, output_path, music_volume=foley_volume, ducking=False
+            )
 
         # 3-Stem Mixing
         out_path = Path(output_path).resolve()
@@ -406,14 +438,22 @@ class DarkFactoryAudioEngine:
         cmd = [
             get_ffmpeg_binary(),
             "-y",
-            "-i", str(v_path),
-            "-stream_loop", "-1",
-            "-i", str(m_path),
-            "-stream_loop", "-1",
-            "-i", str(f_path),
-            "-filter_complex", filter_complex,
-            "-map", "[outa]",
-            "-c:a", "libmp3lame" if is_mp3 else "pcm_s16le",
+            "-i",
+            str(v_path),
+            "-stream_loop",
+            "-1",
+            "-i",
+            str(m_path),
+            "-stream_loop",
+            "-1",
+            "-i",
+            str(f_path),
+            "-filter_complex",
+            filter_complex,
+            "-map",
+            "[outa]",
+            "-c:a",
+            "libmp3lame" if is_mp3 else "pcm_s16le",
         ]
         if is_mp3:
             cmd.extend(["-b:a", "320k"])
@@ -450,7 +490,9 @@ class DarkFactoryAudioEngine:
 
         src = Path(audio_path).resolve()
         if not src.exists():
-            raise FileNotFoundError(f"Audio file not found for transient analysis: {src}")
+            raise FileNotFoundError(
+                f"Audio file not found for transient analysis: {src}"
+            )
 
         target_sr = 16000
         samples: np.ndarray | None = None
@@ -460,10 +502,16 @@ class DarkFactoryAudioEngine:
                     channels = wf.getnchannels()
                     sampwidth = wf.getsampwidth()
                     if sampwidth not in (1, 2, 4):
-                        raise ValueError(f"Unsupported WAV sample width for native decode: {sampwidth}")
+                        raise ValueError(
+                            f"Unsupported WAV sample width for native decode: {sampwidth}"
+                        )
                     target_sr = wf.getframerate()
                     raw = wf.readframes(wf.getnframes())
-                dtype = np.int16 if sampwidth == 2 else (np.int32 if sampwidth == 4 else np.uint8)
+                dtype = (
+                    np.int16
+                    if sampwidth == 2
+                    else (np.int32 if sampwidth == 4 else np.uint8)
+                )
                 arr = np.frombuffer(raw, dtype=dtype).astype(np.float32)
                 if sampwidth == 2:
                     arr /= 32768.0
@@ -496,8 +544,12 @@ class DarkFactoryAudioEngine:
             res = subprocess.run(cmd, capture_output=True, timeout=60.0)  # noqa: PLW1510
             if res.returncode != 0 or not res.stdout:
                 err_msg = res.stderr.decode("utf-8", errors="replace")[:300]
-                raise RuntimeError(f"FFmpeg PCM decode failed for {src.name}: {err_msg}")
-            samples = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+                raise RuntimeError(
+                    f"FFmpeg PCM decode failed for {src.name}: {err_msg}"
+                )
+            samples = (
+                np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+            )
 
         duration_sec = round(len(samples) / max(1, target_sr), 3)
         if len(samples) == 0:
@@ -614,7 +666,7 @@ class DarkFactoryAudioEngine:
         frame_len = max(1, int(0.02 * sr))  # 20ms analysis window
         n_frames = max(1, len(samples) // frame_len)
         reshaped = samples[: n_frames * frame_len].reshape(n_frames, frame_len)
-        frame_rms = np.sqrt(np.mean(reshaped ** 2, axis=1) + 1e-12)
+        frame_rms = np.sqrt(np.mean(reshaped**2, axis=1) + 1e-12)
         frame_db = 20.0 * np.log10(frame_rms)
         silent_mask = frame_db < float(silence_thresh_db)
 
@@ -656,7 +708,9 @@ class DarkFactoryAudioEngine:
         pcm = (np.clip(out_audio, -0.95, 0.95) * 32767.0).astype(np.int16)
         trimmed_dur = round(len(pcm) / max(1, sr), 3)
 
-        tmp_out = out_p.with_name(f"{out_p.stem}.tmp.{os.getpid()}.{uuid.uuid4().hex[:6]}.wav")
+        tmp_out = out_p.with_name(
+            f"{out_p.stem}.tmp.{os.getpid()}.{uuid.uuid4().hex[:6]}.wav"
+        )
         try:
             with wave.open(str(tmp_out), "wb") as wf:
                 wf.setnchannels(1)
