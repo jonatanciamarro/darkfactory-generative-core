@@ -76,8 +76,14 @@ export function stopVerdictMessage(verdict) {
 function resolveWorkspacePython(root) {
   const candidates =
     process.platform === "win32"
-      ? [path.join(root, ".venv", "Scripts", "python.exe")]
-      : [path.join(root, ".venv", "bin", "python")];
+      ? [
+          path.join(root, ".venv", "Scripts", "python.exe"),
+          path.join(root, "venv", "Scripts", "python.exe"),
+        ]
+      : [
+          path.join(root, ".venv", "bin", "python"),
+          path.join(root, "venv", "bin", "python"),
+        ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }
