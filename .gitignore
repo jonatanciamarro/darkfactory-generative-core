@@ -84,3 +84,10 @@ livros/
 /orchestration/
 /models/
 .cache/
+
+# Model weights & binary artifacts (never commit)
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.safetensors
