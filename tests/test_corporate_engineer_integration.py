@@ -8,9 +8,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+LOCAL_CORPORATE_ENGINEER = (PROJECT_ROOT / ".." / "corporate engineer").resolve()
 
 
+@pytest.mark.skipif(
+    not LOCAL_CORPORATE_ENGINEER.is_dir(),
+    reason="local corporate-engineer checkout not available in this environment",
+)
 def test_requirements_txt_has_no_broken_corporate_engineer_path() -> None:
     """Ensure requirements.txt does not reference stale '../../Nova pasta/corporate-engineer'."""
     req_path = PROJECT_ROOT / "requirements.txt"
@@ -22,13 +29,18 @@ def test_requirements_txt_has_no_broken_corporate_engineer_path() -> None:
         if line.startswith("-e ") and "corporate" in line.lower():
             rel_target = line[3:].strip().strip('"').strip("'")
             resolved = (PROJECT_ROOT / rel_target).resolve()
-            assert resolved.is_dir(), f"Editable corporate-engineer path does not exist: {resolved}"
+            assert resolved.is_dir(), (
+                f"Editable corporate-engineer path does not exist: {resolved}"
+            )
 
 
 def test_corporate_engineer_package_and_modern_modules_available() -> None:
     """Verify corporate-engineer package and v0.1.0+ modules import cleanly and CLI works."""
+    pytest.importorskip("corporate_engineer")
     from corporate_engineer.mcp.server import CorporateEngineerMCPServer
-    from corporate_engineer.orchestrator.frontier_advisor import FrontierStaffAdvisorEngine
+    from corporate_engineer.orchestrator.frontier_advisor import (
+        FrontierStaffAdvisorEngine,
+    )
     from corporate_engineer.orchestrator.staff_mentor import StaffMentorEngine
     from corporate_engineer.orchestrator.sysinit import UniversalSysInitEngine
     from corporate_engineer.quality.doctor import EnvironmentDoctor
@@ -42,7 +54,9 @@ def test_corporate_engineer_package_and_modern_modules_available() -> None:
     cli_exe = PROJECT_ROOT / "venv" / "Scripts" / "corporate-engineer.exe"
     if not cli_exe.exists():
         cli_exe = PROJECT_ROOT / "venv" / "bin" / "corporate-engineer"
-    assert cli_exe.is_file(), f"corporate-engineer CLI executable missing in venv: {cli_exe}"
+    assert cli_exe.is_file(), (
+        f"corporate-engineer CLI executable missing in venv: {cli_exe}"
+    )
 
     proc = subprocess.run(
         [str(cli_exe), "--help"],
@@ -60,15 +74,25 @@ def test_corporate_engineer_package_and_modern_modules_available() -> None:
 def test_mcp_plugin_files_and_venv_resolution() -> None:
     """Verify workspace MCP plugin files exist and resolve DarkFactory's venv Python."""
     plugin_dir = PROJECT_ROOT / ".agents" / "plugins" / "corporate-engineer"
-    for rel in ("plugin.json", "mcp_config.json", "launch_mcp.mjs", "launch_mcp.py", "assets/logo.svg"):
-        assert (plugin_dir / rel).is_file(), f"Missing MCP plugin asset: {plugin_dir / rel}"
+    for rel in (
+        "plugin.json",
+        "mcp_config.json",
+        "launch_mcp.mjs",
+        "launch_mcp.py",
+        "assets/logo.svg",
+    ):
+        assert (plugin_dir / rel).is_file(), (
+            f"Missing MCP plugin asset: {plugin_dir / rel}"
+        )
 
     mjs_text = (plugin_dir / "launch_mcp.mjs").read_text(encoding="utf-8")
     assert '"venv"' in mjs_text or "'venv'" in mjs_text, (
         "launch_mcp.mjs must resolve DarkFactory's venv alongside .venv"
     )
 
-    spec = importlib.util.spec_from_file_location("df_launch_mcp", plugin_dir / "launch_mcp.py")
+    spec = importlib.util.spec_from_file_location(
+        "df_launch_mcp", plugin_dir / "launch_mcp.py"
+    )
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -98,11 +122,20 @@ def test_hooks_launcher_and_config_preserve_darkfactory_hooks() -> None:
     if expected_win.is_file():
         assert venv_py is not None and venv_py.resolve() == expected_win.resolve()
 
-    hooks_cfg = json.loads((PROJECT_ROOT / ".agents" / "hooks.json").read_text(encoding="utf-8"))
-    for key in ("corp-pipeline-orchestrator", "session-welcome", "auto-error-recovery", "keep-alive"):
+    hooks_cfg = json.loads(
+        (PROJECT_ROOT / ".agents" / "hooks.json").read_text(encoding="utf-8")
+    )
+    for key in (
+        "corp-pipeline-orchestrator",
+        "session-welcome",
+        "auto-error-recovery",
+        "keep-alive",
+    ):
         assert key in hooks_cfg, f"hooks.json must preserve '{key}' entry"
 
-    session_start_cmd = hooks_cfg["corp-pipeline-orchestrator"]["SessionStart"][0]["command"]
+    session_start_cmd = hooks_cfg["corp-pipeline-orchestrator"]["SessionStart"][0][
+        "command"
+    ]
     assert "run_hook.py session_start" in session_start_cmd
     assert "venv" in session_start_cmd
 
@@ -136,7 +169,12 @@ def test_session_start_preserves_darkfactory_git_hooks() -> None:
 def test_updated_agents_skills_workflows_and_preserved_assets() -> None:
     """Verify updated corp-pipeline ecosystem files and preserved DarkFactory-specific assets."""
     required_files = [
-        PROJECT_ROOT / ".agents" / "skills" / "corp-pipeline" / "templates" / "adr_template.md",
+        PROJECT_ROOT
+        / ".agents"
+        / "skills"
+        / "corp-pipeline"
+        / "templates"
+        / "adr_template.md",
         PROJECT_ROOT / ".agents" / "skills" / "o-que-voce-faria" / "SKILL.md",
         PROJECT_ROOT / ".agents" / "skills" / "staff-mentor" / "SKILL.md",
         PROJECT_ROOT / ".agents" / "agents" / "frontier-staff-advisor.md",

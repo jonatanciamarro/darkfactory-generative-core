@@ -1,0 +1,4 @@
+# Development & CI quality tooling (IMP-0016 Block B / ADR-023)
+ruff>=0.1.0
+mypy>=1.0.0
+pytest-timeout>=2.3.0
