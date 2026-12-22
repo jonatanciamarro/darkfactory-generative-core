@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Branch Ativa | chore/IMP-0018-swarm-llm-openrouter |
+| Branch Ativa | chore/backlog-status-sync |
 
 > Sincronizado em **2026-12-20** com **DTOs de Domínio do Voice Router (IMP-0013 / ADR-022, PR #27)** e com **Episódio Completo Renderizado de Ponta a Ponta** (40 Cenas / 834.77s / 13.91 Minutos), conformidade EBU R128 (-14 LUFS / -1.0 dBTP), **Corporate 5-Phase Pipeline (`/corp-pipeline`) integrado com Shift-Left TDD**, **Orchestrator v2.0 Autônomo Multivetorial (`/orch-v2`)**, **Grill-Me v2.0 Socrático (`/grill-v2`)**, **Plan v2.0 com Blast-Radius & DAG (`/plan-v2`)**, **Orquestração Visual Quádrupla Concluída**, **3 Shorts Funnel 9:16 Produzidos**, **Pacote Completo de Distribuição Algorítmica em 7 Idiomas**, **Auditoria Green Dollar 100/100 Aprovada** e **Suíte Pytest 100% Verde**.
 
