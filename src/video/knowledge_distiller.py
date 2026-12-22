@@ -32,9 +32,9 @@ try:
     import pypdf
 except ImportError:
     try:
-        import PyPDF2 as pypdf
+        import PyPDF2 as pypdf  # type: ignore[no-redef]
     except ImportError:
-        pypdf = None
+        pypdf = None  # type: ignore[assignment]
 logger = logging.getLogger("darkfactory.video.knowledge_distiller")
 DEFAULT_BOOKS_DIR = Path(
     "C:\\Users\\WDAGUtilityAccount\\Downloads\\Nova pasta\\darkfactory\\livros"

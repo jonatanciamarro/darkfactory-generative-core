@@ -41,10 +41,15 @@ DEFAULT_FOLEY_OUTPUT_DIR = BASE_DIR / "data" / "final" / "audio" / "foley_stems"
 
 
 def _slugify(val: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9_]+", "_", (val or "cue").strip().lower()).strip("_")[:64] or "cue"
+    return (
+        re.sub(r"[^a-zA-Z0-9_]+", "_", (val or "cue").strip().lower()).strip("_")[:64]
+        or "cue"
+    )
 
 
-def _write_stereo_wav(path: Path, pcm_mono: np.ndarray, sample_rate: int, pan: float = 0.0) -> Path:
+def _write_stereo_wav(
+    path: Path, pcm_mono: np.ndarray, sample_rate: int, pan: float = 0.0
+) -> Path:
     """Pan mono PCM into stereo and write as 16-bit PCM WAV."""
     path.parent.mkdir(parents=True, exist_ok=True)
     clamped = np.clip(pcm_mono, -0.95, 0.95)
@@ -85,7 +90,11 @@ class HybridFoleyEngine:
         sfx_dir: Path | str | None = None,
         sample_rate: int = 44100,
     ) -> None:
-        self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_FOLEY_OUTPUT_DIR.resolve()
+        self.output_dir = (
+            Path(output_dir).resolve()
+            if output_dir
+            else DEFAULT_FOLEY_OUTPUT_DIR.resolve()
+        )
         self.sfx_dir = Path(sfx_dir).resolve() if sfx_dir else DEFAULT_SFX_DIR.resolve()
         self.sample_rate = sample_rate
         self.sfx_manager = SFXManager(sfx_dir=self.sfx_dir)
@@ -100,7 +109,9 @@ class HybridFoleyEngine:
         # 1. TIER 1: Search Studio SFX Library (1,224 curated audio assets)
         # -------------------------------------------------------------
         best_match_id = self.sfx_manager.find_best_match(prompt)
-        audio_path = self.sfx_manager.get_audio_path(best_match_id) if best_match_id else None
+        audio_path = (
+            self.sfx_manager.get_audio_path(best_match_id) if best_match_id else None
+        )
 
         # Fallback to direct name or slug matching in catalog
         if not audio_path:
@@ -112,7 +123,9 @@ class HybridFoleyEngine:
                 if len(pcm) > 0:
                     processed = self._process_pcm(pcm, req)
                     out_path = self.output_dir / f"{slug}_tier1.wav"
-                    _write_stereo_wav(out_path, processed, self.sample_rate, pan=req.pan)
+                    _write_stereo_wav(
+                        out_path, processed, self.sample_rate, pan=req.pan
+                    )
                     dur = len(processed) / float(self.sample_rate)
 
                     return FoleyExecutionResult(
@@ -127,7 +140,9 @@ class HybridFoleyEngine:
                         cached_to_catalog=False,
                     )
             except Exception as exc:  # noqa: BLE001
-                logger.warning(f"Failed decoding studio SFX {audio_path}: {exc}. Evaluating Tier 2...")
+                logger.warning(
+                    f"Failed decoding studio SFX {audio_path}: {exc}. Evaluating Tier 2..."
+                )
 
         # -------------------------------------------------------------
         # 2. TIER 2: Neural Fallback Synthesis & Automatic Library Caching
@@ -192,7 +207,9 @@ class HybridFoleyEngine:
 
         # Apply Room Acoustic IR Convolver
         if req.acoustic_space != AcousticSpace.DRY_STUDIO:
-            audio = self.ir_convolver.apply_space(audio, req.acoustic_space, wet_mix=0.35)
+            audio = self.ir_convolver.apply_space(
+                audio, req.acoustic_space, wet_mix=0.35
+            )
 
         # Gain scaling
         linear_gain = 10.0 ** (req.gain_db / 20.0)
@@ -275,14 +292,15 @@ class HybridFoleyEngine:
                 subcategory="auto_cached",
                 relative_path=f"generated_foley/{file_path.name}",
                 format=file_path.suffix.lstrip("."),
-                size_bytes=file_path.stat().st_size if file_path.is_file() else 0,
                 duration_sec=dur,
                 tags=["neural", "foley", "darkfactory", slug],
                 origin_pack="Neural_Tier2",
             )
             catalog.items.append(item)
             catalog.total_count = len(catalog.items)
-            self.sfx_manager.save_catalog(catalog)
+            self.sfx_manager.manifest_path.write_text(
+                catalog.model_dump_json(indent=2), encoding="utf-8"
+            )
             logger.info(f"Dynamically registered neural asset in SFX catalog: {slug}")
         except Exception as exc:  # noqa: BLE001
             logger.debug(f"Manifest auto-registration skipped: {exc}")

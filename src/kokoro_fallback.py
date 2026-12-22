@@ -1,10 +1,10 @@
-#!/usr/bin/env python3
 """DarkFactory Kokoro-82M TTS Local Fallback Engine.
 
 Provides zero-cost, local CPU-based neural voice narration with acting-style
 mapping from CosyVoice instruct directives to Kokoro voices and pacing factors.
 Falls back seamlessly to Edge-TTS ChristopherNeural if Kokoro-ONNX weights are not yet cached.
 """
+
 import argparse
 import asyncio
 import json
@@ -14,24 +14,20 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    sys.stdout.reconfigure(encoding="utf-8")
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+    sys.stderr.reconfigure(encoding="utf-8")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("KokoroFallback")
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 SCRIPTS_DIR = DATA_DIR / "scripts"
 AUDIO_DIR = DATA_DIR / "audio"
 RAW_AUDIO_DIR = AUDIO_DIR / "raw"
-
-# Voice & Pacing Profile Mapping for Documentary Production
-# Maps CosyVoice instruct keywords to (Kokoro Voice ID, Speed Rate, Edge-TTS fallback voice)
-INSTRUCT_PROFILE_MAP = [
+INSTRUCT_PROFILE_MAP: list[dict[str, Any]] = [
     {
         "keywords": ["urgent", "urgency", "mounting dread", "alarm", "crisis"],
         "voice": "bm_lewis",
@@ -57,7 +53,15 @@ INSTRUCT_PROFILE_MAP = [
         "style_desc": "Intense cinematic suspense, hushed dramatic delivery (George)",
     },
     {
-        "keywords": ["documentary", "authoritative", "baritone", "netflix", "bbc", "cadence", "nolan"],
+        "keywords": [
+            "documentary",
+            "authoritative",
+            "baritone",
+            "netflix",
+            "bbc",
+            "cadence",
+            "nolan",
+        ],
         "voice": "bm_george",
         "speed": 0.98,
         "pitch": "-1Hz",
@@ -67,13 +71,12 @@ INSTRUCT_PROFILE_MAP = [
     {
         "keywords": ["american", "commercial", "fast", "modern"],
         "voice": "am_adam",
-        "speed": 1.00,
+        "speed": 1.0,
         "pitch": "0Hz",
         "edge_fallback": "en-US-ChristopherNeural",
         "style_desc": "Modern energetic American narrator (Adam)",
     },
 ]
-
 DEFAULT_VOICE = "bm_george"
 DEFAULT_SPEED = 0.98
 
@@ -86,12 +89,18 @@ class KokoroNarrator:
         model_path: Path | None = None,
         voices_path: Path | None = None,
         voice: str | None = None,
-    ):
+    ) -> None:
         if model_path is None:
             candidates = [
                 PROJECT_ROOT / "data" / "models" / "kokoro" / "kokoro-v0_19.onnx",
-                PROJECT_ROOT.parent / "data" / "models" / "kokoro" / "kokoro-v0_19.onnx",
-                Path(r"C:\Users\WDAGUtilityAccount\Downloads\Nova pasta\data\models\kokoro\kokoro-v0_19.onnx"),
+                PROJECT_ROOT.parent
+                / "data"
+                / "models"
+                / "kokoro"
+                / "kokoro-v0_19.onnx",
+                Path(
+                    "C:\\Users\\WDAGUtilityAccount\\Downloads\\Nova pasta\\data\\models\\kokoro\\kokoro-v0_19.onnx"
+                ),
             ]
             for c in candidates:
                 if c.is_file():
@@ -101,13 +110,14 @@ class KokoroNarrator:
             candidates = [
                 PROJECT_ROOT / "data" / "models" / "kokoro" / "voices.bin",
                 PROJECT_ROOT.parent / "data" / "models" / "kokoro" / "voices.bin",
-                Path(r"C:\Users\WDAGUtilityAccount\Downloads\Nova pasta\data\models\kokoro\voices.bin"),
+                Path(
+                    "C:\\Users\\WDAGUtilityAccount\\Downloads\\Nova pasta\\data\\models\\kokoro\\voices.bin"
+                ),
             ]
             for c in candidates:
                 if c.is_file():
                     voices_path = c
                     break
-
         self.model_path = model_path
         self.voices_path = voices_path
         self.default_voice = voice or DEFAULT_VOICE
@@ -117,15 +127,28 @@ class KokoroNarrator:
     def _init_kokoro(self) -> None:
         """Attempt to initialize Kokoro-ONNX runtime if available."""
         try:
-            from kokoro_onnx import Kokoro  # type: ignore
+            from kokoro_onnx import Kokoro
 
-            if self.model_path and self.model_path.is_file() and self.voices_path and self.voices_path.is_file():
-                self.kokoro_instance = Kokoro(str(self.model_path), str(self.voices_path))
-                logger.info(f"Kokoro-82M ONNX initialized with model: {self.model_path.name}")
+            if (
+                self.model_path
+                and self.model_path.is_file()
+                and self.voices_path
+                and self.voices_path.is_file()
+            ):
+                self.kokoro_instance = Kokoro(
+                    str(self.model_path), str(self.voices_path)
+                )
+                logger.info(
+                    f"Kokoro-82M ONNX initialized with model: {self.model_path.name}"
+                )
             else:
-                logger.debug("Kokoro-82M model files not specified or not found on disk.")
+                logger.debug(
+                    "Kokoro-82M model files not specified or not found on disk."
+                )
         except ImportError:
-            logger.debug("kokoro-onnx package not installed. Edge-TTS local proxy ready.")
+            logger.debug(
+                "kokoro-onnx package not installed. Edge-TTS local proxy ready."
+            )
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Could not load Kokoro-ONNX: {e}")
 
@@ -133,16 +156,15 @@ class KokoroNarrator:
     def map_instruct_to_voice_profile(instruct_text: str) -> dict[str, Any]:
         """Maps natural language acting instructions to concrete voice parameters."""
         instruct_lower = (instruct_text or "").lower()
-
         best_match = None
         max_matches = 0
-
         for profile in INSTRUCT_PROFILE_MAP:
-            matched_count = sum(1 for kw in profile["keywords"] if kw in instruct_lower)
+            matched_count = sum(
+                1 for kw in profile["keywords"] if kw in instruct_lower
+            )
             if matched_count > max_matches:
                 max_matches = matched_count
                 best_match = profile
-
         if best_match and max_matches > 0:
             return {
                 "voice": best_match["voice"],
@@ -151,7 +173,6 @@ class KokoroNarrator:
                 "edge_fallback": best_match["edge_fallback"],
                 "matched_style": best_match["style_desc"],
             }
-
         return {
             "voice": DEFAULT_VOICE,
             "speed": DEFAULT_SPEED,
@@ -164,30 +185,26 @@ class KokoroNarrator:
         self, text: str, voice_profile: dict[str, Any], output_path: Path
     ) -> bool:
         """Synthesizes high-fidelity voice using Edge-TTS as reliable local proxy."""
-        import edge_tts  # type: ignore
+        import edge_tts
 
         rate_pct = f"{int((voice_profile['speed'] - 1.0) * 100):+d}%"
         pitch_str = voice_profile.get("pitch", "-1Hz")
         voice_id = voice_profile.get("edge_fallback", "en-US-ChristopherNeural")
-
-        logger.info(f"Synthesizing via Edge-TTS proxy ({voice_id}, rate={rate_pct}, pitch={pitch_str})...")
+        logger.info(
+            f"Synthesizing via Edge-TTS proxy ({voice_id}, rate={rate_pct}, pitch={pitch_str})..."
+        )
         comm = edge_tts.Communicate(text, voice_id, rate=rate_pct, pitch=pitch_str)
         audio_buffer = bytearray()
-
         async for chunk in comm.stream():
             if chunk["type"] == "audio":
                 audio_buffer.extend(chunk["data"])
-
         if not audio_buffer:
             logger.error("Empty audio buffer received from TTS generator.")
             return False
-
-        # ADR-02: Write to .tmp and atomically replace
         tmp_target = output_path.with_suffix(f".tmp.{os.getpid()}")
         with open(tmp_target, "wb") as f:  # noqa: ASYNC230
             f.write(audio_buffer)
         tmp_target.replace(output_path)
-
         logger.info(f"Saved audio ({len(audio_buffer)} bytes) to: {output_path.name}")
         return True
 
@@ -202,45 +219,42 @@ class KokoroNarrator:
     ) -> bool:
         """Generate audio for a single documentary scene."""
         RAW_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-        dest_path = output_file or (RAW_AUDIO_DIR / f"scene_{scene_id}.wav")
-
+        dest_path = output_file or RAW_AUDIO_DIR / f"scene_{scene_id}.wav"
         profile = self.map_instruct_to_voice_profile(instruct_text)
         chosen_voice = voice or profile["voice"]
         chosen_speed = speed if speed is not None else profile["speed"]
-
         logger.info(
-            f"Scene {scene_id} Direction: '{instruct_text[:60]}...' -> Profile: {profile['matched_style']} "
-            f"[Voice: {chosen_voice} | Speed: {chosen_speed}x]"
+            f"Scene {scene_id} Direction: '{instruct_text[:60]}...' -> Profile: {profile['matched_style']} [Voice: {chosen_voice} | Speed: {chosen_speed}x]"
         )
-
-        # 1. Try native Kokoro-ONNX if instance is active
         if self.kokoro_instance is not None:
             try:
-                import soundfile as sf  # type: ignore
+                import soundfile as sf
 
                 lang = "en-gb" if chosen_voice.startswith("b") else "en-us"
                 samples, sample_rate = self.kokoro_instance.create(
                     tts_text, voice=chosen_voice, speed=chosen_speed, lang=lang
                 )
-                tmp_target = dest_path.with_name(f"{dest_path.stem}_{os.getpid()}.tmp{dest_path.suffix}")
+                tmp_target = dest_path.with_name(
+                    f"{dest_path.stem}_{os.getpid()}.tmp{dest_path.suffix}"
+                )
                 sf.write(str(tmp_target), samples, sample_rate)
                 tmp_target.replace(dest_path)
-                logger.info(f"Generated via Kokoro-82M ({chosen_voice}): {dest_path.name}")
+                logger.info(
+                    f"Generated via Kokoro-82M ({chosen_voice}): {dest_path.name}"
+                )
                 return True
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Kokoro synthesis failed, falling back to proxy: {e}")
-
-        # 2. Fallback to Edge-TTS neural proxy
         try:
-            # If output is .wav, edge_tts outputs mp3 format by default; we save as .mp3 or let ffmpeg transcode
             if dest_path.suffix.lower() == ".wav":
                 temp_mp3 = dest_path.with_suffix(".mp3")
                 proxy_profile = dict(profile)
                 if speed is not None:
                     proxy_profile["speed"] = chosen_speed
-                success = asyncio.run(self._synthesize_edge_fallback(tts_text, proxy_profile, temp_mp3))
+                success = asyncio.run(
+                    self._synthesize_edge_fallback(tts_text, proxy_profile, temp_mp3)
+                )
                 if success:
-                    # Convert MP3 to 16-bit 44.1kHz WAV if requested
                     self._transcode_to_wav(temp_mp3, dest_path)
                     if temp_mp3.exists() and temp_mp3 != dest_path:
                         try:
@@ -252,11 +266,12 @@ class KokoroNarrator:
                 proxy_profile = dict(profile)
                 if speed is not None:
                     proxy_profile["speed"] = chosen_speed
-                return asyncio.run(self._synthesize_edge_fallback(tts_text, proxy_profile, dest_path))
+                return asyncio.run(
+                    self._synthesize_edge_fallback(tts_text, proxy_profile, dest_path)
+                )
         except Exception as e:  # noqa: BLE001
             logger.error(f"TTS synthesis failed for scene {scene_id}: {e}")
             return False
-
         return False
 
     def _transcode_to_wav(self, input_audio: Path, output_wav: Path) -> None:
@@ -268,33 +283,43 @@ class KokoroNarrator:
         if not ffmpeg_bin:
             try:
                 import imageio_ffmpeg
+
                 ffmpeg_bin = imageio_ffmpeg.get_ffmpeg_exe()
             except Exception:  # noqa: BLE001
                 ffmpeg_bin = None
         if not ffmpeg_bin:
             project_root = Path(__file__).resolve().parent.parent
             candidates = [
-                project_root / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
-                Path(r"C:\ffmpeg\bin\ffmpeg.exe"),
-                Path(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"),
+                project_root
+                / "venv"
+                / "Lib"
+                / "site-packages"
+                / "imageio_ffmpeg"
+                / "binaries"
+                / "ffmpeg-win-x86_64-v9.0.2.exe",
+                Path("C:\\ffmpeg\\bin\\ffmpeg.exe"),
+                Path("C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe"),
             ]
             for c in candidates:
                 if c.is_file():
                     ffmpeg_bin = str(c)
                     break
-
         if ffmpeg_bin:
             cmd = [
-                ffmpeg_bin, "-y",
-                "-i", str(input_audio),
-                "-ar", "44100",
-                "-ac", "2",
-                "-c:a", "pcm_s16le",
-                str(output_wav)
+                ffmpeg_bin,
+                "-y",
+                "-i",
+                str(input_audio),
+                "-ar",
+                "44100",
+                "-ac",
+                "2",
+                "-c:a",
+                "pcm_s16le",
+                str(output_wav),
             ]
             subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
         else:
-            # Direct copy if no ffmpeg available
             shutil.copy2(input_audio, output_wav)
 
     def synthesize(
@@ -322,14 +347,11 @@ class KokoroNarrator:
         if not script_path.exists():
             logger.error(f"Script file not found: {script_path}")
             return False
-
         with open(script_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-
         scenes = data.get("scenes", [])
         logger.info(f"Processing {len(scenes)} scenes from {script_path.name}...")
         all_ok = True
-
         for s in scenes:
             s_id = s.get("scene_id", 1)
             text = s.get("audio_text", "")
@@ -345,50 +367,72 @@ class KokoroNarrator:
             )
             if not ok:
                 all_ok = False
-
         return all_ok
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DarkFactory Kokoro-82M TTS Local Fallback")
-    parser.add_argument("--script", type=str, default=None, help="Process entire script JSON")
+    parser = argparse.ArgumentParser(
+        description="DarkFactory Kokoro-82M TTS Local Fallback"
+    )
+    parser.add_argument(
+        "--script", type=str, default=None, help="Process entire script JSON"
+    )
     parser.add_argument("--scene", type=int, default=1, help="Scene ID")
     parser.add_argument("--text", type=str, default="", help="Narration text")
-    parser.add_argument("--instruct", type=str, default="", help="Acting instruction text")
-    parser.add_argument("--voice", type=str, default=None, help=f"Kokoro voice ID (default: {DEFAULT_VOICE}, or bm_lewis, am_adam, etc.)")
-    parser.add_argument("--speed", type=float, default=None, help=f"Playback speed factor (default: {DEFAULT_SPEED})")
-    parser.add_argument("--output", type=str, default=None, help="Output audio path (.wav / .mp3)")
+    parser.add_argument(
+        "--instruct", type=str, default="", help="Acting instruction text"
+    )
+    parser.add_argument(
+        "--voice",
+        type=str,
+        default=None,
+        help=f"Kokoro voice ID (default: {DEFAULT_VOICE}, or bm_lewis, am_adam, etc.)",
+    )
+    parser.add_argument(
+        "--speed",
+        type=float,
+        default=None,
+        help=f"Playback speed factor (default: {DEFAULT_SPEED})",
+    )
+    parser.add_argument(
+        "--output", type=str, default=None, help="Output audio path (.wav / .mp3)"
+    )
     args = parser.parse_args()
-
     narrator = KokoroNarrator()
-
     if args.script:
         script_file = Path(args.script)
-        success = narrator.process_script(script_file, voice=args.voice, speed=args.speed)
+        success = narrator.process_script(
+            script_file, voice=args.voice, speed=args.speed
+        )
         if success:
             print("\n🎉 All scenes successfully narrated via local TTS engine!")
             sys.exit(0)
         else:
-            print("\n❌ Errors occurred during batch script narration.", file=sys.stderr)
+            print(
+                "\n❌ Errors occurred during batch script narration.", file=sys.stderr
+            )
             sys.exit(1)
-
     if not args.text:
-        # Default test phrase
-        sample_text = (
-            "At 12:15 AM on September 26, 1983, a red siren illuminated a top-secret Soviet bunker outside Moscow. "
-            "The radar screens confirmed what every officer dreaded: five American nuclear warheads were already in the air."
-        )
+        sample_text = "At 12:15 AM on September 26, 1983, a red siren illuminated a top-secret Soviet bunker outside Moscow. The radar screens confirmed what every officer dreaded: five American nuclear warheads were already in the air."
         sample_instruct = "Speak with controlled urgency and mounting dread, deep authoritative baritone."
         dest = RAW_AUDIO_DIR / "scene_1.wav"
-        print(f"No text supplied. Running verification test on Scene 1 (Voice: {args.voice or DEFAULT_VOICE})...")
-        ok = narrator.synthesize_scene(1, sample_text, sample_instruct, dest, voice=args.voice, speed=args.speed)
+        print(
+            f"No text supplied. Running verification test on Scene 1 (Voice: {args.voice or DEFAULT_VOICE})..."
+        )
+        ok = narrator.synthesize_scene(
+            1, sample_text, sample_instruct, dest, voice=args.voice, speed=args.speed
+        )
         if ok:
             print(f"✅ Scene 1 test audio successfully created at: {dest}")
         sys.exit(0 if ok else 1)
-
     dest_file = Path(args.output) if args.output else None
     ok = narrator.synthesize_scene(
-        args.scene, args.text, args.instruct, dest_file, voice=args.voice, speed=args.speed
+        args.scene,
+        args.text,
+        args.instruct,
+        dest_file,
+        voice=args.voice,
+        speed=args.speed,
     )
     sys.exit(0 if ok else 1)
 

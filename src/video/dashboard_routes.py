@@ -664,7 +664,7 @@ async def mix_audio_endpoint(req: AudioMixRequest):
     m_path = (
         (readers.FINAL_AUDIO_DIR / req.soundtrack_file) if req.soundtrack_file else None
     )
-    if m_path and not m_path.exists():
+    if m_path and not m_path.exists() and req.soundtrack_file:
         staging_m = (
             Path(readers.BASE_DIR)
             / "data"
