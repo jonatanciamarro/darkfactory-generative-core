@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality gates (diff ratchet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install runtime dependencies (excluding local editable corporate-engineer)
+        run: |
+          grep -v -E '^[[:space:]]*-e[[:space:]]' requirements.txt > "$RUNNER_TEMP/requirements-ci.txt"
+          python -m pip install --upgrade pip
+          python -m pip install -r "$RUNNER_TEMP/requirements-ci.txt" -r requirements-dev.txt
+
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Install FFmpeg (system media tooling)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Secret scan (blocking)
+        run: python .agents/skills/corp-pipeline/scripts/secret_scanner.py .
+
+      - name: Tests (blocking, fast tier)
+        run: python -m pytest -m "not slow" -q
+
+      - name: Collect changed Python files (ratchet scope)
+        id: changed
+        run: |
+          git fetch origin main --depth=1 || true
+          git diff --name-only --diff-filter=ACM origin/main...HEAD -- '*.py' > "$RUNNER_TEMP/changed_py.txt" || true
+          echo "count=$(wc -l < "$RUNNER_TEMP/changed_py.txt" | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Ruff on changed files (blocking ratchet)
+        if: steps.changed.outputs.count != '0'
+        run: xargs -a "$RUNNER_TEMP/changed_py.txt" -d '\n' python -m ruff check
+
+      - name: Mypy on changed files (blocking ratchet)
+        if: steps.changed.outputs.count != '0'
+        run: >-
+          xargs -a "$RUNNER_TEMP/changed_py.txt" -d '\n'
+          python -m mypy --ignore-missing-imports --explicit-package-bases --follow-imports=silent
+
+      - name: Ruff full repo (advisory baseline)
+        continue-on-error: true
+        run: python -m ruff check .
+
+      - name: Mypy full repo (advisory baseline)
+        continue-on-error: true
+        run: python -m mypy src --ignore-missing-imports --explicit-package-bases
