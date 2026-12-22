@@ -43,7 +43,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0015` | Integração do DAG Orchestrator com Checkpoints de Recuperação no `run_pilot_pipeline.py` | `RELIABILITY` | Média (M) | `PROPOSED` | `2026-11-20` |
 | `IMP-0016` | Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D) | `ARCHITECTURE` | Média (M) | `IMPLEMENTED` (A: dev tooling `requirements-dev.txt` + `pyproject.toml`; B: CI ratchet, ADR-023; C: README sync + `.gitignore`, PR #32; D: CORS + venv multiplataforma + testes comportamentais, ADR-024) | `2026-11-26` |
 | `IMP-0017` | Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático | `QUALITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-21` |
-| `IMP-0018` | Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real) | `INTEGRATION` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-21` |
+| `IMP-0018` | Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real) | `INTEGRATION` | Média (M) | `IMPLEMENTED` (config OpenRouter; 2/2 AGENT_EXECUTED) | `2026-12-21` |
 
 ---
 
@@ -196,10 +196,10 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0018: Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real)
 - **Categoria**: `INTEGRATION` | `CAPABILITY`
-- **Status**: `SAVED_NOT_APPROVED`
+- **Status**: `IMPLEMENTED` (2026-12-21) — resolvido por configuração de provider, sem mudança de código.
 - **Data de Descoberta**: 2026-12-21
-- **Problema / Limitação Atual**: `swarm_consensus` com `use_llm=true` reporta `swarm_llm: {requested: true, active: true, model_ref: "opencode/deepseek-v4.1-flash-free#low"}`, porém a execução resulta em `0 AGENT_EXECUTED / 2 STATIC_PROXY` (`execution_kind: STATIC_PROXY`): os papéis caem no proxy determinístico em vez de executar como agentes LLM.
-- **Solução Proposta**: Investigar o executor `custom-executor` do swarm para conectar o modelo ativo do harness à execução real dos papéis (prompt por papel, tool calling e agregação), com fallback determinístico rotulado quando o LLM não estiver disponível. TDD com swarm de 2 papéis e asserção de `agent_executed_tasks > 0`.
-- **Benefícios Esperados**: Consenso multi-perspectiva real (não proxy), habilitando revisões arquiteturais autônomas de fato.
-- **Componentes Afetados**: `src/corporate_engineer/orchestrator/swarm.py`, executor do harness/MCP `swarm_consensus`.
-- **Complexidade**: Média (M).
+- **Problema / Limitação Atual**: `swarm_consensus` com `use_llm=true` reportava `swarm_llm: {requested: true, active: true, model_ref: "opencode/deepseek-v4.1-flash-free#low"}`, porém a execução resultava em `0 AGENT_EXECUTED / 2 STATIC_PROXY` (`execution_kind: STATIC_PROXY`).
+- **Causa raiz (investigada)**: o wiring do executor LLM **funciona**; o transporte `opencode` respondia `ProviderRequestError: rate_limit:429` e o protocolo de markers (IMP-0078) rotulava corretamente o fallback como `STATIC_PROXY`.
+- **Resolução**: configurar provider HTTP no `.env` do DarkFactory: `CORP_SWARM_PROVIDER=openrouter`, `CORP_SWARM_MODEL=openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` e `OPENROUTER_API_KEY` (tier free; `liquid/lfm-3-1.7b:free` também validado). Verificação ao vivo via MCP: **2 AGENT_EXECUTED / 0 STATIC_PROXY**.
+- **Nota operacional**: o `.env` é gitignored; a config é local por máquina. Modelos free sofrem 429 intermitente → fallback determinístico continua correto e rotulado.
+- **Componentes Afetados**: `.env` (local), `src/corporate_engineer/orchestrator/swarm_llm.py` (nenhuma mudança necessária).
