@@ -42,6 +42,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0014` | Redução da Complexidade Ciclomática e Modularização de `StoryValidator` | `ARCHITECTURE` | Média (M) | `PROPOSED` | `2026-11-20` |
 | `IMP-0015` | Integração do DAG Orchestrator com Checkpoints de Recuperação no `run_pilot_pipeline.py` | `RELIABILITY` | Média (M) | `PROPOSED` | `2026-11-20` |
 | `IMP-0016` | Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D) | `ARCHITECTURE` | Média (M) | `IN_PROGRESS` (Bloco B entregue: CI ratchet, ADR-023) | `2026-11-26` |
+| `IMP-0017` | Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático | `QUALITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-21` |
 
 ---
 
@@ -173,3 +174,18 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
   - **Bloco D**: Refatorar `tests/test_pipeline_connectivity.py` para testes comportamentais, resolver `venv` multiplataforma em `run_pilot_pipeline.py` e restringir CORS em `src/dashboard/app.py`.
 - **Componentes Afetados**: `requirements.txt`, `requirements-dev.txt`, `pyproject.toml`, `.github/workflows/ci.yml`, `README.md`, `.gitignore`, `tests/test_pipeline_connectivity.py`, `run_pilot_pipeline.py`, `src/dashboard/app.py`.
 - **Complexidade**: Média (M).
+
+---
+
+### 🔹 IMP-0017: Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático
+- **Categoria**: `QUALITY` | `RELIABILITY`
+- **Status**: `SAVED_NOT_APPROVED`
+- **Data de Descoberta**: 2026-12-21
+- **Problema / Limitação Atual**: O baseline `ruff --select F821` acusa 3 nomes indefinidos, todos latentes em runtime:
+  - `src/generate_pilot_audio.py:71` → `logger` não definido.
+  - `src/video/minimax_h3_engine.py:175` → `json` não importado.
+  - `.agents/skills/cinetic/scripts/forensics.py:4004` → `last` não definido.
+- **Solução Proposta**: TDD RED→GREEN por arquivo (teste que exercita o caminho + import/definição corretos), validação com `ruff --select F821 .` zerado e regressão global.
+- **Benefícios Esperados**: Eliminar `NameError` em produção e zerar o último gate estático barato do repositório.
+- **Componentes Afetados**: `src/generate_pilot_audio.py`, `src/video/minimax_h3_engine.py`, `.agents/skills/cinetic/scripts/forensics.py`.
+- **Complexidade**: Baixa (S).

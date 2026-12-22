@@ -8,7 +8,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/Pytest-77_Passed_100%25-22c55e?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![Tests](https://img.shields.io/badge/Pytest-541_Passed-22c55e?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
 [![Google Flow](https://img.shields.io/badge/Google_Flow-Veo_3.1_%26_Omni_Flash_1.2-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
 [![MiniMax Hailuo](https://img.shields.io/badge/MiniMax-Hailuo_H3_T2V-FF6F00?style=for-the-badge)](https://minimaxi.com/)
 [![Voice Routing](https://img.shields.io/badge/Voice-Kokoro--82M_bm__george_%26_CosyVoice_3-0EA5E9?style=for-the-badge)](https://github.com/thewh1teagle/kokoro-onnx)
@@ -403,7 +403,7 @@ darkfactory/
 │   ├── youtube_publisher.py            # Fase 5: Upload YouTube Data API v3
 │   ├── daemon_darkfactory.py           # Supervisor autônomo 24/7 com heartbeat atômico
 │   └── dashboard/                      # FastAPI + SPA iOS 27 Liquid Glass (:8502)
-└── tests/                              # 11 suítes automatizadas (77 testes unitários e API)
+└── tests/                              # 67 suítes automatizadas (541 testes unitários e API, 3 skipped)
 ```
 
 ### 5. Guia Rápido de Comandos CLI
@@ -420,7 +420,7 @@ darkfactory/
 | `python -m src.shorts_generator --input ... --duration 55` | Gera corte vertical 9:16 com legendas para YouTube Shorts / Reels. |
 | `python -m src.youtube_publisher --video ... --title "..." --dry-run` | Simula ou realiza o upload no YouTube Studio (`unlisted`, `public`, `private`). |
 | `python -m src.daemon_darkfactory --once --dry-run` | Executa um ciclo completo do supervisor autônomo 24/7 e encerra. |
-| `pytest tests` | Executa a suíte completa de **77 testes automatizados (100% verde)**. |
+| `pytest tests` | Executa a suíte completa de **541 testes automatizados (3 skipped, 100% verde)**. |
 
 ---
 
