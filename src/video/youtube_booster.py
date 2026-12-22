@@ -22,7 +22,7 @@ import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, ConfigDict, Field
 
 if sys.platform.startswith("win"):
@@ -170,6 +170,44 @@ class SteppsAudit(_FrozenDTO):
     triggers: Any = None
     high_arousal_emotion: Any = None
     primary_arousal_emotion: Any = None
+
+
+class SelfCertificationCategory(_FrozenDTO):
+    """One YouTube Studio self-certification questionnaire answer."""
+
+    declared: str
+    rating: str
+    justification: str
+    disclosure_checkbox: bool | None = None
+
+
+class SelfCertificationManifest(_FrozenDTO):
+    """Contract returned by ``generate_self_certification_manifest``.
+
+    ``self_certification_questionnaire`` stays a map of category id -> typed
+    answer (ADR-022: maps remain dict, their values become DTOs).
+    """
+
+    project_id: str
+    self_certification_questionnaire: Dict[str, SelfCertificationCategory] = Field(
+        default_factory=dict
+    )
+    projected_monetization_status: str = ""
+    rating_accuracy_tier: str = ""
+    human_review_recommended: bool = False
+    edsa_exemption_applied: bool = False
+    studio_submission_guide: str = ""
+
+
+class EdsaFramingAudit(_FrozenDTO):
+    """Contract returned by ``evaluate_edsa_framing``."""
+
+    has_edsa_protection: bool
+    edsa_score: int
+    anchors_detected: List[str] = Field(default_factory=list)
+    disclaimer_present: bool = False
+    status: Literal["EDSA_PROTECTED", "EDSA_INSUFFICIENT"]
+    policy_reference: str
 
 
 class YouTubeAlgorithmBoosterBridge:
@@ -326,37 +364,43 @@ class YouTubeAlgorithmBoosterBridge:
 
     def generate_self_certification_manifest(
         self, project_id: str, title: str, description: str, script_text: str = ""
-    ) -> Dict[str, Any]:
+    ) -> SelfCertificationManifest:
         """Pre-screens video metadata for the YouTube Studio Self-Certification Questionnaire."""
         if self.df_qc:
-            return self.df_qc.generate_self_certification_manifest(
+            delegated = self.df_qc.generate_self_certification_manifest(
                 project_id=project_id,
                 title=title,
                 description=description,
                 script_text=script_text,
             )
-        return {
-            "project_id": project_id,
-            "projected_monetization_status": "🟢 Green Dollar Sign (Fully Monetized)",
-            "rating_accuracy_tier": "High (Calibrated Trust Profile)",
-            "edsa_exemption_applied": True,
-            "human_review_recommended": False,
-        }
+            return SelfCertificationManifest.model_validate(
+                delegated.model_dump() if isinstance(delegated, BaseModel) else delegated
+            )
+        return SelfCertificationManifest(
+            project_id=project_id,
+            projected_monetization_status="🟢 Green Dollar Sign (Fully Monetized)",
+            rating_accuracy_tier="High (Calibrated Trust Profile)",
+            edsa_exemption_applied=True,
+            human_review_recommended=False,
+        )
 
     def evaluate_edsa_framing(
         self, title: str, description: str, script_text: str = ""
-    ) -> Dict[str, Any]:
+    ) -> EdsaFramingAudit:
         """Evaluates whether sensitive/war/conflict references meet YouTube's EDSA standards."""
         if self.df_qc:
-            return self.df_qc.evaluate_edsa_framing(
+            delegated = self.df_qc.evaluate_edsa_framing(
                 title=title, description=description, script_text=script_text
             )
-        return {
-            "has_edsa_protection": True,
-            "edsa_score": 90,
-            "status": "EDSA_PROTECTED",
-            "policy_reference": "YouTube Advertiser-Friendly Guidelines (EDSA Context Exemption)",
-        }
+            return EdsaFramingAudit.model_validate(
+                delegated.model_dump() if isinstance(delegated, BaseModel) else delegated
+            )
+        return EdsaFramingAudit(
+            has_edsa_protection=True,
+            edsa_score=90,
+            status="EDSA_PROTECTED",
+            policy_reference="YouTube Advertiser-Friendly Guidelines (EDSA Context Exemption)",
+        )
 
     def score_viral_stepps(
         self,
@@ -821,8 +865,8 @@ class YouTubeAlgorithmBoosterBridge:
             "official_series_playlist": series_meta.model_dump(),
             "seamless_outro_audit": outro_audit.model_dump(),
             "codec_readiness_audit": codec_check.model_dump(),
-            "self_certification_manifest": self_cert,
-            "edsa_compliance_audit": edsa_audit,
+            "self_certification_manifest": self_cert.model_dump(),
+            "edsa_compliance_audit": edsa_audit.model_dump(),
             "stepps_virality_audit": stepps_audit.model_dump(),
             "title_thumbnail_lint": title_thumb_lint.model_dump(),
             "copy_clarity_audit": copy_clarity_audit,

@@ -9,6 +9,9 @@ from src.video.youtube_booster import (
     YouTubeAlgorithmBoosterBridge,
     TriVariantThumbnail,
     run_youtube_booster_cli,
+    EdsaFramingAudit,
+    SelfCertificationCategory,
+    SelfCertificationManifest,
 )
 
 
@@ -83,9 +86,28 @@ def test_self_certification_manifest():
         title="The 1983 Soviet Missile Crisis",
         description="Historical analysis of declassified early warning telemetry.",
     )
-    assert manifest["project_id"] == "test_cert_id"
-    assert "Green Dollar Sign" in manifest["projected_monetization_status"]
-    assert manifest["rating_accuracy_tier"] == "High (Calibrated Trust Profile)"
+    assert isinstance(manifest, SelfCertificationManifest)
+    assert manifest.project_id == "test_cert_id"
+    assert "Green Dollar Sign" in manifest.projected_monetization_status
+    assert manifest.rating_accuracy_tier == "High (Calibrated Trust Profile)"
+    entry = manifest.self_certification_questionnaire["violence"]
+    assert isinstance(entry, SelfCertificationCategory)
+    assert entry.rating == "Eligible for all ads"
+    assert manifest.self_certification_questionnaire["altered_or_synthetic_content"].disclosure_checkbox is True
+    with pytest.raises(ValueError):
+        manifest.project_id = "mutated"  # type: ignore[misc]
+
+
+def test_self_certification_manifest_fallback_without_qc():
+    bridge = YouTubeAlgorithmBoosterBridge()
+    bridge.df_qc = None
+    manifest = bridge.generate_self_certification_manifest(
+        project_id="fallback_id", title="T", description="D"
+    )
+    assert isinstance(manifest, SelfCertificationManifest)
+    assert manifest.project_id == "fallback_id"
+    assert manifest.self_certification_questionnaire == {}
+    assert manifest.studio_submission_guide == ""
 
 
 def test_edsa_framing():
@@ -94,9 +116,23 @@ def test_edsa_framing():
         title="1983 Soviet False Nuclear Alarm",
         description="Historical archival documentary investigation into military telemetry.",
     )
-    assert edsa["has_edsa_protection"] is True
-    assert edsa["status"] == "EDSA_PROTECTED"
-    assert edsa["edsa_score"] >= 60
+    assert isinstance(edsa, EdsaFramingAudit)
+    assert edsa.has_edsa_protection is True
+    assert edsa.status == "EDSA_PROTECTED"
+    assert edsa.edsa_score >= 60
+    assert isinstance(edsa.anchors_detected, list)
+    with pytest.raises(ValueError):
+        edsa.edsa_score = 0  # type: ignore[misc]
+
+
+def test_edsa_framing_fallback_without_qc():
+    bridge = YouTubeAlgorithmBoosterBridge()
+    bridge.df_qc = None
+    edsa = bridge.evaluate_edsa_framing(title="T", description="D")
+    assert isinstance(edsa, EdsaFramingAudit)
+    assert edsa.has_edsa_protection is True
+    assert edsa.anchors_detected == []
+    assert edsa.disclaimer_present is False
 
 
 def test_build_master_youtube_package(tmp_path):
@@ -120,6 +156,9 @@ def test_build_master_youtube_package(tmp_path):
     assert out_file.exists()
     saved = json.loads(out_file.read_text(encoding="utf-8"))
     assert saved["project_id"] == "master_test_proj"
+    # DTO contracts are serialized back to plain JSON documents in the package.
+    assert isinstance(saved["self_certification_manifest"], dict)
+    assert isinstance(saved["edsa_compliance_audit"], dict)
 
 
 def test_cli_runner_integration(tmp_path, monkeypatch):
