@@ -3999,7 +3999,7 @@ def motion_floor(path, info, end_from=None, freezes=(), ignore=()):
         return mad[f] < P['noise_mad'] and mad2[f] < P['noise_ratio'] * mad[f] and mad[f - 1] > 0.6 * mad[f]
 
     fz = [frozen(f) for f in range(n)]
-    runs, a = [], None
+    runs, a, last = [], None, None
     for f in body + [None]:
         if f is not None and fz[f] and (a is None or f == last + 1):
             a = f if a is None else a

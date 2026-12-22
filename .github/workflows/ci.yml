@@ -60,9 +60,12 @@ jobs:
 
       - name: Mypy on changed files (blocking ratchet)
         if: steps.changed.outputs.count != '0'
-        run: >-
-          xargs -a "$RUNNER_TEMP/changed_py.txt" -d '\n'
-          python -m mypy --ignore-missing-imports --explicit-package-bases --follow-imports=silent
+        run: |
+          # .agents/ holds vendored skill scripts; the repo's mypy scope is src/ (baseline), so exclude them here.
+          grep -v '^\.agents/' "$RUNNER_TEMP/changed_py.txt" > "$RUNNER_TEMP/changed_py_mypy.txt" || true
+          if [ -s "$RUNNER_TEMP/changed_py_mypy.txt" ]; then
+            xargs -a "$RUNNER_TEMP/changed_py_mypy.txt" -d '\n' python -m mypy --ignore-missing-imports --explicit-package-bases --follow-imports=silent
+          fi
 
       - name: Ruff full repo (advisory baseline)
         continue-on-error: true

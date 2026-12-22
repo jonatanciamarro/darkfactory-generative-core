@@ -10,14 +10,14 @@ generation is unavailable.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
-import os
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Optional, Union
 
 import cv2
 import numpy as np
@@ -25,8 +25,8 @@ import numpy as np
 # Windows UTF-8 enforcement (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     except Exception:
         pass
 
@@ -259,7 +259,7 @@ class MiniMaxH3VideoEngine:
             base_canvas[:, :, 2] = (y_coords * 0.8).astype(np.uint8)  # Red
 
         # Initialize VideoWriter for temporary silent stream
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")  # type: ignore[attr-defined]
         writer = cv2.VideoWriter(str(temp_silent), fourcc, fps, (width, height))
 
         max_dx = base_canvas.shape[1] - width
