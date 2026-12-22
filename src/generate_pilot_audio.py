@@ -11,12 +11,14 @@ Generates broadcast-mastered neural narration for the pilot documentary using:
 import argparse
 import asyncio
 import json
-import os
+import logging
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import List
+
+logger = logging.getLogger("generate_pilot_audio")
 
 # Force UTF-8 on Windows stdout/stderr (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
@@ -213,7 +215,6 @@ def run_pipeline(
             MasterVoiceRouter,
             ENGINE_COSYVOICE,
             ENGINE_KOKORO_LOCAL,
-            NarratorConsistencyViolationError,
         )
         router = MasterVoiceRouter(locks_persistence_path=AUDIO_DIR / "narrator_locks.json", output_dir=AUDIO_DIR)
         existing_lock = router.get_lock(project_id)
@@ -279,7 +280,7 @@ def run_pipeline(
             else:
                 dur = float(scene.get("estimated_duration_sec", 12.0))
                 subprocess.run(
-                    [get_ffmpeg_bin(), "-y", "-f", "lavfi", "-i", f"anullsrc=r=44100:cl=mono", "-t", str(dur), str(scene_mp3)],
+                    [get_ffmpeg_bin(), "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", str(dur), str(scene_mp3)],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                 )
             durations.append(dur)
@@ -392,7 +393,7 @@ def run_pipeline(
         shutil.copy2(full_mp3, generic_mp3)
 
     # Subtitles
-    srt_content = generate_srt(scenes, durations, full_srt)
+    generate_srt(scenes, durations, full_srt)
     shutil.copy2(full_srt, generic_srt)
 
     print("\n🎉 Broadcast Narration Pipeline Complete!")
