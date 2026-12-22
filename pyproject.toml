@@ -1,0 +1,29 @@
+# Tooling configuration for DarkFactory.
+# This repository is NOT a distributable package, so this file intentionally
+# contains ONLY [tool.*] sections - no [project] and no [build-system].
+
+# --- pytest -----------------------------------------------------------------
+[tool.pytest.ini_options]
+# Collect only the repository test suite.
+testpaths = ["tests"]
+# Register the "slow" marker so `pytest -m "not slow"` (the CI gate) runs
+# warning-free. Measured E2E/pipeline tests carry this marker.
+markers = [
+    "slow: measured E2E/pipeline tests",
+]
+
+# --- ruff -------------------------------------------------------------------
+[tool.ruff]
+# Matches the Python version used by the venv and CI.
+target-version = "py312"
+# Deliberately NO [tool.ruff.lint] select list: the repo baseline must stay
+# exactly at ruff's default rule set (4,479 findings when this was added) so
+# the CI advisory baseline does not change. Expanding the rule set is tracked
+# separately.
+
+# --- mypy -------------------------------------------------------------------
+[tool.mypy]
+# Mirrors the flags CI passes on the command line today.
+ignore_missing_imports = true
+explicit_package_bases = true
+follow_imports = "silent"

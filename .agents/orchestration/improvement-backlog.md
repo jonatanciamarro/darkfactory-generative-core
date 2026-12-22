@@ -41,7 +41,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0013` | Contratos Fortemente Tipados Pydantic v2 nos Retornos de `ai_engine_suite.py` | `QUALITY` | Média (M) | `PROPOSED` | `2026-11-20` |
 | `IMP-0014` | Redução da Complexidade Ciclomática e Modularização de `StoryValidator` | `ARCHITECTURE` | Média (M) | `PROPOSED` | `2026-11-20` |
 | `IMP-0015` | Integração do DAG Orchestrator com Checkpoints de Recuperação no `run_pilot_pipeline.py` | `RELIABILITY` | Média (M) | `PROPOSED` | `2026-11-20` |
-| `IMP-0016` | Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D) | `ARCHITECTURE` | Média (M) | `IN_PROGRESS` (Bloco B entregue: CI ratchet, ADR-023) | `2026-11-26` |
+| `IMP-0016` | Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D) | `ARCHITECTURE` | Média (M) | `IMPLEMENTED` (A: dev tooling `requirements-dev.txt` + `pyproject.toml`; B: CI ratchet, ADR-023; C: README sync + `.gitignore`, PR #32; D: CORS + venv multiplataforma + testes comportamentais, ADR-024) | `2026-11-26` |
 | `IMP-0017` | Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático | `QUALITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-21` |
 
 ---
@@ -164,14 +164,15 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0016: Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D)
 - **Categoria**: `ARCHITECTURE` | `QUALITY`
-- **Status**: `SAVED_NOT_APPROVED`
+- **Status**: `IMPLEMENTED`
 - **Data de Descoberta**: 2026-11-26
 - **Problema / Limitação Atual**: `requirements.txt` referencia path local externo (`-e ../../Nova pasta/corporate-engineer`), não há workflow CI em `.github/workflows/`, `README.md` está dessincronizado (77 vs 465 testes), `tests/test_pipeline_connectivity.py` usa asserções frágeis com `inspect.getsource`, `run_pilot_pipeline.py` assume Windows para o `venv` e `src/dashboard/app.py` usa `allow_origins=["*"]` com `allow_credentials=True`.
 - **Solução Proposta**:
-  - **Bloco A**: Remover `-e ../../Nova pasta/corporate-engineer` de `requirements.txt`, criar `requirements-dev.txt` (`ruff`, `mypy`, `pytest-timeout`) e `pyproject.toml`.
+  - ✅ **Bloco A** *(concluído)*: ~~Remover `-e ../../Nova pasta/corporate-engineer` de `requirements.txt`~~ *(mantido por decisão de junction aprovada)*, criar `requirements-dev.txt` (`ruff`, `mypy`, `pytest-timeout`) e `pyproject.toml`.
   - **Bloco B**: Adicionar `.github/workflows/ci.yml` com lint (`ruff`), `mypy`, `secret_scanner.py` e `pytest -m "not slow"`.
   - **Bloco C**: Sincronizar `README.md` (465+ testes, guia `--dry-run`) e adicionar regras preventivas de binários no `.gitignore`.
   - **Bloco D**: Refatorar `tests/test_pipeline_connectivity.py` para testes comportamentais, resolver `venv` multiplataforma em `run_pilot_pipeline.py` e restringir CORS em `src/dashboard/app.py`.
+- **Progresso (2026-12-21)**: Bloco A entregue (`requirements-dev.txt` + configuração de ferramentas no `pyproject.toml`; linha `-e "../corporate engineer"` mantida por decisão de junction aprovada no Gate 1). Blocos B–D já mergeados (ADR-023, PR #32, ADR-024) → `IMPLEMENTED`.
 - **Componentes Afetados**: `requirements.txt`, `requirements-dev.txt`, `pyproject.toml`, `.github/workflows/ci.yml`, `README.md`, `.gitignore`, `tests/test_pipeline_connectivity.py`, `run_pilot_pipeline.py`, `src/dashboard/app.py`.
 - **Complexidade**: Média (M).
 
