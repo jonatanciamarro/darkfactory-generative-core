@@ -358,6 +358,9 @@ cd darkfactory
 
 # Instale as dependências industriais
 pip install -r requirements.txt
+
+# Instale as ferramentas de desenvolvimento (ruff, mypy, pytest-timeout)
+pip install -r requirements-dev.txt
 ```
 
 ### 3. Configuração de Variáveis de Ambiente (`.env`)
