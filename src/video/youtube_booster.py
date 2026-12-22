@@ -375,7 +375,9 @@ class YouTubeAlgorithmBoosterBridge:
                 script_text=script_text,
             )
             return SelfCertificationManifest.model_validate(
-                delegated.model_dump() if isinstance(delegated, BaseModel) else delegated
+                delegated.model_dump()
+                if isinstance(delegated, BaseModel)
+                else delegated
             )
         return SelfCertificationManifest(
             project_id=project_id,
@@ -394,7 +396,9 @@ class YouTubeAlgorithmBoosterBridge:
                 title=title, description=description, script_text=script_text
             )
             return EdsaFramingAudit.model_validate(
-                delegated.model_dump() if isinstance(delegated, BaseModel) else delegated
+                delegated.model_dump()
+                if isinstance(delegated, BaseModel)
+                else delegated
             )
         return EdsaFramingAudit(
             has_edsa_protection=True,
@@ -551,7 +555,7 @@ class YouTubeAlgorithmBoosterBridge:
 
     def lint_title_thumbnail_pair(
         self, title: str, thumbnail_text: str
-    ) -> dict[str, Any]:
+    ) -> TitleThumbnailLint:
         """Audit YouTube title + thumbnail overlay pairing for cognitive complementarity."""
         import re
 
@@ -922,8 +926,12 @@ class YouTubeAlgorithmBoosterBridge:
                     (1280, 720), Image.Resampling.LANCZOS
                 )
         try:
-            font_big = ImageFont.truetype("arialbd.ttf", 72)
-            font_sub = ImageFont.truetype("arialbd.ttf", 30)
+            font_big: ImageFont.FreeTypeFont | ImageFont.ImageFont = ImageFont.truetype(
+                "arialbd.ttf", 72
+            )
+            font_sub: ImageFont.FreeTypeFont | ImageFont.ImageFont = ImageFont.truetype(
+                "arialbd.ttf", 30
+            )
         except Exception:  # noqa: BLE001
             try:
                 font_big = ImageFont.truetype("DejaVuSans-Bold.ttf", 72)

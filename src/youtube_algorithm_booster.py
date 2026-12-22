@@ -446,13 +446,15 @@ class YouTubeAlgorithmBooster:
         duration_min = int(duration_sec // 60)
         duration_s = int(duration_sec % 60)
         iso_duration = f"PT{duration_min}M{duration_s}S"
-        return KeyMomentsJsonLd(
-            context="https://schema.org",
-            type="VideoObject",
-            name=title,
-            description=description[:200],
-            duration=iso_duration,
-            has_part=clips,
+        return KeyMomentsJsonLd.model_validate(
+            {
+                "@context": "https://schema.org",
+                "@type": "VideoObject",
+                "name": title,
+                "description": description[:200],
+                "duration": iso_duration,
+                "hasPart": clips,
+            }
         )
 
     def generate_multilingual_dubbing_manifest(
@@ -875,7 +877,7 @@ class YouTubeAlgorithmBooster:
         end_start_sec = max(0.0, round(video_duration_sec - 20.0, 2))
         end_min = int(end_start_sec // 60)
         end_sec = int(end_start_sec % 60)
-        blueprint = {
+        blueprint: dict[str, Any] = {
             "total_duration_sec": video_duration_sec,
             "info_card": {
                 "trigger_timestamp": f"{card_min:02d}:{card_sec:02d}",
