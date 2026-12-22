@@ -17,27 +17,19 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-# Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
         sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     except Exception:  # noqa: BLE001, S110
         pass
-
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 PROCESSED_DIR = BASE_DIR / "data" / "processed"
 T2V_PROMPTS_FILE = PROCESSED_DIR / "darkfactory_t2v_prompts.json"
 MINIMAX_QUEUE_FILE = PROCESSED_DIR / "minimax_t2v_queue.json"
 GOOGLE_VEO_QUEUE_FILE = PROCESSED_DIR / "google_veo_queue.json"
-
 logger = logging.getLogger("DarkFactoryT2V")
-
-# ══════════════════════════════════════════════════════
-# Narrative Archetypes for Faceless Dark Channels
-# ══════════════════════════════════════════════════════
-
-NARRATIVE_ARCHETYPES = {
+NARRATIVE_ARCHETYPES: dict[str, dict[str, Any]] = {
     "cold_war_espionage": {
         "title": "Cold War Nuclear Tension & False Alarm",
         "description": "High-stakes Soviet/US military bunkers, CRT radar telemetry, red emergency sirens, and psychological pressure.",
@@ -59,7 +51,7 @@ NARRATIVE_ARCHETYPES = {
                     "camera": "Handheld visceral drift with slight mechanical rumble, macro focus pull",
                     "subject": "Extreme macro of the retro Soviet command CRT screen. A glowing phosphor-green ballistic trajectory map showing 5 incoming intercontinental missiles with flashing Cyrillic warning text 'СТАРТ'. The amber mechanical toggle switches vibrate gently on the brushed steel dashboard.",
                     "duration": 5.0,
-                }
+                },
             },
             {
                 "scene_id": 2,
@@ -76,9 +68,9 @@ NARRATIVE_ARCHETYPES = {
                     "camera": "Dutch angle tight zoom settling onto the glowing countdown dials",
                     "subject": "Close-up on the analog ballistic timer ticking down towards zero. The second hand ticks with sharp mechanical precision, illuminated by flickering overhead fluorescent tubes, deep shadows casting dramatic contrast across the rivets.",
                     "duration": 5.0,
-                }
-            }
-        ]
+                },
+            },
+        ],
     },
     "cyber_warfare": {
         "title": "Covert Cyber Espionage & Server Infiltration",
@@ -101,9 +93,9 @@ NARRATIVE_ARCHETYPES = {
                     "camera": "Macro probe lens tracking across glowing optical fiber glass",
                     "subject": "Macro probe perspective skimming along glowing fiber optic cables with high-speed light pulses flowing inside translucent conduits, culminating at a high-speed data transfer screen displaying rapid hexadecimal packet dumps.",
                     "duration": 5.0,
-                }
+                },
             }
-        ]
+        ],
     },
     "deep_space_scifi": {
         "title": "Deep Space Station & Isolation Anomaly",
@@ -126,31 +118,33 @@ NARRATIVE_ARCHETYPES = {
                     "camera": "Macro tracking along thruster manifold and locking clamps",
                     "subject": "Close-up on the hydraulic airlock docking clamp groaning under pressure, tiny micro-meteorite sparks glinting against cold brushed tungsten as cryogenic vapor vents into the dark vacuum of space.",
                     "duration": 6.0,
-                }
+                },
             }
-        ]
-    }
+        ],
+    },
 }
 
 
 @dataclass
 class T2VShot:
     """Represents a single cinema camera shot generated for T2V models."""
-    shot_id: str                   # e.g., "scene_1_shot_a"
-    shot_type: str                 # "shot_a" (character/drama) or "shot_b" (macro/tactical)
-    focus: str                     # "character_tension" | "tactical_macro" | "establishing"
-    camera_movement: str           # e.g., "Slow push-in dolly track"
+
+    shot_id: str
+    shot_type: str
+    focus: str
+    camera_movement: str
     subject_description: str
     target_duration_sec: float
-    aspect_ratio: str              # "16:9" default
-    minimax_prompt: str            # Tailored for MiniMax H3 (Hailuo)
-    google_veo_prompt: str         # Tailored for Google Flow / Veo 2
-    status: str = "pending"        # "pending" | "generated" | "cataloged"
+    aspect_ratio: str
+    minimax_prompt: str
+    google_veo_prompt: str
+    status: str = "pending"
 
 
 @dataclass
 class T2VScene:
     """Represents a dual-shot scene (Shot A + Shot B) designed for high YouTube retention."""
+
     scene_id: int
     title: str
     archetype: str
@@ -172,15 +166,7 @@ def format_minimax_prompt(
     """
     clean_subj = subject.strip().rstrip(".")
     clean_cam = camera.strip().rstrip(".")
-    
-    base_prompt = (
-        f"[Camera Movement: {clean_cam}]. "
-        f"{clean_subj}. "
-        f"Cinematic lighting: {lighting_palette}. "
-        f"Authentic film grain, natural weight and physics, hyper-realistic human motion, "
-        f"atmospheric volumetric shadows, 24fps motion cadence, master cinematography, "
-        f"no digital warping, no anatomical glitches."
-    )
+    base_prompt = f"[Camera Movement: {clean_cam}]. {clean_subj}. Cinematic lighting: {lighting_palette}. Authentic film grain, natural weight and physics, hyper-realistic human motion, atmospheric volumetric shadows, 24fps motion cadence, master cinematography, no digital warping, no anatomical glitches."
     if dop_prompt:
         return f"{base_prompt} [Director of Photography: {dop_prompt.strip()}]"
     return base_prompt
@@ -199,16 +185,7 @@ def format_google_veo_prompt(
     """
     clean_subj = subject.strip().rstrip(".")
     clean_cam = camera.strip().rstrip(".")
-    
-    base_prompt = (
-        f"Cinematic 4K UHD widescreen 2.39:1 letterbox footage. "
-        f"{clean_subj}. "
-        f"Camera trajectory: {clean_cam}. "
-        f"Lens & Optics: {optics}. "
-        f"Color Palette: {lighting_palette}. "
-        f"Shot on 35mm motion picture film, natural organic motion blur, rich micro-contrast, "
-        f"zero artificial smoothing, deep shadow detail, broadcast documentary prestige quality."
-    )
+    base_prompt = f"Cinematic 4K UHD widescreen 2.39:1 letterbox footage. {clean_subj}. Camera trajectory: {clean_cam}. Lens & Optics: {optics}. Color Palette: {lighting_palette}. Shot on 35mm motion picture film, natural organic motion blur, rich micro-contrast, zero artificial smoothing, deep shadow detail, broadcast documentary prestige quality."
     if dop_prompt:
         return f"{base_prompt} Cinematography & Framing Direction: {dop_prompt.strip()}"
     return base_prompt
@@ -217,7 +194,7 @@ def format_google_veo_prompt(
 class DarkFactoryT2VDirector:
     """Orchestrator for Text-to-Video scene generation and prompt dispatch."""
 
-    def __init__(self, persistence_file: Path = T2V_PROMPTS_FILE):
+    def __init__(self, persistence_file: Path = T2V_PROMPTS_FILE) -> None:
         self.persistence_file = persistence_file
         self.persistence_file.parent.mkdir(parents=True, exist_ok=True)
         self.scenes: list[dict[str, Any]] = self._load_persisted()
@@ -233,34 +210,36 @@ class DarkFactoryT2VDirector:
 
     def _save_atomic(self) -> None:
         """Atomic write (ADR-02) using temporary file replacement."""
-        tmp = self.persistence_file.with_suffix(f".tmp.{os.getpid()}_{int(time.time())}.json")
+        tmp = self.persistence_file.with_suffix(
+            f".tmp.{os.getpid()}_{int(time.time())}.json"
+        )
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.scenes, f, indent=2, ensure_ascii=False)
         tmp.replace(self.persistence_file)
-        logger.info(f"💾 Persisted {len(self.scenes)} T2V scenes to {self.persistence_file.name}")
+        logger.info(
+            f"💾 Persisted {len(self.scenes)} T2V scenes to {self.persistence_file.name}"
+        )
 
     def create_scene_from_archetype(
-        self,
-        archetype_key: str,
-        scene_index: int = 0
+        self, archetype_key: str, scene_index: int = 0
     ) -> dict[str, Any] | None:
         """Instantiate a structured dual-shot scene from the curated archetype library."""
         arch = NARRATIVE_ARCHETYPES.get(archetype_key)
         if not arch:
-            logger.error(f"Unknown archetype: '{archetype_key}'. Available: {list(NARRATIVE_ARCHETYPES.keys())}")
+            logger.error(
+                f"Unknown archetype: '{archetype_key}'. Available: {list(NARRATIVE_ARCHETYPES.keys())}"
+            )
             return None
-
         available_scenes = arch.get("scenes", [])
         if not available_scenes or scene_index >= len(available_scenes):
-            logger.warning(f"Scene index {scene_index} out of bounds for archetype {archetype_key}")
+            logger.warning(
+                f"Scene index {scene_index} out of bounds for archetype {archetype_key}"
+            )
             return None
-
         raw_scene = available_scenes[scene_index]
         s_id = raw_scene["scene_id"]
         palette = arch["color_palette"]
         optics = arch["optics"]
-
-        # Build Shot A (Character / Tension)
         shot_a_raw = raw_scene["shot_a"]
         shot_a = T2VShot(
             shot_id=f"{archetype_key}_scene_{s_id}_shot_a",
@@ -274,17 +253,15 @@ class DarkFactoryT2VDirector:
                 subject=shot_a_raw["subject"],
                 camera=shot_a_raw["camera"],
                 lighting_palette=palette,
-                duration=shot_a_raw.get("duration", 5.0)
+                duration=shot_a_raw.get("duration", 5.0),
             ),
             google_veo_prompt=format_google_veo_prompt(
                 subject=shot_a_raw["subject"],
                 camera=shot_a_raw["camera"],
                 optics=optics,
-                lighting_palette=palette
-            )
+                lighting_palette=palette,
+            ),
         )
-
-        # Build Shot B (Tactical Macro / Action)
         shot_b_raw = raw_scene["shot_b"]
         shot_b = T2VShot(
             shot_id=f"{archetype_key}_scene_{s_id}_shot_b",
@@ -298,32 +275,36 @@ class DarkFactoryT2VDirector:
                 subject=shot_b_raw["subject"],
                 camera=shot_b_raw["camera"],
                 lighting_palette=palette,
-                duration=shot_b_raw.get("duration", 5.0)
+                duration=shot_b_raw.get("duration", 5.0),
             ),
             google_veo_prompt=format_google_veo_prompt(
                 subject=shot_b_raw["subject"],
                 camera=shot_b_raw["camera"],
                 optics=optics,
-                lighting_palette=palette
-            )
+                lighting_palette=palette,
+            ),
         )
-
         scene_dict = {
             "scene_id": s_id,
             "title": raw_scene["title"],
             "archetype": archetype_key,
             "narrative_beat": raw_scene["narrative_beat"],
             "created_at": time.time(),
-            "shots": [asdict(shot_a), asdict(shot_b)]
+            "shots": [asdict(shot_a), asdict(shot_b)],
         }
-
-        # Update or append
-        existing_idx = next((i for i, s in enumerate(self.scenes) if s.get("title") == raw_scene["title"] and s.get("archetype") == archetype_key), None)
+        existing_idx = next(
+            (
+                i
+                for i, s in enumerate(self.scenes)
+                if s.get("title") == raw_scene["title"]
+                and s.get("archetype") == archetype_key
+            ),
+            None,
+        )
         if existing_idx is not None:
             self.scenes[existing_idx] = scene_dict
         else:
             self.scenes.append(scene_dict)
-
         self._save_atomic()
         self.export_model_queues()
         return scene_dict
@@ -339,11 +320,10 @@ class DarkFactoryT2VDirector:
         archetype: str = "custom",
         color_palette: str = "Cinematic Kodak 2383 Bleach-Bypass, deep contrast shadows, warm amber highlights",
         optics: str = "Cooke Anamorphic 35mm f/2.0 cine lens, 2.39:1 widescreen frame",
-        duration: float = 5.0
+        duration: float = 5.0,
     ) -> dict[str, Any]:
         """Synthesize a bespoke custom Dual-Shot scene for any script beat."""
         scene_id = len(self.scenes) + 1
-        
         shot_a = T2VShot(
             shot_id=f"custom_scene_{scene_id}_shot_a",
             shot_type="shot_a",
@@ -352,10 +332,13 @@ class DarkFactoryT2VDirector:
             subject_description=shot_a_subject,
             target_duration_sec=duration,
             aspect_ratio="16:9",
-            minimax_prompt=format_minimax_prompt(shot_a_subject, shot_a_camera, color_palette, duration),
-            google_veo_prompt=format_google_veo_prompt(shot_a_subject, shot_a_camera, optics, color_palette)
+            minimax_prompt=format_minimax_prompt(
+                shot_a_subject, shot_a_camera, color_palette, duration
+            ),
+            google_veo_prompt=format_google_veo_prompt(
+                shot_a_subject, shot_a_camera, optics, color_palette
+            ),
         )
-
         shot_b = T2VShot(
             shot_id=f"custom_scene_{scene_id}_shot_b",
             shot_type="shot_b",
@@ -364,19 +347,21 @@ class DarkFactoryT2VDirector:
             subject_description=shot_b_subject,
             target_duration_sec=duration,
             aspect_ratio="16:9",
-            minimax_prompt=format_minimax_prompt(shot_b_subject, shot_b_camera, color_palette, duration),
-            google_veo_prompt=format_google_veo_prompt(shot_b_subject, shot_b_camera, optics, color_palette)
+            minimax_prompt=format_minimax_prompt(
+                shot_b_subject, shot_b_camera, color_palette, duration
+            ),
+            google_veo_prompt=format_google_veo_prompt(
+                shot_b_subject, shot_b_camera, optics, color_palette
+            ),
         )
-
         scene_dict = {
             "scene_id": scene_id,
             "title": scene_title,
             "archetype": archetype,
             "narrative_beat": narrative_beat,
             "created_at": time.time(),
-            "shots": [asdict(shot_a), asdict(shot_b)]
+            "shots": [asdict(shot_a), asdict(shot_b)],
         }
-
         self.scenes.append(scene_dict)
         self._save_atomic()
         self.export_model_queues()
@@ -386,42 +371,51 @@ class DarkFactoryT2VDirector:
         """Export clean, ready-to-run prompt queues for MiniMax and Google Veo 2."""
         minimax_items = []
         veo_items = []
-
         for sc in self.scenes:
             for sh in sc.get("shots", []):
-                minimax_items.append({
-                    "shot_id": sh["shot_id"],
-                    "scene_title": sc.get("title"),
-                    "shot_type": sh["shot_type"],
-                    "duration": sh["target_duration_sec"],
-                    "minimax_prompt": sh["minimax_prompt"],
-                    "status": sh.get("status", "pending")
-                })
-                veo_items.append({
-                    "shot_id": sh["shot_id"],
-                    "scene_title": sc.get("title"),
-                    "shot_type": sh["shot_type"],
-                    "duration": sh["target_duration_sec"],
-                    "veo_prompt": sh["google_veo_prompt"],
-                    "status": sh.get("status", "pending")
-                })
-
+                minimax_items.append(
+                    {
+                        "shot_id": sh["shot_id"],
+                        "scene_title": sc.get("title"),
+                        "shot_type": sh["shot_type"],
+                        "duration": sh["target_duration_sec"],
+                        "minimax_prompt": sh["minimax_prompt"],
+                        "status": sh.get("status", "pending"),
+                    }
+                )
+                veo_items.append(
+                    {
+                        "shot_id": sh["shot_id"],
+                        "scene_title": sc.get("title"),
+                        "shot_type": sh["shot_type"],
+                        "duration": sh["target_duration_sec"],
+                        "veo_prompt": sh["google_veo_prompt"],
+                        "status": sh.get("status", "pending"),
+                    }
+                )
         with open(MINIMAX_QUEUE_FILE, "w", encoding="utf-8") as f:
             json.dump(minimax_items, f, indent=2, ensure_ascii=False)
-
         with open(GOOGLE_VEO_QUEUE_FILE, "w", encoding="utf-8") as f:
             json.dump(veo_items, f, indent=2, ensure_ascii=False)
-
-        logger.info(f"✅ Exported {len(minimax_items)} prompts to {MINIMAX_QUEUE_FILE.name}")
-        logger.info(f"✅ Exported {len(veo_items)} prompts to {GOOGLE_VEO_QUEUE_FILE.name}")
-        return MINIMAX_QUEUE_FILE, GOOGLE_VEO_QUEUE_FILE
+        logger.info(
+            f"✅ Exported {len(minimax_items)} prompts to {MINIMAX_QUEUE_FILE.name}"
+        )
+        logger.info(
+            f"✅ Exported {len(veo_items)} prompts to {GOOGLE_VEO_QUEUE_FILE.name}"
+        )
+        return (MINIMAX_QUEUE_FILE, GOOGLE_VEO_QUEUE_FILE)
 
     def get_stats(self) -> dict[str, Any]:
         """Summary metrics for the DarkFactory T2V pipeline."""
         total_scenes = len(self.scenes)
         total_shots = sum(len(s.get("shots", [])) for s in self.scenes)
         pending_shots = sum(
-            1 for s in self.scenes for sh in s.get("shots", []) if sh.get("status") == "pending"
+            
+                1
+                for s in self.scenes
+                for sh in s.get("shots", [])
+                if sh.get("status") == "pending"
+            
         )
         return {
             "total_scenes": total_scenes,
