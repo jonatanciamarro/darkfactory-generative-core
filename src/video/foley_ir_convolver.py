@@ -7,10 +7,7 @@ and telemetry control rooms using O(N log N) FFT convolution on CPU.
 from __future__ import annotations
 
 import logging
-import math
 import sys
-from pathlib import Path
-from typing import Dict, Optional
 
 import numpy as np
 import scipy.signal
@@ -20,9 +17,9 @@ from src.video.foley_contracts import AcousticSpace
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.foley_ir_convolver")
@@ -33,7 +30,7 @@ class FoleyIRConvolver:
 
     def __init__(self, sample_rate: int = 44100) -> None:
         self.sample_rate = sample_rate
-        self._cached_irs: Dict[AcousticSpace, np.ndarray] = {}
+        self._cached_irs: dict[AcousticSpace, np.ndarray] = {}
 
     def _generate_synthetic_ir(self, space: AcousticSpace) -> np.ndarray:
         """Synthesize high-fidelity physical room impulse response based on room geometry."""

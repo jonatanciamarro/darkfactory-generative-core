@@ -13,7 +13,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger("darkfactory.pipeline_checkpoints")
 
@@ -25,10 +25,10 @@ class PipelineCheckpointStore:
 
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
-        self._data: Dict[str, Any] = self._load()
+        self._data: dict[str, Any] = self._load()
 
     # ------------------------------------------------------------------ io
-    def _load(self) -> Dict[str, Any]:
+    def _load(self) -> dict[str, Any]:
         if not self.path.is_file():
             return {"version": _CHECKPOINT_VERSION, "steps": {}}
         try:
@@ -52,7 +52,7 @@ class PipelineCheckpointStore:
     # ------------------------------------------------------------- signature
     @staticmethod
     def signature(
-        step: str, extra_args: Optional[List[str]] = None, dry_run: bool = False
+        step: str, extra_args: list[str] | None = None, dry_run: bool = False
     ) -> str:
         """Stable short hash of the step and every input that changes its output."""
         payload = json.dumps(
@@ -90,7 +90,7 @@ class PipelineCheckpointStore:
         }
         self._save()
 
-    def completed_steps(self) -> List[str]:
+    def completed_steps(self) -> list[str]:
         return sorted(
             step
             for step, entry in self._data["steps"].items()

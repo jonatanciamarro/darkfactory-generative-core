@@ -21,13 +21,13 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("DarkFactoryDaemon")
@@ -43,7 +43,7 @@ try:
     from src.topic_generator import TopicGeneratorEngine
     _topic_engine = TopicGeneratorEngine()
     TOPICS_BACKLOG = [t.title for t in _topic_engine.get_all_topics()]
-except Exception:
+except Exception:  # noqa: BLE001
     TOPICS_BACKLOG = [
         "1983 Soviet nuclear false alarm incident",
         "Soyuz 1 Vladimir Komarov space disaster",
@@ -56,19 +56,19 @@ except Exception:
 class DarkFactoryDaemon:
     """Orchestrates 24/7 autonomous historical documentary production."""
 
-    def __init__(self, state_file: Optional[Path] = None, dry_run: bool = False):
+    def __init__(self, state_file: Path | None = None, dry_run: bool = False):
         self.state_file = state_file or DAEMON_STATE_FILE
         self.dry_run = dry_run
         self.running = True
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
 
-    def load_state(self) -> Dict[str, Any]:
+    def load_state(self) -> dict[str, Any]:
         """Loads daemon state from atomic JSON."""
         if self.state_file.exists():
             try:
                 with open(self.state_file, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not read daemon state, initializing default: {e}")
         return {
             "status": "idle",
@@ -79,9 +79,9 @@ class DarkFactoryDaemon:
             "total_productions": 0,
         }
 
-    def save_state(self, state: Dict[str, Any]) -> None:
+    def save_state(self, state: dict[str, Any]) -> None:
         """Saves daemon state atomically per ADR-02."""
-        state["last_heartbeat"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        state["last_heartbeat"] = datetime.datetime.now(datetime.UTC).isoformat()
         tmp_target = self.state_file.with_suffix(f".tmp.{os.getpid()}")
         with open(tmp_target, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2, ensure_ascii=False)
@@ -99,29 +99,29 @@ class DarkFactoryDaemon:
         cmd_auth = [PYTHON_EXE, str(SRC_DIR / "auth_gate.py"), "--check"]
         if self.dry_run:
             cmd_auth.append("--dry-run")
-        subprocess.run(cmd_auth, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_auth, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         # 1. Nolan Director Screenplay Synthesis
         cmd_direct = [PYTHON_EXE, str(SRC_DIR / "nolan_director.py"), "--topic", topic]
-        res = subprocess.run(cmd_direct, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        res = subprocess.run(cmd_direct, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
         if res.returncode != 0:
             logger.error("Director step failed.")
             return False
 
         # 2. Historical Research Engine
         cmd_research = [PYTHON_EXE, str(SRC_DIR / "research_engine.py"), "--topic", topic]
-        subprocess.run(cmd_research, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_research, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         # 3. Audio Narration Ingestion & Broadcast Mastering
         cmd_tts = [PYTHON_EXE, str(SRC_DIR / "generate_pilot_audio.py")]
-        subprocess.run(cmd_tts, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_tts, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         cmd_master = [PYTHON_EXE, str(SRC_DIR / "cosyvoice_master.py")]
-        subprocess.run(cmd_master, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_master, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         # 4. Sound Design 4-Stem Audio Mastering (Mixer Master)
         cmd_sound = [PYTHON_EXE, str(SRC_DIR / "audio_mixer_master.py")]
-        res = subprocess.run(cmd_sound, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        res = subprocess.run(cmd_sound, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
         if res.returncode != 0:
             logger.error("Sound mastering step failed.")
             return False
@@ -129,26 +129,26 @@ class DarkFactoryDaemon:
         # 5. Google Flow RPA Dispatch (with fallback)
         cmd_flow = [PYTHON_EXE, str(SRC_DIR / "google_flow_bot.py"), "--dry-run" if self.dry_run else ""]
         cmd_flow = [c for c in cmd_flow if c]
-        subprocess.run(cmd_flow, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_flow, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         # 5.5 Motion Assets Pre-Synthesis (Maps, Blueprints, 4K Stills, Overlays)
         cmd_motion = [PYTHON_EXE, str(SRC_DIR / "generate_motion_assets.py"), "--dry-run" if self.dry_run else ""]
         cmd_motion = [c for c in cmd_motion if c]
-        res_motion = subprocess.run(cmd_motion, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        res_motion = subprocess.run(cmd_motion, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
         if res_motion.returncode != 0:
             logger.warning(f"Motion assets pre-synthesis notice: {res_motion.stderr.strip() if res_motion.stderr else 'code ' + str(res_motion.returncode)}")
 
         # 6. Master Video Assembly
         cmd_video = [PYTHON_EXE, str(SRC_DIR / "render_pilot_video.py"), "--dry-run" if self.dry_run else ""]
         cmd_video = [c for c in cmd_video if c]
-        res = subprocess.run(cmd_video, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        res = subprocess.run(cmd_video, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
         if res.returncode != 0:
             logger.error("Video assembly step failed.")
             return False
 
         # 5. 9:16 Vertical Short Extraction (Multi-slice funnel)
         cmd_short = [PYTHON_EXE, str(SRC_DIR / "shorts_generator.py"), "--duration", "55.0"]
-        subprocess.run(cmd_short, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_short, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         master_video = DATA_DIR / "output" / "the_1983_soviet_glitch_final_1080p.mp4"
 
@@ -158,7 +158,7 @@ class DarkFactoryDaemon:
             "--title", "The 1983 Soviet Glitch: 20 Minutes to Armageddon",
             "--duration", "600.0",
         ]
-        subprocess.run(cmd_booster, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_booster, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         # 7. YouTube Compliance & Safety QC Hard Gate (Self-Certification & EDSA Scorecard)
         cmd_qc = [
@@ -166,7 +166,7 @@ class DarkFactoryDaemon:
             "--video", str(master_video),
             "--title", "The 1983 Soviet Glitch: 20 Minutes to Armageddon",
         ]
-        res_qc = subprocess.run(cmd_qc, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_qc, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         # 8. YouTube Upload (Unlisted 48h Pre-Transcoding Window with Scheduled Release)
         cmd_pub = [
@@ -177,7 +177,7 @@ class DarkFactoryDaemon:
             "--dry-run" if self.dry_run else "",
         ]
         cmd_pub = [c for c in cmd_pub if c]
-        subprocess.run(cmd_pub, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd_pub, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
 
         # Update state with pending approval
         state = self.load_state()
@@ -185,7 +185,7 @@ class DarkFactoryDaemon:
         state["total_productions"] += 1
         episode_record = {
             "topic": topic,
-            "produced_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "produced_at": datetime.datetime.now(datetime.UTC).isoformat(),
             "master_video": str(master_video),
             "privacy_status": "unlisted",
             "approval_status": "pending_one_click",
@@ -198,7 +198,7 @@ class DarkFactoryDaemon:
         state["current_topic_index"] = (state.get("current_topic_index", 0) + 1) % len(TOPICS_BACKLOG)
         self.save_state(state)
 
-        logger.info(f"🎉 Production cycle completed! Video ready for 1-click approval in Dashboard.")
+        logger.info("🎉 Production cycle completed! Video ready for 1-click approval in Dashboard.")
         return True
 
     def run_single_step(self) -> None:
@@ -220,7 +220,7 @@ class DarkFactoryDaemon:
                 logger.info("Daemon interrupted by user.")
                 self.running = False
                 break
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.error(f"Daemon loop encountered error: {e}")
                 time.sleep(5)
 

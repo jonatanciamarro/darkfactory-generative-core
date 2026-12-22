@@ -17,7 +17,7 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # Try importing YouTubeComplianceQC and YouTubeAlgorithmBooster
 try:
@@ -30,9 +30,9 @@ except ImportError:
 
 # ADR-01: UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("YouTubePublisher")
@@ -55,9 +55,9 @@ class YouTubePublisher:
 
     def __init__(
         self,
-        credentials_file: Optional[Path] = None,
-        token_file: Optional[Path] = None,
-        history_file: Optional[Path] = None,
+        credentials_file: Path | None = None,
+        token_file: Path | None = None,
+        history_file: Path | None = None,
     ):
         self.credentials_file = credentials_file or (CONFIG_DIR / "client_secrets.json")
         self.token_file = token_file or (CONFIG_DIR / "youtube_token.json")
@@ -78,7 +78,7 @@ class YouTubePublisher:
         if self.token_file.exists():
             try:
                 creds = Credentials.from_authorized_user_file(str(self.token_file), SCOPES)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Error loading existing token: {e}")
 
         if not creds or not creds.valid:
@@ -108,20 +108,20 @@ class YouTubePublisher:
         video_path: Path,
         title: str,
         description: str,
-        tags: Optional[List[str]] = None,
+        tags: list[str] | None = None,
         privacy_status: str = "unlisted",
         category_id: str = "27",  # 27 = Education, 1 = Film & Animation
-        thumbnail_path: Optional[Path] = None,
+        thumbnail_path: Path | None = None,
         dry_run: bool = False,
         skip_qc: bool = False,
         auto_boost: bool = True,
-        localizations: Optional[Dict[str, Dict[str, str]]] = None,
-        caption_tracks: Optional[Dict[str, Path]] = None,
-        audio_tracks: Optional[Dict[str, Any]] = None,
-        chapters: Optional[List[Dict[str, Any]]] = None,
-        pinned_comment_text: Optional[str] = None,
+        localizations: dict[str, dict[str, str]] | None = None,
+        caption_tracks: dict[str, Path] | None = None,
+        audio_tracks: dict[str, Any] | None = None,
+        chapters: list[dict[str, Any]] | None = None,
+        pinned_comment_text: str | None = None,
         allow_audio_remixing: bool = True,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Uploads a video to YouTube with resumable chunked transfer gated by Compliance QC and Algorithm Booster."""
         if not video_path.exists():
             raise FileNotFoundError(f"Video file to upload does not exist: {video_path}")
@@ -166,7 +166,7 @@ class YouTubePublisher:
                     audio_tracks = booster.generate_multilingual_dubbing_manifest(video_path.stem)
                 if not pinned_comment_text:
                     pinned_comment_text = booster.generate_pinned_engagement_comment(video_path.stem, title)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not generate automatic algorithm booster metadata: {e}")
 
         if dry_run:
@@ -196,7 +196,7 @@ class YouTubePublisher:
 
         service = self.get_authenticated_service()
 
-        body: Dict[str, Any] = {
+        body: dict[str, Any] = {
             "snippet": {
                 "title": title[:100],  # YouTube title limit is 100 chars
                 "description": description[:5000],  # Description limit is 5000 chars
@@ -243,7 +243,7 @@ class YouTubePublisher:
                 thumb_media = MediaFileUpload(str(thumbnail_path), mimetype="image/jpeg")
                 service.thumbnails().set(videoId=video_id, media_body=thumb_media).execute()
                 logger.info(f"✅ Custom thumbnail set for video {video_id}")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not upload custom thumbnail: {e}")
 
         # Post Pinned Engagement Comment if provided
@@ -251,7 +251,7 @@ class YouTubePublisher:
             try:
                 self.add_pinned_comment(video_id, pinned_comment_text)
                 logger.info(f"✅ Pinned engagement comment posted to video {video_id}")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not post pinned comment: {e}")
 
         # Upload Subtitle / Caption tracks (.srt) directly to the YouTube video
@@ -275,7 +275,7 @@ class YouTubePublisher:
                             media_body=caption_media,
                         ).execute()
                         logger.info(f"✅ Caption track [{lang}] uploaded successfully for video {video_id}")
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         logger.warning(f"Could not upload caption track [{lang}]: {e}")
 
         result_record = {
@@ -310,7 +310,7 @@ class YouTubePublisher:
             req.execute()
             logger.info(f"🚀 Video {video_id} successfully changed to '{new_status}'!")
             return True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error(f"Failed to update video privacy for {video_id}: {e}")
             return False
 
@@ -331,11 +331,11 @@ class YouTubePublisher:
             service.commentThreads().insert(part="snippet", body=body).execute()
             logger.info(f"✅ Comment posted to video {video_id}")
             return True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Could not post comment to {video_id}: {e}")
             return False
 
-    def record_upload(self, record: Dict[str, Any]) -> None:
+    def record_upload(self, record: dict[str, Any]) -> None:
         """Records the upload transaction atomically to history ledger."""
         self.history_file.parent.mkdir(parents=True, exist_ok=True)
         history = {}
@@ -343,7 +343,7 @@ class YouTubePublisher:
             try:
                 with open(self.history_file, "r", encoding="utf-8") as f:
                     history = json.load(f)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 history = {}
 
         v_id = record.get("video_id", f"unknown_{int(time.time())}")

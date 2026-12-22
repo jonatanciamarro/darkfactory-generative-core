@@ -5,19 +5,14 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-import pytest
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 from src.video.darkfactory_t2v import (
     DarkFactoryT2VDirector,
-    NARRATIVE_ARCHETYPES,
-    T2VScene,
-    T2VShot,
     format_google_veo_prompt,
     format_minimax_prompt,
-    initialize_default_darkfactory_pipeline,
 )
 
 

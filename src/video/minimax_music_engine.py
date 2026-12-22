@@ -9,19 +9,17 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
 
 # Windows UTF-8 enforcement (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("MiniMaxMusicEngine")
@@ -47,7 +45,7 @@ DEFAULT_INSTRUMENTAL_STRUCTURE: str = (
     "[Outro: Instrumental]"
 )
 
-MUSIC_PRESETS: Dict[str, Dict[str, str]] = {
+MUSIC_PRESETS: dict[str, dict[str, str]] = {
     "hans_zimmer_tension": {
         "style": (
             f"{INSTRUMENTAL_TAGS}"
@@ -99,15 +97,15 @@ class MusicTrackResult:
 class MiniMaxMusicEngine:
     """Orchestrates MiniMax Music 3 generation on RunningHub with procedural fallback."""
 
-    def __init__(self, output_dir: Optional[Union[Path, str]] = None) -> None:
+    def __init__(self, output_dir: Path | str | None = None) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else FINAL_AUDIO_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
     def build_prompts(
         self,
         preset_name: str = "hans_zimmer_tension",
-        custom_style: Optional[str] = None,
-        custom_structure: Optional[str] = None,
+        custom_style: str | None = None,
+        custom_structure: str | None = None,
     ) -> tuple[str, str]:
         """Returns (style_prompt, structure_prompt) according to requested style,
         enforcing strict instrumental generation (zero vocals, choir, or singing).
@@ -137,10 +135,10 @@ class MiniMaxMusicEngine:
     def generate_soundtrack(
         self,
         preset_name: str = "hans_zimmer_tension",
-        custom_style: Optional[str] = None,
-        custom_structure: Optional[str] = None,
+        custom_style: str | None = None,
+        custom_structure: str | None = None,
         duration_sec: float = 180.0,
-        destination_path: Optional[Union[Path, str]] = None,
+        destination_path: Path | str | None = None,
         force_procedural: bool = False,
         allow_procedural_fallback: bool = False,
     ) -> MusicTrackResult:
@@ -187,7 +185,7 @@ class MiniMaxMusicEngine:
                             engine="minimax_music_3",
                             filesize_bytes=p.stat().st_size,
                         )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"RunningHub MiniMax Music RPA unavailable or failed ({e}).")
                 if not allow_procedural_fallback:
                     quarantine_dir = BASE_DIR / "data" / "quarantine" / f"minimax_music_fail_{int(time.time())}"

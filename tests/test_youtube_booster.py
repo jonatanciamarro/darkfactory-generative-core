@@ -1,17 +1,15 @@
 """Unit tests for DarkFactory YouTube Algorithm Booster Bridge."""
 
 import json
-from pathlib import Path
-import sys
+
 import pytest
 
 from src.video.youtube_booster import (
-    YouTubeAlgorithmBoosterBridge,
-    TriVariantThumbnail,
-    run_youtube_booster_cli,
     EdsaFramingAudit,
     SelfCertificationCategory,
     SelfCertificationManifest,
+    YouTubeAlgorithmBoosterBridge,
+    run_youtube_booster_cli,
 )
 
 
@@ -292,6 +290,7 @@ def test_build_master_youtube_package_supports_closed_loop_extras(tmp_path):
 
 def test_dashboard_youtube_lint_endpoint():
     from fastapi.testclient import TestClient
+
     from src.dashboard.app import app
 
     client = TestClient(app)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Unit tests for DarkFactory YouTube Algorithm & Distribution Optimizer."""
 
-import json
 import sys
 from pathlib import Path
 
@@ -39,7 +38,7 @@ def test_multilingual_localizations_generation():
     assert "1983년 소련 핵 오보 사건" in localizations["ko"]["title"]
     assert "1983年苏联核警报假警事件" in localizations["zh-Hans"]["title"]
 
-    for lang, meta in localizations.items():
+    for meta in localizations.values():
         assert len(meta["title"]) <= 100
         assert len(meta["description"]) <= 5000
         assert any(
@@ -215,7 +214,7 @@ def test_multilingual_dubbing_manifest(tmp_path):
     assert "ko" in manifest
     assert "zh-Hans" in manifest
 
-    for lang, track in manifest.items():
+    for track in manifest.values():
         assert track["target_lufs"] == -14.0
         assert track["true_peak_max_dbtp"] == -1.0
         assert track["sample_rate_hz"] == 48000

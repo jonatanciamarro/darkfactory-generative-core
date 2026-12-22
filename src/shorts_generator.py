@@ -11,6 +11,7 @@ Transforms 16:9 cinematic master documentary videos into 9:16 vertical Shorts:
 4. Preserves 4-Stem master audio mix (Voice + Flow OST + Foley + Sub-Bass).
 5. Exports atomically to data/output/shorts/ per ADR-02.
 """
+
 import argparse
 import logging
 import os
@@ -18,15 +19,17 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+from typing import Any
 
 # ADR-01: Force UTF-8 on Windows
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("ShortsGenerator")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -37,11 +40,12 @@ OUTPUT_DIR = DATA_DIR / "output"
 SHORTS_DIR = OUTPUT_DIR / "shorts"
 SUBS_DIR = DATA_DIR / "subtitles"
 
+ShortsRepurposerEngine: Any
 try:
-    from src.video.shorts_repurposer import ShortsRepurposerEngine
+    from src.video.shorts_repurposer import ShortsRepurposerEngine  # type: ignore[no-redef]
 except ImportError:
     try:
-        from video.shorts_repurposer import ShortsRepurposerEngine
+        from video.shorts_repurposer import ShortsRepurposerEngine  # type: ignore[no-redef]
     except ImportError:
         ShortsRepurposerEngine = None
 
@@ -53,11 +57,18 @@ def get_ffmpeg_binary() -> str:
         return path
     try:
         import imageio_ffmpeg
+
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     candidates = [
-        PROJECT_ROOT / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
+        PROJECT_ROOT
+        / "venv"
+        / "Lib"
+        / "site-packages"
+        / "imageio_ffmpeg"
+        / "binaries"
+        / "ffmpeg-win-x86_64-v9.0.2.exe",
         Path(r"C:\ffmpeg\bin\ffmpeg.exe"),
         Path(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"),
     ]
@@ -67,7 +78,7 @@ def get_ffmpeg_binary() -> str:
     raise FileNotFoundError("FFmpeg binary not found on this system.")
 
 
-def build_shorts_filter_chain(srt_file: Optional[Path] = None) -> str:
+def build_shorts_filter_chain(srt_file: Path | None = None) -> str:
     """Builds a high-grade 9:16 FFmpeg filter chain with blurred backdrop and stylized subtitles."""
     # Split input into background (scale & blur) and foreground (sharp center)
     filter_complex = (
@@ -92,10 +103,10 @@ def build_shorts_filter_chain(srt_file: Optional[Path] = None) -> str:
 def generate_vertical_short(
     video_input: Path,
     output_short: Path,
-    srt_input: Optional[Path] = None,
+    srt_input: Path | None = None,
     start_time: float = 0.0,
     duration_sec: float = 55.0,
-    ffmpeg_bin: Optional[str] = None,
+    ffmpeg_bin: str | None = None,
 ) -> bool:
     """Generates an optimized 1080x1920 vertical Short clip under 60 seconds."""
     if not video_input.exists():
@@ -112,24 +123,39 @@ def generate_vertical_short(
     temp_output = output_short.with_suffix(f".tmp.{os.getpid()}.mp4")
 
     cmd = [
-        bin_path, "-y",
-        "-ss", f"{start_time:.2f}",
-        "-t", f"{duration_sec:.2f}",
-        "-i", str(video_input),
-        "-filter_complex", filter_chain,
-        "-map", "[outv]",
-        "-map", "0:a?",
-        "-c:v", "libx264",
-        "-preset", "fast",
-        "-crf", "18",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        "-movflags", "+faststart",
+        bin_path,
+        "-y",
+        "-ss",
+        f"{start_time:.2f}",
+        "-t",
+        f"{duration_sec:.2f}",
+        "-i",
+        str(video_input),
+        "-filter_complex",
+        filter_chain,
+        "-map",
+        "[outv]",
+        "-map",
+        "0:a?",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "18",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
         str(temp_output),
     ]
 
-    logger.info(f"Rendering 9:16 Vertical Short ({duration_sec:.1f}s) -> {output_short.name}...")
-    res = subprocess.run(
+    logger.info(
+        f"Rendering 9:16 Vertical Short ({duration_sec:.1f}s) -> {output_short.name}..."
+    )
+    res = subprocess.run(  # noqa: PLW1510
         cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -153,10 +179,10 @@ def generate_vertical_short(
 def generate_funnel_shorts_package(
     video_input: Path,
     master_video_id: str = "PENDING_MASTER_UPLOAD",
-    srt_input: Optional[Path] = None,
-    output_dir: Optional[Path] = None,
-    ffmpeg_bin: Optional[str] = None,
-) -> List[Dict[str, Any]]:
+    srt_input: Path | None = None,
+    output_dir: Path | None = None,
+    ffmpeg_bin: str | None = None,
+) -> list[dict[str, Any]]:
     """Generates the multi-slice Shorts-to-Long-Form funnel package.
 
     Extracts 3 distinct 50-second micro-mysteries from the master documentary,
@@ -166,7 +192,7 @@ def generate_funnel_shorts_package(
     target_dir = output_dir or SHORTS_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    slices_config = [
+    slices_config: list[dict[str, Any]] = [
         {
             "slice_id": "short_01_hook",
             "title": "The Night Soviet Radar Turned Red",
@@ -195,7 +221,11 @@ def generate_funnel_shorts_package(
 
     results = []
     base_stem = video_input.stem
-    repurposer = ShortsRepurposerEngine(output_dir=target_dir) if ShortsRepurposerEngine else None
+    repurposer = (
+        ShortsRepurposerEngine(output_dir=target_dir)
+        if ShortsRepurposerEngine
+        else None
+    )
 
     for cfg in slices_config:
         out_file = target_dir / f"{base_stem}_{cfg['slice_id']}.mp4"
@@ -216,35 +246,39 @@ def generate_funnel_shorts_package(
                 salient_x = repurposer.detect_salient_center_x(
                     video_input, start_sec=cfg["start_time"], window_sec=cfg["duration"]
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001
                 salient_x = 0.5
 
-        results.append({
-            "slice_id": cfg["slice_id"],
-            "title": cfg["title"],
-            "start_time": cfg["start_time"],
-            "duration": cfg["duration"],
-            "output_file": str(out_file),
-            "generated": success,
-            "salient_center_x": salient_x,
-            "safe_zone_profile": "youtube_shorts",
-            "kinetic_engine": "HyperFramesMotionEngine",
-            "related_video_binding": {
-                "target_master_video_id": master_video_id,
-                "studio_selector": "YouTube Studio -> Video Details -> Related Video",
-                "purpose": "Directs mobile Shorts viewers directly into the long-form watch time pool.",
-            },
-            "cta_hook": cfg["cta_hook"],
-        })
+        results.append(
+            {
+                "slice_id": cfg["slice_id"],
+                "title": cfg["title"],
+                "start_time": cfg["start_time"],
+                "duration": cfg["duration"],
+                "output_file": str(out_file),
+                "generated": success,
+                "salient_center_x": salient_x,
+                "safe_zone_profile": "youtube_shorts",
+                "kinetic_engine": "HyperFramesMotionEngine",
+                "related_video_binding": {
+                    "target_master_video_id": master_video_id,
+                    "studio_selector": "YouTube Studio -> Video Details -> Related Video",
+                    "purpose": "Directs mobile Shorts viewers directly into the long-form watch time pool.",
+                },
+                "cta_hook": cfg["cta_hook"],
+            }
+        )
 
-    logger.info(f"Generated {len(results)} Shorts-to-Long funnel slices in {target_dir.name}")
+    logger.info(
+        f"Generated {len(results)} Shorts-to-Long funnel slices in {target_dir.name}"
+    )
     return results
 
 
 def repurpose_with_engine(
     video_input: Path,
     title: str,
-    output_dir: Optional[Path] = None,
+    output_dir: Path | None = None,
     style: str = "editorial_karaoke",
     target_duration: float = 15.0,
 ):
@@ -261,7 +295,9 @@ def repurpose_with_engine(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DarkFactory Vertical Shorts Generator")
+    parser = argparse.ArgumentParser(
+        description="DarkFactory Vertical Shorts Generator"
+    )
     parser.add_argument(
         "--input",
         type=str,

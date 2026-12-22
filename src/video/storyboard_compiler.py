@@ -14,7 +14,7 @@ import sys
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from src.video.motion_qa import MotionQAInspector, OverlayPlacement
 from src.video.story_validator import DarkFactoryStoryValidator
@@ -22,9 +22,9 @@ from src.video.story_validator import DarkFactoryStoryValidator
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -59,9 +59,9 @@ class StoryboardScene:
     narration_excerpt: str
     visual_track: str  # "pd_archival" | "vector_map" | "t2v_shot" | "tactical_hud"
     camera_directive: str
-    hud_overlay: Optional[str] = None
+    hud_overlay: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -74,15 +74,15 @@ class StoryboardCompileResult:
     slug: str
     target_niche: str
     total_duration_sec: float
-    scenes: List[Dict[str, Any]] = field(default_factory=list)
-    hook_audit: Dict[str, Any] = field(default_factory=dict)
-    story_audit: Dict[str, Any] = field(default_factory=dict)
-    overlap_audit: Dict[str, Any] = field(default_factory=dict)
-    budget_estimate: Dict[str, Any] = field(default_factory=dict)
-    manifest_path: Optional[str] = None
-    error: Optional[str] = None
+    scenes: list[dict[str, Any]] = field(default_factory=list)
+    hook_audit: dict[str, Any] = field(default_factory=dict)
+    story_audit: dict[str, Any] = field(default_factory=dict)
+    overlap_audit: dict[str, Any] = field(default_factory=dict)
+    budget_estimate: dict[str, Any] = field(default_factory=dict)
+    manifest_path: str | None = None
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -96,7 +96,7 @@ class StoryboardCompiler:
         ("tactical_hud", "Declassified stamp pop + typewriter telemetry readout over darkened bed"),
     )
 
-    def __init__(self, output_dir: Optional[Path | str] = None) -> None:
+    def __init__(self, output_dir: Path | str | None = None) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_STORYBOARD_DIR.resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -131,9 +131,9 @@ class StoryboardCompiler:
                 sentences[longest_idx : longest_idx + 1] = [" ".join(words[:mid]), " ".join(words[mid:])]
 
         per_scene = round(total_dur / len(sentences), 3)
-        scenes: List[StoryboardScene] = []
-        placements: List[OverlayPlacement] = []
-        validator_scenes: List[Dict[str, Any]] = []
+        scenes: list[StoryboardScene] = []
+        placements: list[OverlayPlacement] = []
+        validator_scenes: list[dict[str, Any]] = []
 
         cursor = 0.0
         for idx, excerpt in enumerate(sentences, start=1):

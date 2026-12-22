@@ -14,22 +14,23 @@ and advertiser-friendly compliance into the active DarkFactory documentary pipel
 """
 
 from __future__ import annotations
+
 import json
 import logging
 import os
 import re
-import subprocess
 import sys
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 logger = logging.getLogger("YouTubeBooster")
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -59,7 +60,7 @@ class TriVariantThumbnail:
     text_overlay: str
     word_count: int
     target_watch_time_share: str
-    file_path: Optional[str] = None
+    file_path: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +190,7 @@ class SelfCertificationManifest(_FrozenDTO):
     """
 
     project_id: str
-    self_certification_questionnaire: Dict[str, SelfCertificationCategory] = Field(
+    self_certification_questionnaire: dict[str, SelfCertificationCategory] = Field(
         default_factory=dict
     )
     projected_monetization_status: str = ""
@@ -204,7 +205,7 @@ class EdsaFramingAudit(_FrozenDTO):
 
     has_edsa_protection: bool
     edsa_score: int
-    anchors_detected: List[str] = Field(default_factory=list)
+    anchors_detected: list[str] = Field(default_factory=list)
     disclaimer_present: bool = False
     status: Literal["EDSA_PROTECTED", "EDSA_INSUFFICIENT"]
     policy_reference: str
@@ -213,7 +214,7 @@ class EdsaFramingAudit(_FrozenDTO):
 class YouTubeAlgorithmBoosterBridge:
     """Master engine connecting DarkFactory with state-of-the-art YouTube optimization."""
 
-    def __init__(self, output_dir: Optional[Path] = None) -> None:
+    def __init__(self, output_dir: Path | None = None) -> None:
         self.output_dir = output_dir or YOUTUBE_PACKAGES_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.df_booster = DF_AlgorithmBooster() if DF_AlgorithmBooster else None
@@ -221,7 +222,7 @@ class YouTubeAlgorithmBoosterBridge:
 
     def generate_tri_variant_thumbnails(
         self, project_title: str, topic: str = "Cold War Nuclear Crisis"
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Generates the 3 cognitive archetypes for YouTube's native 'Test & Compare' system.
 
         Enforces the 3-second packaging rule (max 2-3 words, no title duplication, Legitbait).
@@ -340,7 +341,7 @@ class YouTubeAlgorithmBoosterBridge:
         )
 
     def verify_youtube_codec_readiness(
-        self, width: int = 3840, height: int = 2160, video_path: Optional[Path] = None
+        self, width: int = 3840, height: int = 2160, video_path: Path | None = None
     ) -> CodecReadinessAudit:
         """Verifies if the video meets the 1440p/4K threshold to force YouTube VP09/AV01 codec allocation."""
         if self.df_booster:
@@ -374,7 +375,9 @@ class YouTubeAlgorithmBoosterBridge:
                 script_text=script_text,
             )
             return SelfCertificationManifest.model_validate(
-                delegated.model_dump() if isinstance(delegated, BaseModel) else delegated
+                delegated.model_dump()
+                if isinstance(delegated, BaseModel)
+                else delegated
             )
         return SelfCertificationManifest(
             project_id=project_id,
@@ -393,7 +396,9 @@ class YouTubeAlgorithmBoosterBridge:
                 title=title, description=description, script_text=script_text
             )
             return EdsaFramingAudit.model_validate(
-                delegated.model_dump() if isinstance(delegated, BaseModel) else delegated
+                delegated.model_dump()
+                if isinstance(delegated, BaseModel)
+                else delegated
             )
         return EdsaFramingAudit(
             has_edsa_protection=True,
@@ -406,7 +411,7 @@ class YouTubeAlgorithmBoosterBridge:
         self,
         title: str,
         premise: str = "",
-        tags: Optional[List[str]] = None,
+        tags: list[str] | None = None,
         has_declassified_secrets: bool = True,
     ) -> SteppsAudit:
         """Calcula o índice de viralidade STEPPS (Jonah Berger) para o pacote de YouTube."""
@@ -429,15 +434,15 @@ class YouTubeAlgorithmBoosterBridge:
                 high_arousal_emotion=res.high_arousal_emotion,
                 primary_arousal_emotion=res.primary_arousal_emotion,
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Erro ao calcular STEPPS score: {e}")
             return SteppsAudit(total_score=85.0, virality_tier="high")
 
     @staticmethod
-    def _parse_timecode_to_sec(tc: str) -> Optional[float]:
+    def _parse_timecode_to_sec(tc: str) -> float | None:
         """Convert MM:SS or HH:MM:SS timecode to seconds."""
         parts = [p.strip() for p in str(tc).strip().split(":")]
-        if len(parts) not in (2, 3) or not all((p.isdigit() for p in parts)):
+        if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
             return None
         nums = [int(p) for p in parts]
         if len(nums) == 2:
@@ -465,7 +470,7 @@ class YouTubeAlgorithmBoosterBridge:
         sample_line = raw_text.splitlines()[0]
         delimiter = ";" if sample_line.count(";") > sample_line.count(",") else ","
         reader = csv.DictReader(io.StringIO(raw_text), delimiter=delimiter)
-        points: List[Dict[str, float]] = []
+        points: list[dict[str, float]] = []
         for row in reader:
             norm_row = {
                 str(k).strip().lower(): str(v).strip()
@@ -482,7 +487,7 @@ class YouTubeAlgorithmBoosterBridge:
                         "second",
                         "video_position_pct",
                     )
-                    if k in norm_row and norm_row[k]
+                    if norm_row.get(k)
                 ),
                 None,
             )
@@ -496,7 +501,7 @@ class YouTubeAlgorithmBoosterBridge:
                         "absolute_retention",
                         "relative_retention",
                     )
-                    if k in norm_row and norm_row[k]
+                    if norm_row.get(k)
                 ),
                 None,
             )
@@ -511,15 +516,15 @@ class YouTubeAlgorithmBoosterBridge:
         if not points:
             return RetentionAudit(sample_count=0, hook_30s_retention_pct=None)
         points.sort(key=lambda item: item["timestamp_sec"])
-        avg_ret = round(sum((p["retention_pct"] for p in points)) / len(points), 2)
+        avg_ret = round(sum(p["retention_pct"] for p in points) / len(points), 2)
         hook_candidates = [p for p in points if p["timestamp_sec"] <= 30.0]
         hook_30s = (
             hook_candidates[-1]["retention_pct"]
             if hook_candidates
             else points[0]["retention_pct"]
         )
-        dropoffs: List[RetentionDropoff] = []
-        peaks: List[RetentionPeakWindow] = []
+        dropoffs: list[RetentionDropoff] = []
+        peaks: list[RetentionPeakWindow] = []
         for idx in range(1, len(points)):
             prev_p, curr_p = (points[idx - 1], points[idx])
             delta = curr_p["retention_pct"] - prev_p["retention_pct"]
@@ -550,7 +555,7 @@ class YouTubeAlgorithmBoosterBridge:
 
     def lint_title_thumbnail_pair(
         self, title: str, thumbnail_text: str
-    ) -> Dict[str, Any]:
+    ) -> TitleThumbnailLint:
         """Audit YouTube title + thumbnail overlay pairing for cognitive complementarity."""
         import re
 
@@ -583,8 +588,8 @@ class YouTubeAlgorithmBoosterBridge:
         overlap_ratio = round(overlap_count / max(1, len(thumb_tokens)), 3)
         thumb_word_count = len(thumb_all_words)
         title_char_count = len(title.strip())
-        issues: List[str] = []
-        recommendations: List[str] = []
+        issues: list[str] = []
+        recommendations: list[str] = []
         score = 100.0
         if overlap_ratio > 0.45:
             issues.append(
@@ -615,7 +620,7 @@ class YouTubeAlgorithmBoosterBridge:
         alpha_chars = [c for c in title if c.isalpha()]
         if (
             len(alpha_chars) > 12
-            and sum((1 for c in alpha_chars if c.isupper())) / len(alpha_chars) > 0.7
+            and sum(1 for c in alpha_chars if c.isupper()) / len(alpha_chars) > 0.7
         ):
             issues.append("Title relies heavily on ALL CAPS formatting.")
             score -= 15.0
@@ -633,14 +638,14 @@ class YouTubeAlgorithmBoosterBridge:
 
     def validate_youtube_chapters(
         self,
-        chapters: List[Dict[str, Any]] | str,
-        total_duration_sec: Optional[float] = None,
+        chapters: list[dict[str, Any]] | str,
+        total_duration_sec: float | None = None,
     ) -> ChaptersAudit:
         """Validate YouTube chapter rules (00:00 anchor, >=3 chapters, >=10s intervals)."""
         import re
 
-        parsed: List[ChapterEntry] = []
-        errors: List[str] = []
+        parsed: list[ChapterEntry] = []
+        errors: list[str] = []
         if isinstance(chapters, str):
             for raw_line in chapters.splitlines():
                 line = raw_line.strip()
@@ -709,13 +714,13 @@ class YouTubeAlgorithmBoosterBridge:
 
     def extract_shorts_candidates(
         self,
-        timeline_segments: Optional[List[Dict[str, Any]]] = None,
-        retention_report: Optional[RetentionAudit] = None,
+        timeline_segments: list[dict[str, Any]] | None = None,
+        retention_report: RetentionAudit | None = None,
         total_duration_sec: float = 300.0,
         max_candidates: int = 5,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Extract 15s-58s high-retention vertical Shorts cut candidates."""
-        candidates: List[Dict[str, Any]] = []
+        candidates: list[dict[str, Any]] = []
         max_dur = max(15.0, float(total_duration_sec))
         for seg in timeline_segments or []:
             start = max(0.0, float(seg.get("start_sec", 0.0)))
@@ -785,11 +790,11 @@ class YouTubeAlgorithmBoosterBridge:
         width: int = 3840,
         height: int = 2160,
         script_text: str = "",
-        thumbnail_text: Optional[str] = None,
-        chapters: Optional[List[Dict[str, Any]] | str] = None,
-        retention_csv: Optional[str | Path] = None,
-        timeline_segments: Optional[List[Dict[str, Any]]] = None,
-    ) -> Dict[str, Any]:
+        thumbnail_text: str | None = None,
+        chapters: list[dict[str, Any]] | str | None = None,
+        retention_csv: str | Path | None = None,
+        timeline_segments: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         """Compiles the complete YouTube optimization dossier incorporating all deep research discoveries."""
         logger.info(
             f"Building Master YouTube Optimization Package for '{project_id}'..."
@@ -892,11 +897,12 @@ class YouTubeAlgorithmBoosterBridge:
         project_id: str,
         title: str,
         subtitle: str = "DECLASSIFIED ARCHIVE",
-        backdrop_path: Optional[Path | str] = None,
-        output_dir: Optional[Path | str] = None,
-    ) -> List[Dict[str, Any]]:
+        backdrop_path: Path | str | None = None,
+        output_dir: Path | str | None = None,
+    ) -> list[dict[str, Any]]:
         """Render 3 physical 1280x720 A/B/C cognitive JPEG thumbnails using Pillow."""
         import uuid
+
         from PIL import Image, ImageDraw, ImageFont
 
         out_dir = (
@@ -913,23 +919,27 @@ class YouTubeAlgorithmBoosterBridge:
             ((8, 22, 26), (16, 185, 129), (224, 242, 254)),
             ((18, 14, 10), (245, 158, 11), (254, 243, 199)),
         ]
-        base_img: Optional[Image.Image] = None
+        base_img: Image.Image | None = None
         if backdrop_path and Path(backdrop_path).is_file():
             with Image.open(backdrop_path) as src:
                 base_img = src.convert("RGB").resize(
                     (1280, 720), Image.Resampling.LANCZOS
                 )
         try:
-            font_big = ImageFont.truetype("arialbd.ttf", 72)
-            font_sub = ImageFont.truetype("arialbd.ttf", 30)
-        except Exception:
+            font_big: ImageFont.FreeTypeFont | ImageFont.ImageFont = ImageFont.truetype(
+                "arialbd.ttf", 72
+            )
+            font_sub: ImageFont.FreeTypeFont | ImageFont.ImageFont = ImageFont.truetype(
+                "arialbd.ttf", 30
+            )
+        except Exception:  # noqa: BLE001
             try:
                 font_big = ImageFont.truetype("DejaVuSans-Bold.ttf", 72)
                 font_sub = ImageFont.truetype("DejaVuSans-Bold.ttf", 30)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 font_big = ImageFont.load_default()
                 font_sub = ImageFont.load_default()
-        rendered: List[Dict[str, Any]] = []
+        rendered: list[dict[str, Any]] = []
         for idx, var in enumerate(variants):
             bg_rgb, accent_rgb, fg_rgb = palettes[idx % len(palettes)]
             canvas = Image.new("RGB", (1280, 720), bg_rgb)
@@ -1009,9 +1019,9 @@ def run_youtube_booster_cli(
         duration_sec=duration,
     )
     target_file = bridge.output_dir / f"{project_id}_youtube_master_package.json"
-    print(f"\n==================================================================")
-    print(f"🎬 DARKFACTORY YOUTUBE MASTER PACKAGE GENERATED")
-    print(f"==================================================================")
+    print("\n==================================================================")
+    print("🎬 DARKFACTORY YOUTUBE MASTER PACKAGE GENERATED")
+    print("==================================================================")
     print(f"  • Project ID:            {pkg['project_id']}")
     print(f"  • Monetização:           {pkg['monetization_projection']}")
     print(
@@ -1020,7 +1030,7 @@ def run_youtube_booster_cli(
     print(
         f"  • Series Playlist:       {pkg['official_series_playlist']['series_title']} (Ep #{pkg['official_series_playlist']['episode_position']})"
     )
-    print(f"  • Thumbnails A/B/C:      3 Variantes Cognitivas Prontas")
+    print("  • Thumbnails A/B/C:      3 Variantes Cognitivas Prontas")
     print(
         f"  • EDSA Protection:       Score {pkg['edsa_compliance_audit']['edsa_score']}/100 ({pkg['edsa_compliance_audit']['status']})"
     )

@@ -9,30 +9,32 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import re
 import shutil
 import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.video.ffmpeg_processor import get_ffmpeg_binary, get_ffprobe_binary, probe_video
-from src.video.cinematic_color import CinematicColorGrader, FilmLookProfile
+from src.video.cinematic_color import CinematicColorGrader
+from src.video.ffmpeg_processor import (
+    get_ffmpeg_binary,
+    get_ffprobe_binary,
+    probe_video,
+)
 
 logger = logging.getLogger("CineticTeaserAssembler")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -82,15 +84,15 @@ class MasterTeaserQCReport:
     true_peak_dbtp: float
     true_peak_pass: bool
     color_profile: str
-    scenes: List[Dict[str, Any]] = field(default_factory=list)
-    audio_qc: Optional[Dict[str, Any]] = None
+    scenes: list[dict[str, Any]] = field(default_factory=list)
+    audio_qc: dict[str, Any] | None = None
     compliance_grade: str = "EBU R128 Broadcast Approved / YouTube Green Dollar Ready"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def measure_audio_loudness(audio_or_video_path: Path | str) -> Tuple[float, float]:
+def measure_audio_loudness(audio_or_video_path: Path | str) -> tuple[float, float]:
     """Measure integrated loudness (LUFS) and True Peak (dBTP) using FFmpeg ebur128."""
     ffmpeg_bin = get_ffmpeg_binary()
     cmd = [
@@ -104,7 +106,7 @@ def measure_audio_loudness(audio_or_video_path: Path | str) -> Tuple[float, floa
         "null",
         "-",
     ]
-    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
     
     integrated_lufs = -14.0
     true_peak_dbtp = -1.0
@@ -159,9 +161,9 @@ class CineticTeaserAssembler:
         self.ffprobe_bin = get_ffprobe_binary()
         self.grader = CinematicColorGrader(self.ffmpeg_bin)
 
-    def verify_inputs(self) -> Tuple[List[Path], Path]:
+    def verify_inputs(self) -> tuple[list[Path], Path]:
         """Verify that all scene videos and the master audio track exist."""
-        scenes: List[Path] = []
+        scenes: list[Path] = []
         for i in range(1, self.expected_scenes + 1):
             scene_file = self.teaser_dir / f"scene_{i}.mp4"
             if not scene_file.is_file():
@@ -247,7 +249,7 @@ class CineticTeaserAssembler:
         ]
 
         logger.info("Executing master assembly command...")
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
         if res.returncode != 0:
             logger.error(f"FFmpeg assembly failed: {res.stderr}")
             raise RuntimeError(f"FFmpeg assembly failed with return code {res.returncode}")
@@ -259,7 +261,7 @@ class CineticTeaserAssembler:
         # Clean up temp
         try:
             shutil.rmtree(str(temp_dir))
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
         # 4. Run Automated QC Gate
@@ -273,7 +275,7 @@ class CineticTeaserAssembler:
 
     def run_qc(
         self,
-        scenes: List[Path],
+        scenes: list[Path],
         master_audio: Path,
         color_profile: str,
     ) -> MasterTeaserQCReport:
@@ -285,7 +287,7 @@ class CineticTeaserAssembler:
         int_lufs, true_peak = measure_audio_loudness(self.output_path)
 
         # Scene telemetry
-        scenes_data: List[Dict[str, Any]] = []
+        scenes_data: list[dict[str, Any]] = []
         for i, sc in enumerate(scenes, 1):
             sc_props = probe_video(sc)
             scenes_data.append({
@@ -354,6 +356,6 @@ if __name__ == "__main__":
         report = assembler.assemble()
         print(json.dumps(report.to_dict(), indent=2))
         sys.exit(0 if report.passed else 1)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.error(f"Assembly and QC failed: {exc}")
         sys.exit(1)

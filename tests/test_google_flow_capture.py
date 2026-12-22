@@ -9,15 +9,16 @@ Verifies:
 """
 
 from pathlib import Path
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
+
 import pytest
 
 from src.google_flow_bot import (
     GoogleFlowCaptureResult,
     GoogleFlowCardCapturer,
-    get_download_resolution_selectors,
-    get_download_button_selectors,
     get_card_selectors,
+    get_download_button_selectors,
+    get_download_resolution_selectors,
 )
 
 
@@ -196,7 +197,7 @@ class TestGoogleFlowCardCapturer:
         with patch.object(capturer, "try_direct_video_stream_download") as mock_direct:
             mock_direct.return_value = GoogleFlowCaptureResult(success=False, method="direct_video_src")
 
-            with patch.object(capturer, "focus_latest_generated_card", return_value=True):
+            with patch.object(capturer, "focus_latest_generated_card", return_value=True):  # noqa: SIM117
                 with patch.object(capturer, "download_from_modal") as mock_modal:
                     mock_modal.return_value = GoogleFlowCaptureResult(
                         success=True,
@@ -292,7 +293,10 @@ class TestGoogleFlowStudioSync:
     """Verifies automated synchronization and download of existing clips from active Google Flow studio project."""
 
     def test_sync_existing_clips_contract_and_execution(self, tmp_path):
-        from src.google_flow_bot import GoogleFlowBot, GoogleFlowTileMetadata, GoogleFlowSyncSummary
+        from src.google_flow_bot import (
+            GoogleFlowBot,
+            GoogleFlowSyncSummary,
+        )
 
         bot = GoogleFlowBot(broll_dir=tmp_path)
         mock_page = MagicMock()

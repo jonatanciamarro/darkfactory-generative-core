@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Dedicated interactive Google Flow login with robust state detection."""
 import logging
-from pathlib import Path
-import sys
 import time
+from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -65,7 +65,7 @@ with sync_playwright() as p:
                         logger.info(f"✅ Sessão persistente salva em: {STATE_FILE}")
                         success = True
                         break
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
 
         time.sleep(2)
@@ -73,7 +73,7 @@ with sync_playwright() as p:
     try:
         ctx.storage_state(path=str(STATE_FILE))
         logger.info(f"Sessão gravada com sucesso em: {STATE_FILE}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"Aviso ao salvar sessão: {e}")
 
     ctx.close()

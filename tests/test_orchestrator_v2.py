@@ -7,18 +7,19 @@ deterministic fallbacks, DAG-ready orchestration plans, and operational badge ge
 """
 
 import json
-import pytest
 from pathlib import Path
+
+import pytest
 
 # Tentativa de importação dos módulos da Fase 3
 try:
     from agents.skills.orchestrator_v2.scripts.orchestrator_engine import (
-        OrchestratorV2Engine,
+        FallbackRoute,
         IntentCategory,
+        OrchestrationPlan,
+        OrchestratorV2Engine,
         ResourceKind,
         ResourceMatch,
-        FallbackRoute,
-        OrchestrationPlan,
     )
 except ImportError:
     try:
@@ -28,12 +29,12 @@ except ImportError:
             str(Path(__file__).parent.parent / ".agents" / "skills" / "orchestrator-v2" / "scripts")
         )
         from orchestrator_engine import (
-            OrchestratorV2Engine,
+            FallbackRoute,
             IntentCategory,
+            OrchestrationPlan,
+            OrchestratorV2Engine,
             ResourceKind,
             ResourceMatch,
-            FallbackRoute,
-            OrchestrationPlan,
         )
     except ImportError:
         OrchestratorV2Engine = None

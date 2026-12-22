@@ -9,21 +9,18 @@ Into data/sfx/ with full manifest indexing and nested archive unpacking.
 from __future__ import annotations
 
 import argparse
-import io
 import logging
-import os
 import re
 import sys
 import zipfile
 from pathlib import Path
-from typing import List, Optional
 
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if sys.platform.startswith("win"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -45,7 +42,7 @@ DEFAULT_SOURCES = [
 ]
 
 
-def resolve_existing_sources(specified_sources: Optional[List[Path]] = None) -> List[Path]:
+def resolve_existing_sources(specified_sources: list[Path] | None = None) -> list[Path]:
     """Resolve and deduplicate existing source zip archives."""
     if specified_sources:
         return [p for p in specified_sources if p.is_file()]
@@ -133,14 +130,14 @@ def unpack_nested_zips(target_dir: Path) -> int:
                         dst.write(src.read())
                     unpacked_count += 1
             nz.unlink(missing_ok=True)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"Failed to unpack nested zip {nz}: {exc}")
     return unpacked_count
 
 
 def ingest_sfx_libraries(
-    sources: Optional[List[Path]] = None,
-    target_dir: Optional[Path] = None,
+    sources: list[Path] | None = None,
+    target_dir: Path | None = None,
     force_reextract: bool = False,
 ) -> dict:
     """End-to-end ingestion of sound effect zip libraries into target_dir."""

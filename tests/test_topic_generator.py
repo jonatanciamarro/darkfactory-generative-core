@@ -1,7 +1,8 @@
 """Test Suite for DarkFactory Topic Generator Engine (YouTube 15-30 min Compliance)."""
 
 import pytest
-from src.topic_generator import TopicGeneratorEngine, CANONICAL_TOPICS
+
+from src.topic_generator import TopicGeneratorEngine
 
 
 @pytest.fixture

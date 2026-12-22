@@ -29,9 +29,9 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
 )
@@ -446,13 +446,15 @@ class YouTubeAlgorithmBooster:
         duration_min = int(duration_sec // 60)
         duration_s = int(duration_sec % 60)
         iso_duration = f"PT{duration_min}M{duration_s}S"
-        return KeyMomentsJsonLd(
-            context="https://schema.org",
-            type="VideoObject",
-            name=title,
-            description=description[:200],
-            duration=iso_duration,
-            has_part=clips,
+        return KeyMomentsJsonLd.model_validate(
+            {
+                "@context": "https://schema.org",
+                "@type": "VideoObject",
+                "name": title,
+                "description": description[:200],
+                "duration": iso_duration,
+                "hasPart": clips,
+            }
         )
 
     def generate_multilingual_dubbing_manifest(
@@ -474,7 +476,7 @@ class YouTubeAlgorithmBooster:
             ):
                 try:
                     shutil.copy2(base_audio_file, dub_file)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(f"Could not copy base audio for {lang}: {e}")
             manifest[lang] = {
                 "language_code": lang,
@@ -875,7 +877,7 @@ class YouTubeAlgorithmBooster:
         end_start_sec = max(0.0, round(video_duration_sec - 20.0, 2))
         end_min = int(end_start_sec // 60)
         end_sec = int(end_start_sec % 60)
-        blueprint = {
+        blueprint: dict[str, Any] = {
             "total_duration_sec": video_duration_sec,
             "info_card": {
                 "trigger_timestamp": f"{card_min:02d}:{card_sec:02d}",
@@ -1008,7 +1010,7 @@ class YouTubeAlgorithmBooster:
                 if streams:
                     width = int(streams[0].get("width", width))
                     height = int(streams[0].get("height", height))
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
         is_4k_or_1440p = (
             width >= 2560 and height >= 1440 or (width >= 3840 and height >= 2160)

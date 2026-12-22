@@ -67,7 +67,7 @@ def _make_multishot_mp4(path: Path, width: int = 320, height: int = 180, fps: in
             frame = np.full((height, width, 3), (35, 130, 50), dtype=np.uint8)
             cv2.line(frame, (20, 20), (300, 160), (255, 255, 255), 3)
         raw_frames.extend(frame.tobytes())
-    res = subprocess.run(cmd, input=bytes(raw_frames), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    res = subprocess.run(cmd, input=bytes(raw_frames), capture_output=True, timeout=30)  # noqa: PLW1510
     assert res.returncode == 0, res.stderr.decode("utf-8", errors="replace")[:300]
     return path
 

@@ -15,9 +15,10 @@ import re
 import subprocess
 import sys
 import uuid
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -28,14 +29,14 @@ from src.video.motion_qa import PLATFORM_SAFE_ZONES, MotionQAInspector, OverlayP
 
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.kinetic_captions")
 
-CAPTION_STYLES: Dict[str, Dict[str, Any]] = {
+CAPTION_STYLES: dict[str, dict[str, Any]] = {
     "editorial_karaoke": {
         "highlight_rgb": (245, 158, 11),
         "text_rgb": (248, 250, 252),
@@ -71,11 +72,11 @@ class CaptionPhraseSegment:
     start_sec: float
     end_sec: float
     text: str
-    words: List[Dict[str, Any]] = field(default_factory=list)
-    highlighted_keyword: Optional[str] = None
+    words: list[dict[str, Any]] = field(default_factory=list)
+    highlighted_keyword: str | None = None
     y_norm: float = 0.62
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -87,14 +88,14 @@ class KineticCaptionResult:
     style: str
     phrase_count: int
     word_count: int
-    video_path: Optional[str] = None
-    ass_path: Optional[str] = None
+    video_path: str | None = None
+    ass_path: str | None = None
     safe_zone_profile: str = "youtube_shorts"
-    safe_zone_box: Dict[str, float] = field(default_factory=dict)
-    overlap_audit: Dict[str, Any] = field(default_factory=dict)
-    error: Optional[str] = None
+    safe_zone_box: dict[str, float] = field(default_factory=dict)
+    overlap_audit: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -111,7 +112,9 @@ def _atomic_write_utf8(path: Path, content: str) -> None:
 
 
 @functools.lru_cache(maxsize=32)
-def _load_caption_font(size: int, monospace: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+def _load_caption_font(
+    size: int, monospace: bool = False
+) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     candidates = (
         [
             "C:/Windows/Fonts/consolab.ttf",
@@ -138,7 +141,7 @@ def _load_caption_font(size: int, monospace: bool = False) -> ImageFont.FreeType
 
 
 def _format_ass_ts(sec: float) -> str:
-    total_cs = max(0, int(round(float(sec) * 100.0)))
+    total_cs = max(0, round(float(sec) * 100.0))
     cs = total_cs % 100
     total_s = total_cs // 100
     s = total_s % 60
@@ -148,7 +151,7 @@ def _format_ass_ts(sec: float) -> str:
     return f"{h:d}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def _coerce_word_dict(item: Any) -> Optional[Dict[str, Any]]:
+def _coerce_word_dict(item: Any) -> dict[str, Any] | None:
     if hasattr(item, "to_dict"):
         d = item.to_dict()
     elif isinstance(item, dict):
@@ -167,17 +170,21 @@ class KineticCaptionEngine:
     """Renders word-synced kinetic captions respecting vertical platform UI safe-zones."""
 
     # Safe vertical subtitle bounding box: clears 22% bottom meta, 16% right rail, 9% top header.
-    DEFAULT_SAFE_BOX: Tuple[float, float, float, float] = (0.06, 0.61, 0.76, 0.12)
+    DEFAULT_SAFE_BOX: tuple[float, float, float, float] = (0.06, 0.61, 0.76, 0.12)
 
     @staticmethod
     def _validate_style(style: str) -> str:
         key = (style or "editorial_karaoke").strip().lower()
         if key not in CAPTION_STYLES:
-            raise ValueError(f"Unknown caption style '{style}'. Valid: {sorted(CAPTION_STYLES)}")
+            raise ValueError(
+                f"Unknown caption style '{style}'. Valid: {sorted(CAPTION_STYLES)}"
+            )
         return key
 
     @staticmethod
-    def timings_from_script(script: str, total_duration_sec: float) -> List[Dict[str, Any]]:
+    def timings_from_script(
+        script: str, total_duration_sec: float
+    ) -> list[dict[str, Any]]:
         """Synthesize even word-timing entries when raw audio alignment is unavailable."""
         tokens = [t for t in re.findall(r"\S+", script or "") if t.strip()]
         if not tokens:
@@ -187,7 +194,7 @@ class KineticCaptionEngine:
         total_w = max(1, sum(weights))
         cursor = 0.05
         avail = max(0.3, dur - 0.10)
-        timings: List[Dict[str, Any]] = []
+        timings: list[dict[str, Any]] = []
         for tok, w in zip(tokens, weights):
             span = avail * (w / total_w)
             timings.append(
@@ -203,16 +210,18 @@ class KineticCaptionEngine:
     def build_phrase_segments(
         self,
         word_timings: Iterable[Any],
-        max_words_per_phrase: Optional[int] = None,
-        trigger_keywords: Optional[Iterable[str]] = None,
+        max_words_per_phrase: int | None = None,
+        trigger_keywords: Iterable[str] | None = None,
         style: str = "editorial_karaoke",
-    ) -> List[CaptionPhraseSegment]:
+    ) -> list[CaptionPhraseSegment]:
         """Group word timings into crisp 2-4 word phrases breaking naturally on punctuation."""
         style_key = self._validate_style(style)
-        limit = max(2, int(max_words_per_phrase or CAPTION_STYLES[style_key]["max_words"]))
+        limit = max(
+            2, int(max_words_per_phrase or CAPTION_STYLES[style_key]["max_words"])
+        )
         kw_set = {k.strip().lower() for k in (trigger_keywords or []) if k.strip()}
 
-        normalized: List[Dict[str, Any]] = []
+        normalized: list[dict[str, Any]] = []
         for raw in word_timings:
             coerced = _coerce_word_dict(raw)
             if coerced is not None:
@@ -220,8 +229,8 @@ class KineticCaptionEngine:
         if not normalized:
             return []
 
-        phrases: List[CaptionPhraseSegment] = []
-        buf: List[Dict[str, Any]] = []
+        phrases: list[CaptionPhraseSegment] = []
+        buf: list[dict[str, Any]] = []
         for idx, wd in enumerate(normalized):
             buf.append(wd)
             pause_after = (
@@ -229,7 +238,12 @@ class KineticCaptionEngine:
                 and (normalized[idx + 1]["start_sec"] - wd["end_sec"]) > 0.35
             )
             ends_punct = wd["word"].endswith((".", "!", "?", ",", ";", ":"))
-            if len(buf) >= limit or pause_after or ends_punct or idx == len(normalized) - 1:
+            if (
+                len(buf) >= limit
+                or pause_after
+                or ends_punct
+                or idx == len(normalized) - 1
+            ):
                 text = " ".join(x["word"] for x in buf)
                 if CAPTION_STYLES[style_key]["uppercase"]:
                     text = text.upper()
@@ -256,7 +270,7 @@ class KineticCaptionEngine:
 
     def generate_ass_subtitles(
         self,
-        segments: List[CaptionPhraseSegment],
+        segments: list[CaptionPhraseSegment],
         output_ass_path: str | Path,
         width: int = 1080,
         height: int = 1920,
@@ -269,7 +283,7 @@ class KineticCaptionEngine:
         # ASS uses BGR hex
         ass_hl = f"&H00{b:02X}{g:02X}{r:02X}"
         margin_v = int(height * 0.28)  # Stay strictly above bottom 22% mobile HUD
-        margin_r = int(width * 0.18)   # Clear right engagement rail
+        margin_r = int(width * 0.18)  # Clear right engagement rail
 
         header = "\n".join(
             [
@@ -295,11 +309,11 @@ class KineticCaptionEngine:
             ]
         )
 
-        events: List[str] = []
+        events: list[str] = []
         for seg in segments:
-            k_tokens: List[str] = []
+            k_tokens: list[str] = []
             for wd in seg.words:
-                dur_cs = max(8, int(round((wd["end_sec"] - wd["start_sec"]) * 100)))
+                dur_cs = max(8, round((wd["end_sec"] - wd["start_sec"]) * 100))
                 raw_tok = re.sub(r"[{}\r\n\\]+", " ", str(wd.get("word", ""))).strip()
                 txt = raw_tok.upper() if spec["uppercase"] else raw_tok
                 if txt:
@@ -317,7 +331,7 @@ class KineticCaptionEngine:
         self,
         frame_bgr: np.ndarray,
         time_sec: float,
-        segments: List[CaptionPhraseSegment],
+        segments: list[CaptionPhraseSegment],
         style: str = "editorial_karaoke",
     ) -> np.ndarray:
         """Composite word-highlighted caption pill cleanly inside vertical UI safe-zones."""
@@ -337,13 +351,15 @@ class KineticCaptionEngine:
         base_y = int(h * y_norm)
 
         font_size = max(18, int(min(w, h) * (0.046 if w < h else 0.042)))
-        font = _load_caption_font(font_size, monospace=(style_key == "terminal_typewriter"))
+        font = _load_caption_font(
+            font_size, monospace=(style_key == "terminal_typewriter")
+        )
 
         # Render RGBA caption plate using Pillow for crisp typography and alpha pill
         overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
 
-        display_words: List[Tuple[str, bool, bool]] = []
+        display_words: list[tuple[str, bool, bool]] = []
         for wd in active.words:
             txt = wd["word"].upper() if spec["uppercase"] else wd["word"]
             is_spoken = wd["start_sec"] - 0.03 <= time_sec <= wd["end_sec"] + 0.04
@@ -353,16 +369,24 @@ class KineticCaptionEngine:
             display_words.append((txt, is_spoken, already_seen))
 
         if not display_words:
-            display_words = [(active.words[0]["word"].upper() if spec["uppercase"] else active.words[0]["word"], True, True)]
+            display_words = [
+                (
+                    active.words[0]["word"].upper()
+                    if spec["uppercase"]
+                    else active.words[0]["word"],
+                    True,
+                    True,
+                )
+            ]
 
         space_w = max(6, int(font_size * 0.32))
-        word_boxes: List[Tuple[str, int, int, bool]] = []
+        word_boxes: list[tuple[str, int, int, bool]] = []
         total_text_w = 0
         max_text_h = font_size + 6
         for idx, (txt, is_spoken, _) in enumerate(display_words):
             bbox = draw.textbbox((0, 0), txt, font=font)
-            tw = max(10, bbox[2] - bbox[0])
-            th = max(font_size, bbox[3] - bbox[1])
+            tw = max(10, int(bbox[2] - bbox[0]))
+            th = max(font_size, int(bbox[3] - bbox[1]))
             word_boxes.append((txt, tw, th, is_spoken))
             total_text_w += tw + (space_w if idx > 0 else 0)
             max_text_h = max(max_text_h, th)
@@ -378,13 +402,17 @@ class KineticCaptionEngine:
         py2 = min(int(h * 0.75), py1 + pill_h)
 
         radius = max(8, pill_h // 5)
-        draw.rounded_rectangle([(px1, py1), (px2, py2)], radius=radius, fill=spec["pill_rgba"])
+        draw.rounded_rectangle(
+            [(px1, py1), (px2, py2)], radius=radius, fill=spec["pill_rgba"]
+        )
 
         # Subtle pop indicator bar during hormozi_pop
         if style_key == "hormozi_pop":
             pop = 0.5 + 0.5 * math.sin(time_sec * 10.0)
             border_rgba = (*spec["highlight_rgb"], int(170 + 70 * pop))
-            draw.rounded_rectangle([(px1, py1), (px2, py2)], radius=radius, outline=border_rgba, width=2)
+            draw.rounded_rectangle(
+                [(px1, py1), (px2, py2)], radius=radius, outline=border_rgba, width=2
+            )
 
         cursor_x = px1 + max(pad_x, (pill_w - total_text_w) // 2)
         text_y = py1 + max(4, (py2 - py1 - max_text_h) // 2)
@@ -395,7 +423,9 @@ class KineticCaptionEngine:
             draw.text((cursor_x, text_y), txt, fill=(*fill_rgb, 255), font=font)
             cursor_x += tw + space_w
 
-        base_rgba = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)).convert("RGBA")
+        base_rgba = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)).convert(
+            "RGBA"
+        )
         composed = Image.alpha_composite(base_rgba, overlay).convert("RGB")
         return cv2.cvtColor(np.array(composed), cv2.COLOR_RGB2BGR)
 
@@ -406,8 +436,8 @@ class KineticCaptionEngine:
         word_timings: Iterable[Any],
         style: str = "editorial_karaoke",
         safe_zone_profile: str = "youtube_shorts",
-        trigger_keywords: Optional[Iterable[str]] = None,
-        audio_path: Optional[str | Path] = None,
+        trigger_keywords: Iterable[str] | None = None,
+        audio_path: str | Path | None = None,
     ) -> KineticCaptionResult:
         """Burn word-timed kinetic subtitles into video and audit UI safe-zone clearance."""
         style_key = self._validate_style(style)
@@ -465,9 +495,9 @@ class KineticCaptionEngine:
         )
 
         audio_src = Path(audio_path) if audio_path else None
-        keep_audio = bool(audio_src and audio_src.is_file()) or props.has_audio
+        bool(audio_src and audio_src.is_file()) or props.has_audio
 
-        cmd: List[str] = [
+        cmd: list[str] = [
             get_ffmpeg_binary(),
             "-y",
             "-v",
@@ -487,9 +517,33 @@ class KineticCaptionEngine:
             "-",
         ]
         if audio_src and audio_src.is_file():
-            cmd.extend(["-i", audio_src.as_posix(), "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-shortest"])
+            cmd.extend(
+                [
+                    "-i",
+                    audio_src.as_posix(),
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "1:a:0",
+                    "-c:a",
+                    "aac",
+                    "-shortest",
+                ]
+            )
         elif props.has_audio:
-            cmd.extend(["-i", src.as_posix(), "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-shortest"])
+            cmd.extend(
+                [
+                    "-i",
+                    src.as_posix(),
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "1:a:0",
+                    "-c:a",
+                    "aac",
+                    "-shortest",
+                ]
+            )
         else:
             cmd.append("-an")
 
@@ -510,7 +564,7 @@ class KineticCaptionEngine:
         )
 
         cap = cv2.VideoCapture(str(src))
-        proc: Optional[subprocess.Popen[bytes]] = None
+        proc: subprocess.Popen[bytes] | None = None
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -520,23 +574,33 @@ class KineticCaptionEngine:
             )
             assert proc.stdin is not None
             fps_val = max(1.0, float(props.fps))
-            max_frames = max(2, int(round(max(1.0, float(props.duration_seconds)) * fps_val)) + 60)
+            max_frames = max(
+                2, round(max(1.0, float(props.duration_seconds)) * fps_val) + 60
+            )
             frame_idx = 0
             while frame_idx < max_frames:
                 ok, frame = cap.read()
                 if not ok:
                     break
                 if frame.shape[1] != props.width or frame.shape[0] != props.height:
-                    frame = cv2.resize(frame, (props.width, props.height), interpolation=cv2.INTER_AREA)
+                    frame = cv2.resize(
+                        frame, (props.width, props.height), interpolation=cv2.INTER_AREA
+                    )
                 t_sec = frame_idx / fps_val
-                rendered = self.draw_caption_on_frame(frame, time_sec=t_sec, segments=segments, style=style_key)
+                rendered = self.draw_caption_on_frame(
+                    frame, time_sec=t_sec, segments=segments, style=style_key
+                )
                 proc.stdin.write(rendered.tobytes())
                 frame_idx += 1
 
             proc.stdin.close()
             stderr_bytes = proc.stderr.read() if proc.stderr else b""
             proc.wait(timeout=180)
-            if proc.returncode != 0 or not out_path.is_file() or out_path.stat().st_size == 0:
+            if (
+                proc.returncode != 0
+                or not out_path.is_file()
+                or out_path.stat().st_size == 0
+            ):
                 err_txt = stderr_bytes.decode("utf-8", errors="replace")[-400:]
                 return KineticCaptionResult(
                     success=False,
@@ -548,7 +612,7 @@ class KineticCaptionEngine:
                     overlap_audit=audit.to_dict(),
                     error=f"FFmpeg exited {proc.returncode}: {err_txt}",
                 )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning("Kinetic caption render failed: %s", exc)
             return KineticCaptionResult(
                 success=False,
@@ -572,7 +636,7 @@ class KineticCaptionEngine:
                     proc.kill()
                     try:
                         proc.wait(timeout=5)
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110
                         pass
 
         return KineticCaptionResult(

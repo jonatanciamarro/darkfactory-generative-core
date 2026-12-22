@@ -8,6 +8,7 @@ on declassified archival photographs and historical ground-truth stills:
 2. RunningHub Cloud Automation Hook: Prepared for SeedVR 2.5 ComfyUI workflow execution.
 3. Atomic disk persistence and full offline test suite support.
 """
+
 from __future__ import annotations
 
 import logging
@@ -16,7 +17,7 @@ import sys
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -25,9 +26,9 @@ from PIL import Image
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("seedvr_upscaler")
@@ -40,15 +41,16 @@ DEFAULT_4K_IMAGES_DIR = DATA_DIR / "final" / "images_4k"
 @dataclass
 class UpscaleResult:
     """Output contract for SeedVR 2.5 upscaler results."""
+
     success: bool
     output_path: Path
     input_path: Path
-    original_size: Tuple[int, int]
-    target_size: Tuple[int, int]
+    original_size: tuple[int, int]
+    target_size: tuple[int, int]
     mode: str
-    error: Optional[str] = None
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "success": self.success,
             "output_path": self.output_path.as_posix(),
@@ -65,10 +67,14 @@ class SeedVR25Upscaler:
 
     def __init__(
         self,
-        output_dir: Optional[Path | str] = None,
+        output_dir: Path | str | None = None,
         prefer_cloud: bool = False,
     ) -> None:
-        self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_4K_IMAGES_DIR.resolve()
+        self.output_dir = (
+            Path(output_dir).resolve()
+            if output_dir
+            else DEFAULT_4K_IMAGES_DIR.resolve()
+        )
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.prefer_cloud = prefer_cloud
 
@@ -81,7 +87,7 @@ class SeedVR25Upscaler:
     def upscale_image(
         self,
         input_image_path: str | Path,
-        output_image_path: Optional[str | Path] = None,
+        output_image_path: str | Path | None = None,
         target_width: int = 3840,
         target_height: int = 2160,
         dry_run: bool = False,
@@ -127,7 +133,7 @@ class SeedVR25Upscaler:
             try:
                 with Image.open(in_path) as im:
                     orig_size = im.size
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
 
             # Create a 4K placeholder quickly for dry-run / rapid testing
@@ -170,20 +176,22 @@ class SeedVR25Upscaler:
                 if abs(current_aspect - target_aspect) > 0.005:
                     if current_aspect > target_aspect:
                         # Wider than target (e.g. 21:9): center crop horizontal margins
-                        crop_w = int(round(orig_h * target_aspect))
+                        crop_w = round(orig_h * target_aspect)
                         crop_w = max(1, min(crop_w, orig_w))
                         offset_x = (orig_w - crop_w) // 2
-                        img_bgr = img_bgr[:, offset_x:offset_x + crop_w]
+                        img_bgr = img_bgr[:, offset_x : offset_x + crop_w]
                     else:
                         # Taller than target (e.g. 4:3, 1:1, 9:16): center crop vertical margins
-                        crop_h = int(round(orig_w / target_aspect))
+                        crop_h = round(orig_w / target_aspect)
                         crop_h = max(1, min(crop_h, orig_h))
                         offset_y = (orig_h - crop_h) // 2
-                        img_bgr = img_bgr[offset_y:offset_y + crop_h, :]
+                        img_bgr = img_bgr[offset_y : offset_y + crop_h, :]
 
             # 1. Edge-preserving smoothing / denoising
             if denoise:
-                img_bgr = cv2.bilateralFilter(img_bgr, d=5, sigmaColor=35, sigmaSpace=35)
+                img_bgr = cv2.bilateralFilter(
+                    img_bgr, d=5, sigmaColor=35, sigmaSpace=35
+                )
 
             # 2. Lanczos4 High-Order Interpolation to 4K UHD
             upscaled = cv2.resize(
@@ -206,17 +214,26 @@ class SeedVR25Upscaler:
 
             # 5. Subtle 35mm Analog Film Grain Simulation
             if grain_strength > 0:
-                noise = np.random.normal(0, grain_strength * 25, sharpened.shape).astype(np.float32)
-                grained = np.clip(sharpened.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+                noise = np.asarray(
+                    np.random.normal(0, grain_strength * 25, sharpened.shape),
+                    dtype=np.float32,
+                )
+                grained = np.clip(sharpened.astype(np.float32) + noise, 0, 255).astype(
+                    np.uint8
+                )
             else:
                 grained = sharpened
 
             # Atomic save via temporary file preserving extension for cv2.imwrite
             ext = out_path.suffix if out_path.suffix else ".jpg"
-            tmp_out = out_path.with_name(f"{out_path.stem}.tmp.{os.getpid()}.{uuid.uuid4().hex[:6]}{ext}")
+            tmp_out = out_path.with_name(
+                f"{out_path.stem}.tmp.{os.getpid()}.{uuid.uuid4().hex[:6]}{ext}"
+            )
             saved = cv2.imwrite(str(tmp_out), grained, [cv2.IMWRITE_JPEG_QUALITY, 96])
             if not saved:
-                Image.fromarray(cv2.cvtColor(grained, cv2.COLOR_BGR2RGB)).save(str(tmp_out), quality=96)
+                Image.fromarray(cv2.cvtColor(grained, cv2.COLOR_BGR2RGB)).save(
+                    str(tmp_out), quality=96
+                )
             tmp_out.replace(out_path)
 
             logger.info(
@@ -231,7 +248,7 @@ class SeedVR25Upscaler:
                 target_size=(target_width, target_height),
                 mode="local_lanczos4_clahe",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(f"Error upscaling image {in_path}: {exc}")
             return UpscaleResult(
                 success=False,

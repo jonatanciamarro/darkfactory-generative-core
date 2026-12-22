@@ -1,10 +1,7 @@
 """Unit tests for Dual-Shot (Shot A Drama + Shot B Macro) rendering & stitching."""
-import json
-import pytest
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
-from src.render_pilot_video import render_scene_video, get_shot_candidates
+from src.render_pilot_video import get_shot_candidates, render_scene_video
 
 
 def test_get_shot_candidates(tmp_path):

@@ -3,14 +3,15 @@ Enforces that Lite/Plus (middle button) is mandatory across all workflows
 and Standard is strictly prohibited.
 """
 from unittest.mock import MagicMock, patch
+
 import pytest
 
 from src.factory.runninghub_bot import (
     CONTA_COSYVOICE_CONFIG,
-    CONTA_MINIMAX_MUSIC_CONFIG,
     CONTA_MINIMAX_H3_CONFIG,
-    get_account_config,
+    CONTA_MINIMAX_MUSIC_CONFIG,
     click_runninghub_execute,
+    get_account_config,
 )
 
 
@@ -114,7 +115,7 @@ class TestExecutionModeStandardRedirect:
         assert resolve_execution_mode("standard", {"execute_mode": "standard"}) == "lite_plus"
         assert resolve_execution_mode(None, {"execute_mode": "lite_plus"}) == "lite_plus"
 
-        with (
+        with (  # noqa: SIM117
             patch("src.factory.runninghub_bot.ensure_chrome_cdp_desktop", side_effect=RuntimeError("stop-after-mode-guard")),
             caplog.at_level("WARNING"),
         ):

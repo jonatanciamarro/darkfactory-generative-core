@@ -13,9 +13,10 @@ import os
 import re
 import sys
 import uuid
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 import numpy as np
 
@@ -24,14 +25,14 @@ from src.video.ffmpeg_processor import decode_audio_pcm_mono, probe_audio_durati
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.voice_aligner")
 
-DEFAULT_TRIGGER_KEYWORDS: Tuple[str, ...] = (
+DEFAULT_TRIGGER_KEYWORDS: tuple[str, ...] = (
     "classified",
     "declassified",
     "1983",
@@ -79,7 +80,7 @@ def _format_srt_ts(sec: float) -> str:
     hrs = int(clamped // 3600)
     mins = int((clamped % 3600) // 60)
     secs = int(clamped % 60)
-    ms = int(round((clamped - int(clamped)) * 1000.0))
+    ms = round((clamped - int(clamped)) * 1000.0)
     if ms >= 1000:
         secs += 1
         ms -= 1000
@@ -95,7 +96,7 @@ class WordTiming:
     end_sec: float
     confidence: float = 0.85
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -109,7 +110,7 @@ class WordTriggerEvent:
     end_sec: float
     action_type: str  # "stamp" | "map_pin" | "lower_third" | "sfx"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -120,13 +121,13 @@ class VoiceAlignmentResult:
     audio_path: str
     duration_sec: float
     backend_used: str
-    speech_islands: List[Tuple[float, float]] = field(default_factory=list)
-    word_timings: List[WordTiming] = field(default_factory=list)
-    word_triggers: List[WordTriggerEvent] = field(default_factory=list)
+    speech_islands: list[tuple[float, float]] = field(default_factory=list)
+    word_timings: list[WordTiming] = field(default_factory=list)
+    word_triggers: list[WordTriggerEvent] = field(default_factory=list)
     srt_content: str = ""
-    subtitles_path: Optional[str] = None
+    subtitles_path: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -141,7 +142,7 @@ class VoiceAligner:
         hop_ms: int = 10,
         min_silence_sec: float = 0.18,
         min_island_sec: float = 0.08,
-    ) -> List[Tuple[float, float]]:
+    ) -> list[tuple[float, float]]:
         """Segment audio into contiguous speech activity intervals using RMS energy."""
         if len(samples) == 0 or sample_rate <= 0:
             return []
@@ -150,8 +151,8 @@ class VoiceAligner:
         frame_len = max(32, int(sample_rate * frame_ms / 1000.0))
         hop_len = max(16, int(sample_rate * hop_ms / 1000.0))
 
-        rms: List[float] = []
-        times: List[float] = []
+        rms: list[float] = []
+        times: list[float] = []
         for start in range(0, max(1, len(samples) - frame_len + 1), hop_len):
             seg = samples[start : start + frame_len]
             rms.append(float(np.sqrt(np.mean(seg * seg))))
@@ -169,7 +170,7 @@ class VoiceAligner:
         threshold = max(0.012, noise_floor * 2.2, peak * 0.08)
 
         active = rms_arr >= threshold
-        raw_spans: List[Tuple[float, float]] = []
+        raw_spans: list[tuple[float, float]] = []
         in_span = False
         span_start = 0.0
         for idx, is_active in enumerate(active):
@@ -186,7 +187,7 @@ class VoiceAligner:
         if not raw_spans:
             return [(0.0, round(duration, 3))]
 
-        merged: List[Tuple[float, float]] = [raw_spans[0]]
+        merged: list[tuple[float, float]] = [raw_spans[0]]
         for s_start, s_end in raw_spans[1:]:
             prev_start, prev_end = merged[-1]
             if s_start - prev_end <= min_silence_sec:
@@ -202,7 +203,7 @@ class VoiceAligner:
         return filtered or [(0.0, round(duration, 3))]
 
     @staticmethod
-    def _try_whisper_word_alignment(audio_path: Path) -> Optional[List[WordTiming]]:
+    def _try_whisper_word_alignment(audio_path: Path) -> list[WordTiming] | None:
         """Use faster-whisper if installed in the environment; return None otherwise."""
         try:
             from faster_whisper import WhisperModel  # type: ignore
@@ -212,7 +213,7 @@ class VoiceAligner:
         try:
             model = WhisperModel("tiny.en", device="cpu", compute_type="int8")
             segments, _ = model.transcribe(str(audio_path), word_timestamps=True)
-            words: List[WordTiming] = []
+            words: list[WordTiming] = []
             for seg in segments:
                 for w in getattr(seg, "words", None) or []:
                     token = str(getattr(w, "word", "")).strip()
@@ -226,15 +227,15 @@ class VoiceAligner:
                             )
                         )
             return words or None
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning("faster-whisper alignment skipped (%s); using energy aligner.", exc)
             return None
 
     def _align_words_to_islands(
         self,
-        tokens: List[str],
-        islands: List[Tuple[float, float]],
-    ) -> List[WordTiming]:
+        tokens: list[str],
+        islands: list[tuple[float, float]],
+    ) -> list[WordTiming]:
         """Distribute words proportionally by syllable weight across active speech islands."""
         if not tokens:
             return []
@@ -251,7 +252,7 @@ class VoiceAligner:
         total_speech_sec = sum(island_durations) or 1.0
 
         # Map each token's cumulative syllable span onto the concatenated speech timeline
-        timings: List[WordTiming] = []
+        timings: list[WordTiming] = []
         cum_weight = 0.0
         for tok, w in zip(tokens, weights):
             speech_start = (cum_weight / total_weight) * total_speech_sec
@@ -276,8 +277,8 @@ class VoiceAligner:
     @staticmethod
     def _map_speech_pos_to_audio_time(
         speech_pos_sec: float,
-        islands: List[Tuple[float, float]],
-        island_durations: List[float],
+        islands: list[tuple[float, float]],
+        island_durations: list[float],
     ) -> float:
         remaining = max(0.0, speech_pos_sec)
         for (start, end), dur in zip(islands, island_durations):
@@ -296,8 +297,8 @@ class VoiceAligner:
         if not word_timings:
             return ""
 
-        groups: List[List[WordTiming]] = []
-        current: List[WordTiming] = []
+        groups: list[list[WordTiming]] = []
+        current: list[WordTiming] = []
         for wt in word_timings:
             if current:
                 gap = wt.start_sec - current[-1].end_sec
@@ -309,7 +310,7 @@ class VoiceAligner:
         if current:
             groups.append(current)
 
-        blocks: List[str] = []
+        blocks: list[str] = []
         for idx, grp in enumerate(groups, start=1):
             start_ts = _format_srt_ts(grp[0].start_sec)
             end_ts = _format_srt_ts(max(grp[-1].end_sec, grp[0].start_sec + 0.25))
@@ -320,13 +321,13 @@ class VoiceAligner:
     @staticmethod
     def extract_word_triggers(
         word_timings: Sequence[WordTiming],
-        trigger_keywords: Optional[Sequence[str]] = None,
-    ) -> List[WordTriggerEvent]:
+        trigger_keywords: Sequence[str] | None = None,
+    ) -> list[WordTriggerEvent]:
         """Match spoken tokens against trigger keywords and classify overlay action types."""
         keywords = list(trigger_keywords) if trigger_keywords is not None else list(DEFAULT_TRIGGER_KEYWORDS)
         norm_keywords = [(_normalize_token(k), k) for k in keywords if _normalize_token(k)]
-        triggers: List[WordTriggerEvent] = []
-        seen_pairs: set[Tuple[str, float]] = set()
+        triggers: list[WordTriggerEvent] = []
+        seen_pairs: set[tuple[str, float]] = set()
 
         for wt in word_timings:
             tok_norm = _normalize_token(wt.word)
@@ -358,10 +359,10 @@ class VoiceAligner:
         self,
         audio_path: Path | str,
         transcript: str,
-        trigger_keywords: Optional[Sequence[str]] = None,
+        trigger_keywords: Sequence[str] | None = None,
         use_whisper: bool = False,
         save_srt: bool = True,
-        srt_output_path: Optional[Path | str] = None,
+        srt_output_path: Path | str | None = None,
     ) -> VoiceAlignmentResult:
         """Probe audio duration, align words to spoken audio, write SRT, and emit trigger cues."""
         src = Path(audio_path).resolve()
@@ -375,7 +376,7 @@ class VoiceAligner:
         samples, sr = decode_audio_pcm_mono(src, target_sr=16000)
         islands = self.detect_speech_islands(samples, sr)
 
-        word_timings: Optional[List[WordTiming]] = None
+        word_timings: list[WordTiming] | None = None
         backend = "energy_syllabic_aligner"
         if use_whisper:
             whisper_words = self._try_whisper_word_alignment(src)
@@ -387,7 +388,7 @@ class VoiceAligner:
             word_timings = self._align_words_to_islands(tokens, islands)
 
         srt_content = self.build_srt_from_word_timings(word_timings)
-        srt_path: Optional[Path] = None
+        srt_path: Path | None = None
         if save_srt and srt_content:
             srt_path = Path(srt_output_path).resolve() if srt_output_path else src.with_suffix(".srt")
             _atomic_write_text(srt_path, srt_content)

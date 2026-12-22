@@ -16,6 +16,9 @@ markers = [
 [tool.ruff]
 # Matches the Python version used by the venv and CI.
 target-version = "py312"
+# `.agents/` hosts vendored skill scripts (not product source); the corporate
+# framework excludes it from its own lint/type scope for the same reason.
+extend-exclude = [".agents"]
 # Deliberately NO [tool.ruff.lint] select list: the repo baseline must stay
 # exactly at ruff's default rule set (4,479 findings when this was added) so
 # the CI advisory baseline does not change. Expanding the rule set is tracked
@@ -27,3 +30,6 @@ target-version = "py312"
 ignore_missing_imports = true
 explicit_package_bases = true
 follow_imports = "silent"
+# Product source only: vendored skill scripts under .agents/ are out of scope.
+files = ["src"]
+exclude = ["^\\.agents/"]

@@ -1,5 +1,5 @@
-import urllib.request
 import re
+import urllib.request
 
 urls = [
     'https://www.runninghub.ai/pt-br/workflow/2119239526823604226',
@@ -15,7 +15,7 @@ for u in urls:
         req = urllib.request.Request(u, headers=headers)
         with urllib.request.urlopen(req, timeout=10) as resp:
             html = resp.read().decode('utf-8', errors='ignore')
-            title_m = re.search(r'<title>(.*?)</title>', html, re.I)
+            title_m = re.search(r'<title>(.*?)</title>', html, re.IGNORECASE)
             title = title_m.group(1) if title_m else 'No title'
             
             # Look for JSON payload in next.js or runninghub react state
@@ -44,5 +44,5 @@ for u in urls:
             found_kws = [k for k in keywords if k.lower() in html.lower()]
             print(f'MATCHED KEYWORDS: {found_kws}')
             print()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f'URL {u} failed: {e}\n')

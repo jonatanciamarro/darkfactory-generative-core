@@ -9,7 +9,6 @@ IoU + smoothness hard gates (inspired by nolangz/pixel2motion).
 from __future__ import annotations
 
 import logging
-import math
 import os
 import re
 import sys
@@ -18,7 +17,7 @@ import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -26,9 +25,9 @@ import numpy as np
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.svg_deconstructor")
@@ -40,17 +39,17 @@ class SVGDeconstructionResult:
 
     success: bool
     source_image_path: str
-    svg_path: Optional[str]
-    html_path: Optional[str]
+    svg_path: str | None
+    html_path: str | None
     svg_markup: str
-    semantic_groups: List[str] = field(default_factory=list)
+    semantic_groups: list[str] = field(default_factory=list)
     path_count: int = 0
     total_vertices: int = 0
     faithful_landing_iou: float = 0.0
     smoothness_gate_passed: bool = False
-    error: Optional[str] = None
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -83,8 +82,8 @@ class RasterToAnimatedSVG:
     def deconstruct_raster(
         self,
         image_path: str | Path,
-        output_svg_path: Optional[str | Path] = None,
-        output_html_path: Optional[str | Path] = None,
+        output_svg_path: str | Path | None = None,
+        output_html_path: str | Path | None = None,
         title: str = "DECLASSIFIED ARTIFACT",
         subtitle: str = "SEMANTIC VECTOR RECONSTRUCTION",
         max_paths: int = 48,
@@ -96,7 +95,7 @@ class RasterToAnimatedSVG:
         canvas_width: int = 1280,
         canvas_height: int = 720,
         duration_sec: float = 4.0,
-        seed: Optional[int] = None,
+        seed: int | None = None,
     ) -> SVGDeconstructionResult:
         """Trace raster shape groups into semantic SVG layers + verify Faithful Landing IoU."""
         hex_pattern = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -140,18 +139,18 @@ class RasterToAnimatedSVG:
         offset_x = stage_x1 + (stage_w - src_w * scale) * 0.5
         offset_y = stage_y1 + (stage_h - src_h * scale) * 0.5
 
-        path_elements: List[str] = []
-        callout_elements: List[str] = []
+        path_elements: list[str] = []
+        callout_elements: list[str] = []
         reconstructed_mask = np.zeros((canvas_height, canvas_width), dtype=np.uint8)
         target_canvas_mask = np.zeros((canvas_height, canvas_width), dtype=np.uint8)
 
         scaled_src = cv2.resize(
             mask,
-            (max(1, int(round(src_w * scale))), max(1, int(round(src_h * scale)))),
+            (max(1, round(src_w * scale)), max(1, round(src_h * scale))),
             interpolation=cv2.INTER_NEAREST,
         )
-        tx1 = int(round(offset_x))
-        ty1 = int(round(offset_y))
+        tx1 = round(offset_x)
+        ty1 = round(offset_y)
         tx2 = min(canvas_width, tx1 + scaled_src.shape[1])
         ty2 = min(canvas_height, ty1 + scaled_src.shape[0])
         target_canvas_mask[ty1:ty2, tx1:tx2] = scaled_src[: ty2 - ty1, : tx2 - tx1]
@@ -224,7 +223,7 @@ class RasterToAnimatedSVG:
             f'  <g id="mark" data-semantic="vector_mark">\n'
             + "\n".join(path_elements)
             + '\n  </g>\n'
-            f'  <g id="callouts" data-semantic="technical_callouts">\n'
+            '  <g id="callouts" data-semantic="technical_callouts">\n'
             + "\n".join(callout_elements)
             + '\n  </g>\n'
             f'  <g id="wordmark" data-semantic="title_wordmark">\n'
@@ -237,11 +236,11 @@ class RasterToAnimatedSVG:
         # Validate well-formed XML deterministically
         ET.fromstring(svg_markup)
 
-        svg_out: Optional[Path] = None
+        svg_out: Path | None = None
         if output_svg_path is not None:
             svg_out = _atomic_write_text(Path(output_svg_path), svg_markup)
 
-        html_out: Optional[Path] = None
+        html_out: Path | None = None
         if output_html_path is not None:
             resolved_seed = seed if seed is not None else (zlib.crc32(src.name.encode("utf-8")) & 0xFFFFFFFF)
             html_content = self.build_seekable_svg_html(

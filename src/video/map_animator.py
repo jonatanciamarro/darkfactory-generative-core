@@ -14,9 +14,10 @@ import re
 import subprocess
 import sys
 import uuid
-from dataclasses import asdict, dataclass, field
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -26,9 +27,9 @@ from src.video.ffmpeg_processor import get_ffmpeg_binary, probe_video
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -42,7 +43,7 @@ def _safe_hex(value: str, fallback: str = "#38BDF8") -> str:
     return cleaned if _HEX_RE.match(cleaned) else fallback
 
 
-def _hex_to_bgr(hex_color: str) -> Tuple[int, int, int]:
+def _hex_to_bgr(hex_color: str) -> tuple[int, int, int]:
     cleaned = _safe_hex(hex_color).lstrip("#")
     r = int(cleaned[0:2], 16)
     g = int(cleaned[2:4], 16)
@@ -79,7 +80,7 @@ def _atomic_write_text(path: Path, content: str) -> Path:
 
 
 # Geopolitical theater bounds (min_lon, max_lon, min_lat, max_lat) + simplified schematic landmass polygons
-THEATER_PRESETS: Dict[str, Dict[str, Any]] = {
+THEATER_PRESETS: dict[str, dict[str, Any]] = {
     "europe_cold_war": {
         "bounds": (-12.0, 52.0, 34.0, 68.0),
         "bg_hex": "#0B111B",
@@ -165,7 +166,7 @@ class MapPin:
     timestamp_sec: float = 0.3
     color_hex: str = "#EF4444"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -182,7 +183,7 @@ class MapRoute:
     duration_sec: float = 1.5
     color_hex: str = "#38BDF8"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -193,24 +194,24 @@ class MapAnimationResult:
     success: bool
     theater: str
     title: str
-    video_path: Optional[str] = None
-    svg_path: Optional[str] = None
-    html_path: Optional[str] = None
+    video_path: str | None = None
+    svg_path: str | None = None
+    html_path: str | None = None
     duration_sec: float = 0.0
     width: int = 1280
     height: int = 720
     fps: int = 24
     editorial_12fps: bool = True
-    error: Optional[str] = None
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 class MapAnimator:
     """Deterministic offline editorial vector map animation engine."""
 
-    def __init__(self, output_dir: Optional[Path | str] = None) -> None:
+    def __init__(self, output_dir: Path | str | None = None) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_MAP_DIR.resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -218,11 +219,11 @@ class MapAnimator:
     def _project_point(
         lat: float,
         lon: float,
-        bounds: Tuple[float, float, float, float],
+        bounds: tuple[float, float, float, float],
         width: int,
         height: int,
         pad_ratio: float = 0.08,
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         min_lon, max_lon, min_lat, max_lat = bounds
         lon_span = max(1e-3, max_lon - min_lon)
         lat_span = max(1e-3, max_lat - min_lat)
@@ -241,8 +242,8 @@ class MapAnimator:
         title: str,
         subtitle: str = "",
         theater: str = "europe_cold_war",
-        pins: Optional[Sequence[MapPin]] = None,
-        routes: Optional[Sequence[MapRoute]] = None,
+        pins: Sequence[MapPin] | None = None,
+        routes: Sequence[MapRoute] | None = None,
         width: int = 1280,
         height: int = 720,
     ) -> str:
@@ -254,7 +255,7 @@ class MapAnimator:
         stroke_hex = _safe_hex(spec["stroke_hex"], "#334155")
         accent_hex = _safe_hex(spec["accent_hex"], "#38BDF8")
 
-        grid_lines: List[str] = []
+        grid_lines: list[str] = []
         for step in range(1, 12):
             gx = round((width / 12.0) * step, 1)
             grid_lines.append(
@@ -266,7 +267,7 @@ class MapAnimator:
                 f'<line x1="0" y1="{gy}" x2="{width}" y2="{gy}" stroke="{stroke_hex}" stroke-opacity="0.22" stroke-width="1" />'
             )
 
-        land_paths: List[str] = []
+        land_paths: list[str] = []
         for idx, poly in enumerate(spec["polygons"]):
             pts = [self._project_point(lat, lon, bounds, width, height) for lon, lat in poly]
             pt_str = " ".join(f"{x},{y}" for x, y in pts)
@@ -274,7 +275,7 @@ class MapAnimator:
                 f'<polygon id="land_{idx}" points="{pt_str}" fill="{land_hex}" stroke="{stroke_hex}" stroke-width="2" />'
             )
 
-        route_elems: List[str] = []
+        route_elems: list[str] = []
         for idx, rt in enumerate(routes or ()):
             p0 = self._project_point(rt.origin_lat, rt.origin_lon, bounds, width, height)
             p1 = self._project_point(rt.dest_lat, rt.dest_lon, bounds, width, height)
@@ -287,7 +288,7 @@ class MapAnimator:
                 f'stroke-width="3.5" stroke-dasharray="1200" stroke-dashoffset="1200" stroke-linecap="round" />'
             )
 
-        pin_elems: List[str] = []
+        pin_elems: list[str] = []
         for idx, pin in enumerate(pins or ()):
             px, py = self._project_point(pin.lat, pin.lon, bounds, width, height)
             p_col = _safe_hex(pin.color_hex, "#EF4444")
@@ -362,14 +363,14 @@ class MapAnimator:
         title: str,
         subtitle: str = "",
         theater: str = "europe_cold_war",
-        pins: Optional[Sequence[MapPin]] = None,
-        routes: Optional[Sequence[MapRoute]] = None,
+        pins: Sequence[MapPin] | None = None,
+        routes: Sequence[MapRoute] | None = None,
         duration_sec: float = 4.0,
         width: int = 1280,
         height: int = 720,
         fps: int = 24,
         editorial_12fps: bool = True,
-        output_path: Optional[Path | str] = None,
+        output_path: Path | str | None = None,
     ) -> MapAnimationResult:
         """Render deterministic vector map SVG, seekable HTML, and playable muted MP4."""
         resolved_theater = theater if theater in THEATER_PRESETS else "europe_cold_war"
@@ -434,25 +435,25 @@ class MapAnimator:
 
     def _render_map_mp4(
         self,
-        spec: Dict[str, Any],
+        spec: dict[str, Any],
         title: str,
         subtitle: str,
-        pins: List[MapPin],
-        routes: List[MapRoute],
+        pins: list[MapPin],
+        routes: list[MapRoute],
         output_video: Path,
         duration_sec: float,
         width: int,
         height: int,
         fps: int,
         editorial_12fps: bool,
-    ) -> Tuple[bool, Optional[str]]:
+    ) -> tuple[bool, str | None]:
         bounds = spec["bounds"]
         bg_bgr = _hex_to_bgr(spec["bg_hex"])
         land_bgr = _hex_to_bgr(spec["land_hex"])
         stroke_bgr = _hex_to_bgr(spec["stroke_hex"])
         accent_bgr = _hex_to_bgr(spec["accent_hex"])
 
-        total_frames = max(1, int(round(duration_sec * fps)))
+        total_frames = max(1, round(duration_sec * fps))
         tmp_video = output_video.with_name(f"{output_video.stem}.tmp.{os.getpid()}{output_video.suffix}")
 
         cmd = [
@@ -475,7 +476,7 @@ class MapAnimator:
             tmp_video.as_posix(),
         ]
 
-        proc: Optional[subprocess.Popen[bytes]] = None
+        proc: subprocess.Popen[bytes] | None = None
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -504,11 +505,11 @@ class MapAnimator:
                     gy = int((height / 7.0) * step)
                     cv2.line(frame, (0, gy), (width, gy), stroke_bgr, 1)
 
-                def _zoom_pt(pt: Tuple[float, float]) -> Tuple[int, int]:
+                def _zoom_pt(pt: tuple[float, float]) -> tuple[int, int]:
                     cx, cy = width * 0.5, height * 0.5
                     return (
-                        int(round(cx + (pt[0] - cx) * zoom)),
-                        int(round(cy + (pt[1] - cy) * zoom)),
+                        round(cx + (pt[0] - cx) * zoom),  # noqa: B023
+                        round(cy + (pt[1] - cy) * zoom),  # noqa: B023
                     )
 
                 # Landmass polygons
@@ -532,11 +533,10 @@ class MapAnimator:
                         int(min(p0[1], p1[1]) - max(30, abs(p1[0] - p0[0]) * 0.18)),
                     )
                     steps = max(4, int(36 * rt_frac))
-                    arc_pts: List[Tuple[int, int]] = []
+                    arc_pts: list[tuple[int, int]] = []
                     for s_i in range(steps + 1):
                         u = (s_i / 36.0)
-                        if u > rt_frac:
-                            u = rt_frac
+                        u = min(u, rt_frac)
                         x = int((1 - u) ** 2 * p0[0] + 2 * (1 - u) * u * ctrl[0] + u**2 * p1[0])
                         y = int((1 - u) ** 2 * p0[1] + 2 * (1 - u) * u * ctrl[1] + u**2 * p1[1])
                         arc_pts.append((x, y))
@@ -587,7 +587,7 @@ class MapAnimator:
                 return False, f"FFmpeg map render error ({rc}): {stderr_bytes.decode('utf-8', errors='replace')[:240]}"
             tmp_video.replace(output_video)
             return True, None
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             tmp_video.unlink(missing_ok=True)
             return False, str(exc)
         finally:

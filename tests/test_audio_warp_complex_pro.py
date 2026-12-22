@@ -6,9 +6,7 @@ Tests time_stretch_audio_complex_pro:
 3. Validates formant preservation flag toggling.
 """
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-import pytest
 
 from src.video.ffmpeg_processor import time_stretch_audio_complex_pro
 
@@ -38,7 +36,7 @@ class TestAudioWarpComplexPro:
 
         assert mock_run.called
         cmd_args = mock_run.call_args[0][0]
-        cmd_str = " ".join(cmd_args)
+        " ".join(cmd_args)
 
         # Check that Ableton Complex Pro parameters are included
         assert "-af" in cmd_args

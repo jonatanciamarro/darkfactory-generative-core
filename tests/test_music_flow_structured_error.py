@@ -1,19 +1,18 @@
 """Tests for Google Flow Music and RunningHub Offline Fallback Disabling and Structured Error Logs."""
 
-import json
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
+
 import pytest
 
+from src.factory.runninghub_bot import (
+    CONTA_COSYVOICE_CONFIG,
+    CONTA_MINIMAX_H3_CONFIG,
+    CONTA_MINIMAX_MUSIC_CONFIG,
+    get_account_config,
+)
 from src.music_flow_bot import GoogleFlowMusicBot
 from src.runninghub_foley_bot import RunningHubFoleyBot
 from src.video.minimax_music_engine import MiniMaxMusicEngine
-from src.factory.runninghub_bot import (
-    CONTA_COSYVOICE_CONFIG,
-    CONTA_MINIMAX_MUSIC_CONFIG,
-    CONTA_MINIMAX_H3_CONFIG,
-    get_account_config,
-)
 
 
 class TestRunningHubUnifiedAccount1:

@@ -10,7 +10,7 @@ Verifies:
 """
 
 import json
-from pathlib import Path
+
 import pytest
 
 from src.video.video_inventory import (

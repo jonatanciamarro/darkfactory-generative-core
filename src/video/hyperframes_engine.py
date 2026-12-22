@@ -21,7 +21,7 @@ import uuid
 import zlib
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -39,7 +39,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = BASE_DIR / "data"
 DEFAULT_MOTION_OUTPUT_DIR = DATA_DIR / "final" / "motion_overlays"
 
-ANATOMY_FOUR_TONE_PALETTE: Dict[str, str] = {
+ANATOMY_FOUR_TONE_PALETTE: dict[str, str] = {
     "bg_blueprint": "#0B1524",
     "grid_line": "#1A3250",
     "top_face": "#DDE8F3",
@@ -50,7 +50,7 @@ ANATOMY_FOUR_TONE_PALETTE: Dict[str, str] = {
     "text_primary": "#F1F5F9",
 }
 
-MOTION_PERSONALITIES: Dict[str, Dict[str, Any]] = {
+MOTION_PERSONALITIES: dict[str, dict[str, Any]] = {
     "cold_war_noir": {
         "duration_band": (1.2, 2.4),
         "easing_css": "cubic-bezier(0.22, 1.0, 0.36, 1.0)",
@@ -85,7 +85,7 @@ MOTION_PERSONALITIES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-MOTION_TEMPLATES: Dict[str, Dict[str, Any]] = {
+MOTION_TEMPLATES: dict[str, dict[str, Any]] = {
     # DarkFactory Documentary Overlays
     "tactical_hud": {
         "category": "darkfactory",
@@ -219,9 +219,9 @@ class MotionCompositionResult:
     success: bool
     template: str
     category: str
-    output_video_path: Optional[Path]
-    html_path: Optional[Path]
-    svg_path: Optional[Path]
+    output_video_path: Path | None
+    html_path: Path | None
+    svg_path: Path | None
     duration_sec: float
     width: int
     height: int
@@ -229,14 +229,14 @@ class MotionCompositionResult:
     render_backend: str
     is_preview_gate: bool = False
     has_audio: bool = False
-    video_props: Optional[Dict[str, Any]] = None
-    error: Optional[str] = None
-    seed: Optional[int] = None
-    personality: Optional[str] = None
-    contact_sheet_path: Optional[Path] = None
-    qa_report: Optional[Dict[str, Any]] = None
+    video_props: dict[str, Any] | None = None
+    error: str | None = None
+    seed: int | None = None
+    personality: str | None = None
+    contact_sheet_path: Path | None = None
+    qa_report: dict[str, Any] | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize result with normalized POSIX paths."""
         data = asdict(self)
         for key in ("output_video_path", "html_path", "svg_path", "contact_sheet_path"):
@@ -249,12 +249,12 @@ def _derive_seed(
     template: str,
     title: str,
     subtitle: str,
-    explicit_seed: Optional[int] = None,
+    explicit_seed: int | None = None,
 ) -> int:
     """Compute a deterministic 32-bit seed cleanly eliminating Math.random() drift."""
     if explicit_seed is not None:
         return int(explicit_seed) & 0xFFFFFFFF
-    payload = f"{template}|{title.strip()}|{subtitle.strip()}".encode("utf-8")
+    payload = f"{template}|{title.strip()}|{subtitle.strip()}".encode()
     return zlib.crc32(payload) & 0xFFFFFFFF
 
 
@@ -277,13 +277,13 @@ def _apply_easing(progress: float, personality_key: str) -> float:
     return 0.5 * (1.0 - math.cos(math.pi * t))
 
 
-def _hex_to_bgr(hex_color: str) -> Tuple[int, int, int]:
+def _hex_to_bgr(hex_color: str) -> tuple[int, int, int]:
     cleaned = hex_color.lstrip("#")
     r, g, b = int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16)
     return (b, g, r)
 
 
-def _hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
     cleaned = hex_color.lstrip("#")
     return (int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16))
 
@@ -324,10 +324,10 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 class HyperFramesMotionEngine:
     """Deterministic motion overlay & isometric diagram generator."""
 
-    def __init__(self, output_dir: Optional[Path] = None):
+    def __init__(self, output_dir: Path | None = None):
         self.output_dir = Path(output_dir) if output_dir else DEFAULT_MOTION_OUTPUT_DIR
 
-    def resolve_ffmpeg_env(self) -> Dict[str, str]:
+    def resolve_ffmpeg_env(self) -> dict[str, str]:
         """Return subprocess environment with FFmpeg/FFprobe directory injected into PATH."""
         env = dict(os.environ)
         ffmpeg_bin = get_ffmpeg_binary()
@@ -349,12 +349,12 @@ class HyperFramesMotionEngine:
         self,
         title: str,
         subtitle: str = "",
-        components: Optional[List[str]] = None,
+        components: list[str] | None = None,
     ) -> str:
         """Build a 4-tone isometric schematic SVG inspired by wheresryan22/anatomy."""
         labels = components or ["Primary Core", "Conduit Array", "Thermal Shield"]
         p = ANATOMY_FOUR_TONE_PALETTE
-        layers_svg: List[str] = []
+        layers_svg: list[str] = []
 
         base_cx, base_cy = 560, 290
         for idx in range(3):
@@ -400,9 +400,9 @@ class HyperFramesMotionEngine:
         width: int = 1920,
         height: int = 1080,
         fps: int = 30,
-        data: Optional[Dict[str, Any]] = None,
-        seed: Optional[int] = None,
-        personality: Optional[str] = None,
+        data: dict[str, Any] | None = None,
+        seed: int | None = None,
+        personality: str | None = None,
     ) -> str:
         """Generate deterministic HTML5/GSAP composition following HyperFrames timeline contract."""
         if template not in MOTION_TEMPLATES:
@@ -522,17 +522,17 @@ class HyperFramesMotionEngine:
         template: str,
         title: str,
         subtitle: str = "",
-        output_path: Optional[str | Path] = None,
+        output_path: str | Path | None = None,
         duration_sec: float = 20.0,
         max_duration_sec: float = 20.0,
-        width: Optional[int] = None,
-        height: Optional[int] = None,
-        fps: Optional[int] = None,
-        data: Optional[Dict[str, Any]] = None,
+        width: int | None = None,
+        height: int | None = None,
+        fps: int | None = None,
+        data: dict[str, Any] | None = None,
         use_hyperframes_cli: bool = False,
         force_procedural: bool = True,
-        seed: Optional[int] = None,
-        personality: Optional[str] = None,
+        seed: int | None = None,
+        personality: str | None = None,
         run_qa_gate: bool = True,
         vision_critique: bool = False,
     ) -> MotionCompositionResult:
@@ -565,17 +565,17 @@ class HyperFramesMotionEngine:
         template: str,
         title: str,
         subtitle: str = "",
-        output_path: Optional[str | Path] = None,
-        duration_sec: Optional[float] = None,
-        width: Optional[int] = None,
-        height: Optional[int] = None,
-        fps: Optional[int] = None,
-        data: Optional[Dict[str, Any]] = None,
+        output_path: str | Path | None = None,
+        duration_sec: float | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        fps: int | None = None,
+        data: dict[str, Any] | None = None,
         use_hyperframes_cli: bool = False,
         force_procedural: bool = False,
         muted: bool = True,
-        seed: Optional[int] = None,
-        personality: Optional[str] = None,
+        seed: int | None = None,
+        personality: str | None = None,
         run_qa_gate: bool = False,
         vision_critique: bool = False,
         strict_qa: bool = False,
@@ -613,7 +613,7 @@ class HyperFramesMotionEngine:
         )
         _atomic_write_text(html_path, html_content)
 
-        svg_path: Optional[Path] = None
+        svg_path: Path | None = None
         if template == "deconstructed_emblem_vector" and (data or {}).get("image_path"):
             from src.video.svg_deconstructor import RasterToAnimatedSVG
 
@@ -639,7 +639,7 @@ class HyperFramesMotionEngine:
 
         backend_used = "procedural_ffmpeg"
         rendered_ok = False
-        error_msg: Optional[str] = None
+        error_msg: str | None = None
 
         if use_hyperframes_cli and not force_procedural:
             rendered_ok = self._try_hyperframes_cli(html_path=html_path, output_video=out_video)
@@ -663,10 +663,10 @@ class HyperFramesMotionEngine:
             )
             backend_used = "procedural_ffmpeg"
 
-        video_props_dict: Optional[Dict[str, Any]] = None
+        video_props_dict: dict[str, Any] | None = None
         has_audio_stream = False
-        qa_report_dict: Optional[Dict[str, Any]] = None
-        sheet_path: Optional[Path] = None
+        qa_report_dict: dict[str, Any] | None = None
+        sheet_path: Path | None = None
 
         if rendered_ok and out_video.exists():
             props = probe_video(out_video)
@@ -718,7 +718,7 @@ class HyperFramesMotionEngine:
     def _try_hyperframes_cli(self, html_path: Path, output_video: Path) -> bool:
         """Attempt rendering via local HyperFrames CLI if installed."""
         hf_bin = shutil.which("hyperframes")
-        cmd: Optional[List[str]] = None
+        cmd: list[str] | None = None
         if hf_bin:
             cmd = [hf_bin, "render", html_path.as_posix(), "--output", output_video.as_posix()]
         else:
@@ -737,11 +737,10 @@ class HyperFramesMotionEngine:
             return False
 
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # noqa: PLW1510
                 cmd,
                 env=self.resolve_ffmpeg_env(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 text=True,
                 timeout=120,
             )
@@ -760,19 +759,19 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         fps: int,
-        data: Optional[Dict[str, Any]],
+        data: dict[str, Any] | None,
         muted: bool,
-        seed: Optional[int] = None,
-        personality: Optional[str] = None,
-    ) -> Tuple[bool, Optional[str]]:
+        seed: int | None = None,
+        personality: str | None = None,
+    ) -> tuple[bool, str | None]:
         """Render crisp procedural frames in memory and pipe directly to FFmpeg H.264."""
         ffmpeg_bin = get_ffmpeg_binary()
-        total_frames = max(1, int(round(duration_sec * fps)))
+        total_frames = max(1, round(duration_sec * fps))
         spec = MOTION_TEMPLATES[template]
         resolved_seed = _derive_seed(template, title, subtitle, explicit_seed=seed)
         personality_key = personality or spec.get("personality", "cold_war_noir")
 
-        cmd: List[str] = [
+        cmd: list[str] = [
             ffmpeg_bin,
             "-y",
             "-v",
@@ -812,7 +811,7 @@ class HyperFramesMotionEngine:
             ]
         )
 
-        proc: Optional[subprocess.Popen[bytes]] = None
+        proc: subprocess.Popen[bytes] | None = None
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -851,7 +850,7 @@ class HyperFramesMotionEngine:
                     stderr_tail = proc.stderr.read().decode("utf-8", errors="replace")[-500:]
                     if stderr_tail.strip():
                         err_detail = f"{err_detail}: {stderr_tail}"
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
             return False, err_detail
         finally:
@@ -865,21 +864,21 @@ class HyperFramesMotionEngine:
                     proc.kill()
                     try:
                         proc.wait(timeout=5)
-                    except Exception:
+                    except Exception:  # noqa: BLE001, S110
                         pass
 
     def _compose_frame(
         self,
         template: str,
-        spec: Dict[str, Any],
+        spec: dict[str, Any],
         title: str,
         subtitle: str,
         width: int,
         height: int,
         progress: float,
-        data: Dict[str, Any],
-        seed: Optional[int] = None,
-        personality: Optional[str] = None,
+        data: dict[str, Any],
+        seed: int | None = None,
+        personality: str | None = None,
     ) -> np.ndarray:
         """Render one BGR24 numpy frame parameterized by template family."""
         bg_hex = str((data or {}).get("bg_hex") or spec["bg_hex"])
@@ -930,7 +929,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_bgr: Tuple[int, int, int],
+        accent_bgr: tuple[int, int, int],
         seed: int,
     ) -> None:
         """Render deterministic drafting CAD calibration vectors & callout brackets (Zero-Blob)."""
@@ -964,7 +963,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_bgr: Tuple[int, int, int],
+        accent_bgr: tuple[int, int, int],
         seed: int,
     ) -> None:
         """Render procedural dual-ink risograph halftone dots & misregistered paper frame."""
@@ -991,7 +990,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_bgr: Tuple[int, int, int],
+        accent_bgr: tuple[int, int, int],
         seed: int,
     ) -> None:
         """Render layered stepped architectural planes with cast depth shadows (Zero-Blob)."""
@@ -1034,7 +1033,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        components: Optional[List[str]],
+        components: list[str] | None,
     ) -> None:
         top_bgr = _hex_to_bgr(ANATOMY_FOUR_TONE_PALETTE["top_face"])
         left_bgr = _hex_to_bgr(ANATOMY_FOUR_TONE_PALETTE["left_face"])
@@ -1075,7 +1074,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_bgr: Tuple[int, int, int],
+        accent_bgr: tuple[int, int, int],
     ) -> None:
         margin = max(20, int(min(width, height) * 0.05))
         arm = max(24, int(min(width, height) * 0.07))
@@ -1103,7 +1102,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_bgr: Tuple[int, int, int],
+        accent_bgr: tuple[int, int, int],
     ) -> None:
         sheet_x1, sheet_y1 = int(width * 0.08), int(height * 0.12)
         sheet_x2, sheet_y2 = int(width * 0.92), int(height * 0.88)
@@ -1122,7 +1121,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_bgr: Tuple[int, int, int],
+        accent_bgr: tuple[int, int, int],
     ) -> None:
         slide = min(1.0, progress * 2.5)
         plate_w = int(width * 0.64 * slide)
@@ -1138,7 +1137,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_bgr: Tuple[int, int, int],
+        accent_bgr: tuple[int, int, int],
         seed: int,
     ) -> None:
         """Render vertical 9:16 dossier card preserving mobile bottom/right UI safe-zones."""
@@ -1169,7 +1168,7 @@ class HyperFramesMotionEngine:
         width: int,
         height: int,
         progress: float,
-        accent_rgb: Tuple[int, int, int],
+        accent_rgb: tuple[int, int, int],
     ) -> np.ndarray:
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         img = Image.fromarray(rgb)
@@ -1205,7 +1204,7 @@ class HyperFramesMotionEngine:
         return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
     @staticmethod
-    def _escape_xml(value: Optional[str]) -> str:
+    def _escape_xml(value: str | None) -> str:
         if not value:
             return ""
         return (

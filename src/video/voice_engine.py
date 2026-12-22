@@ -7,7 +7,6 @@ commercial licensing compliance, and Ableton Live 'Complex Pro' tempo matching.
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import os
 import re
@@ -15,7 +14,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import httpx
 from dotenv import load_dotenv
@@ -23,9 +22,9 @@ from dotenv import load_dotenv
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 load_dotenv()
@@ -92,10 +91,10 @@ class VoiceSynthesisResult:
     word_count: int
     estimated_cost_usd: float
     voice_used: str
-    subtitles_srt: Optional[str] = None
-    subtitles_path: Optional[Path] = None
+    subtitles_srt: str | None = None
+    subtitles_path: Path | None = None
     is_commercial_licensed: bool = True
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class DeepgramVoiceEngine:
@@ -103,9 +102,9 @@ class DeepgramVoiceEngine:
 
     def __init__(
         self,
-        api_key: Optional[str] = None,
+        api_key: str | None = None,
         default_voice: str = DEFAULT_DARKFACTORY_VOICE,
-        output_dir: Optional[Path | str] = None,
+        output_dir: Path | str | None = None,
         timeout_seconds: float = 30.0,
     ) -> None:
         self.api_key = api_key or os.getenv("DEEPGRAM_API_KEY", "").strip()
@@ -133,9 +132,9 @@ class DeepgramVoiceEngine:
     def synthesize(
         self,
         text: str,
-        voice: Optional[str] = None,
+        voice: str | None = None,
         speed: float = 1.0,
-        destination_path: Optional[Path | str] = None,
+        destination_path: Path | str | None = None,
         generate_subtitles: bool = True,
     ) -> VoiceSynthesisResult:
         """Synthesize script to MP3 audio using Deepgram Aura API.
@@ -195,7 +194,7 @@ class DeepgramVoiceEngine:
         )
 
         # Execute HTTP POST with retry
-        audio_content: Optional[bytes] = None
+        audio_content: bytes | None = None
         for attempt in range(1, 4):
             try:
                 with httpx.Client(timeout=self.timeout_seconds) as client:
@@ -240,7 +239,7 @@ class DeepgramVoiceEngine:
                     preserve_formants=True,
                 )
                 final_file = warped_file
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not apply Complex Pro warp: {e}. Keeping original speed.")
 
         # Measure duration via ffprobe or estimation
@@ -248,8 +247,8 @@ class DeepgramVoiceEngine:
         filesize = final_file.stat().st_size
 
         # Subtitles generation
-        srt_content: Optional[str] = None
-        srt_path: Optional[Path] = None
+        srt_content: str | None = None
+        srt_path: Path | None = None
         if generate_subtitles:
             srt_content = self.generate_srt_subtitles(clean_text, duration_sec)
             srt_path = final_file.with_suffix(".srt")
@@ -292,10 +291,10 @@ class DeepgramVoiceEngine:
                 str(audio_file),
             ]
             import subprocess
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10.0)
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=10.0)  # noqa: PLW1510
             if res.returncode == 0 and res.stdout.strip():
                 return float(res.stdout.strip())
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         # Human speech average: ~150 words per minute = 2.5 words/sec
         return max(1.0, round(word_count / 2.5, 2))
@@ -305,7 +304,7 @@ class DeepgramVoiceEngine:
         """Generate high-retention synchronized SRT subtitles from text."""
         # Split text into bite-sized cinematic sentences/phrases (3-8 words each)
         sentences = re.split(r"(?<=[.!?])\s+", text.strip())
-        cues: List[str] = []
+        cues: list[str] = []
         for s in sentences:
             words = s.split()
             if len(words) > 10:
@@ -321,7 +320,7 @@ class DeepgramVoiceEngine:
         total_words = sum(len(c.split()) for c in cues) or 1
         time_per_word = total_duration_seconds / total_words
 
-        srt_blocks: List[str] = []
+        srt_blocks: list[str] = []
         current_time = 0.0
 
         def _fmt(sec: float) -> str:

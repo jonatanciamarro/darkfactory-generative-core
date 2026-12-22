@@ -15,7 +15,6 @@ import sys
 import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,16 +26,17 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
-from . import readers, runner, schemas
-from src.video.dashboard_routes import router as video_routes_router
 from src.topic_generator import TopicGeneratorEngine
+from src.video.dashboard_routes import router as video_routes_router
+
+from . import readers, runner, schemas
 
 # Configure UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("DarkFactoryApp")
@@ -136,7 +136,7 @@ async def get_status() -> schemas.CockpitStatusResponse:
     kpis = readers.get_kpis()
     active_tasks = {
         name: runner._task_meta.get(name, {"status": "running"})
-        for name in runner._running_tasks.keys()
+        for name in runner._running_tasks
     }
     return schemas.CockpitStatusResponse(
         kpis=kpis,
@@ -155,7 +155,7 @@ async def get_auth_status_endpoint() -> schemas.AuthStatusResponse:
 
 @app.post("/api/auth/login")
 async def trigger_auth_login_endpoint(
-    req: Optional[schemas.AuthLoginRequest] = None,
+    req: schemas.AuthLoginRequest | None = None,
 ) -> schemas.OperationResult:
     """Triggers the headful browser window on the operator's desktop for 1-time login."""
     target = req.target if req else "all"
@@ -184,7 +184,7 @@ async def save_screenplay(
     import json
 
     tmp = target_file.with_suffix(f".tmp.{os.getpid()}")
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(tmp, "w", encoding="utf-8") as f:  # noqa: ASYNC230
         json.dump(req.screenplay_data, f, indent=2, ensure_ascii=False)
     tmp.replace(target_file)
     runner.broadcast_log(f"💾 Screenplay for '{req.topic}' saved successfully.", "INFO")
@@ -280,7 +280,7 @@ async def handle_approval_action(
         q_dir.mkdir(parents=True, exist_ok=True)
         import json
 
-        with open(q_dir / "quarantine_report.json", "w", encoding="utf-8") as f:
+        with open(q_dir / "quarantine_report.json", "w", encoding="utf-8") as f:  # noqa: ASYNC230
             json.dump(
                 {
                     "video_id": req.video_id,
@@ -369,7 +369,7 @@ async def run_phase(req: schemas.PhaseRunRequest) -> schemas.OperationResult:
 
 @app.get("/api/topics/suggestions")
 async def get_topic_suggestions(
-    category: Optional[str] = None, count: int = 4
+    category: str | None = None, count: int = 4
 ) -> schemas.TopicBatchResponse:
     """Retrieves curated and categorized YouTube-compliant documentary themes for 15-30 min."""
     engine = TopicGeneratorEngine()
@@ -508,7 +508,7 @@ async def delete_episode(video_id: str):
 
 
 @app.post("/api/pipeline/reset")
-async def reset_pipeline(req: Optional[schemas.PipelineResetRequest] = None):
+async def reset_pipeline(req: schemas.PipelineResetRequest | None = None):
     """Safely purges generated pipeline files and resets daemon state."""
     include_scripts = req.include_scripts if req is not None else True
     res = readers.reset_pipeline_data(include_scripts=include_scripts)

@@ -24,21 +24,19 @@ Netflix, HBO, and BBC historical crime/conspiracy documentaries:
    - Digital vector satellite street maps with route tracing and pin clusters.
    - Split-screen forensic analysis and terminal feeds with mouse cursor interaction.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import logging
 import math
-import os
-import random
 import shutil
 import subprocess
 import sys
-import time
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -48,9 +46,9 @@ from pydantic import BaseModel, Field
 # Force UTF-8 on Windows consoles (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -69,6 +67,7 @@ SFX_DIR = DATA_DIR / "sfx"
 
 class MotionArchetype(str, Enum):
     """The 3 Canonic Investigative Documentary Visual Archetypes."""
+
     CORKBOARD_CONSPIRACY = "CORKBOARD_CONSPIRACY"
     TACTILE_CLASSIFIED_DOSSIER = "TACTILE_CLASSIFIED_DOSSIER"
     NETFLIX_OSINT_DESKTOP = "NETFLIX_OSINT_DESKTOP"
@@ -76,18 +75,22 @@ class MotionArchetype(str, Enum):
 
 class PinnedEvidenceItem(BaseModel):
     """An evidence item pinned to the investigation corkboard."""
+
     item_id: str
     title: str
-    item_type: str = Field(default="photo", description="'photo', 'map', 'note', 'document', 'footprint'")
-    image_path: Optional[str] = None
-    note_text: Optional[str] = None
-    position_xy: Tuple[int, int] = (960, 540)
+    item_type: str = Field(
+        default="photo", description="'photo', 'map', 'note', 'document', 'footprint'"
+    )
+    image_path: str | None = None
+    note_text: str | None = None
+    position_xy: tuple[int, int] = (960, 540)
     rotation_deg: float = 0.0
     pin_color: str = "red"  # 'red', 'yellow', 'brass'
 
 
 class RedStringConnection(BaseModel):
     """Red yarn connection between two pinned evidence items on corkboard."""
+
     from_item_id: str
     to_item_id: str
     sag_factor: float = 0.15
@@ -97,12 +100,13 @@ class RedStringConnection(BaseModel):
 
 class DossierConfig(BaseModel):
     """Configuration for tactile classified manila folder."""
+
     case_number: str = "CASE FILE NO. 1983-SOVIET"
     subject_title: str = "STANISLAV PETROV // SERPUKHOV-15"
     stamp_headline: str = "INCIDENTE 17-B"
     stamp_subtitle: str = "ARQUIVO DESCLASSIFICADO // CONFIDENCIAL"
     stamped_badge: str = "TOP SECRET // KGB ARCHIVE"
-    pinned_photo_path: Optional[str] = None
+    pinned_photo_path: str | None = None
     paperclip_type: str = "brass_metallic"
     has_volumetric_light: bool = True
     light_beam_angle_deg: float = 45.0
@@ -111,31 +115,38 @@ class DossierConfig(BaseModel):
 
 class OSINTWindow(BaseModel):
     """A floating investigation window on the OSINT desktop layout."""
+
     window_id: str
     title: str
-    window_type: str = Field(default="map_route", description="'map_route', 'split_evidence', 'teletype', 'radar_sweep'")
-    rect: Tuple[int, int, int, int] = (100, 100, 600, 400)  # x, y, width, height
-    content_data: Dict[str, Any] = Field(default_factory=dict)
+    window_type: str = Field(
+        default="map_route",
+        description="'map_route', 'split_evidence', 'teletype', 'radar_sweep'",
+    )
+    rect: tuple[int, int, int, int] = (100, 100, 600, 400)  # x, y, width, height
+    content_data: dict[str, Any] = Field(default_factory=dict)
     z_index: int = 1
 
 
 class NetflixInvestigativeSceneDTO(BaseModel):
     """Master DTO for rendering high-end investigative documentary motion scenes."""
+
     scene_id: int
     archetype: MotionArchetype
     duration_sec: float = 6.0
-    resolution: Tuple[int, int] = (1920, 1080)
+    resolution: tuple[int, int] = (1920, 1080)
     fps: int = 30
-    corkboard_items: List[PinnedEvidenceItem] = Field(default_factory=list)
-    red_strings: List[RedStringConnection] = Field(default_factory=list)
-    dossier_config: Optional[DossierConfig] = None
-    osint_windows: List[OSINTWindow] = Field(default_factory=list)
+    corkboard_items: list[PinnedEvidenceItem] = Field(default_factory=list)
+    red_strings: list[RedStringConnection] = Field(default_factory=list)
+    dossier_config: DossierConfig | None = None
+    osint_windows: list[OSINTWindow] = Field(default_factory=list)
     camera_movement: str = "slow_dramatic_push_in"
     output_mp4_path: str = ""
     mirror_to_broll: bool = True
 
 
-def get_system_font(size: int = 24, bold: bool = False) -> ImageFont.ImageFont:
+def get_system_font(
+    size: int = 24, bold: bool = False
+) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """Safely retrieves a clean TrueType font or fallback."""
     candidates = (
         ["arialbd.ttf", "segoeuib.ttf", "Arial Bold.ttf"]
@@ -145,7 +156,7 @@ def get_system_font(size: int = 24, bold: bool = False) -> ImageFont.ImageFont:
     for c in candidates:
         try:
             return ImageFont.truetype(c, size)
-        except Exception:
+        except Exception:  # noqa: BLE001, S112
             continue
     return ImageFont.load_default()
 
@@ -154,14 +165,18 @@ def get_system_font(size: int = 24, bold: bool = False) -> ImageFont.ImageFont:
 # ARQUÉTIPO 1: CORKBOARD CONSPIRACY (Ref Imagem 1)
 # ═════════════════════════════════════════════════════════════════════════
 
-_CACHED_CORK_TEXTURE: Optional[np.ndarray] = None
-_CACHED_LIGHT_MASK: Optional[np.ndarray] = None
+_CACHED_CORK_TEXTURE: np.ndarray | None = None
+_CACHED_LIGHT_MASK: np.ndarray | None = None
 
 
 def generate_procedural_cork_texture(width: int, height: int) -> np.ndarray:
     """Generates a rich, textured corkboard background with wooden frame (cached for speed)."""
     global _CACHED_CORK_TEXTURE
-    if _CACHED_CORK_TEXTURE is not None and _CACHED_CORK_TEXTURE.shape == (height, width, 3):
+    if _CACHED_CORK_TEXTURE is not None and _CACHED_CORK_TEXTURE.shape == (
+        height,
+        width,
+        3,
+    ):
         return _CACHED_CORK_TEXTURE.copy()
 
     # Seeded base cork color in BGR (warm tan cork: R=185, G=140, B=95)
@@ -178,7 +193,9 @@ def generate_procedural_cork_texture(width: int, height: int) -> np.ndarray:
         interpolation=cv2.INTER_LINEAR,
     )
     # Dark inclusions (cork flecks)
-    flecks = (np.random.uniform(0, 1, (height, width, 1)) > 0.985).astype(np.float32) * -45.0
+    flecks = (np.random.uniform(0, 1, (height, width, 1)) > 0.985).astype(
+        np.float32
+    ) * -45.0
 
     cork = np.clip(cork + noise_fine + noise_coarse + flecks, 0, 255).astype(np.uint8)
 
@@ -190,7 +207,13 @@ def generate_procedural_cork_texture(width: int, height: int) -> np.ndarray:
     cork[:, -frame_th:] = [24, 36, 52]
 
     # Inner bevel shadow
-    cv2.rectangle(cork, (frame_th, frame_th), (width - frame_th, height - frame_th), (15, 20, 30), 2)
+    cv2.rectangle(
+        cork,
+        (frame_th, frame_th),
+        (width - frame_th, height - frame_th),
+        (15, 20, 30),
+        2,
+    )
     _CACHED_CORK_TEXTURE = cork
     return _CACHED_CORK_TEXTURE.copy()
 
@@ -206,7 +229,7 @@ def render_corkboard_scene(
     pil_canvas = Image.fromarray(cv2.cvtColor(cork, cv2.COLOR_BGR2RGB))
 
     # Pre-calculate positions of pinned items to link red strings
-    item_centers: Dict[str, Tuple[int, int]] = {}
+    item_centers: dict[str, tuple[int, int]] = {}
 
     # 1. Render Shadow Layer for items first
     shadow_img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -235,13 +258,21 @@ def render_corkboard_scene(
 
         # Compute catenary sag point
         mid_x = (p1[0] + p2[0]) // 2
-        mid_y = (p1[1] + p2[1]) // 2 + int(math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * conn.sag_factor)
+        mid_y = (p1[1] + p2[1]) // 2 + int(
+            math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * conn.sag_factor
+        )
 
         # Draw red string shadow first
         if conn.has_shadow:
-            string_draw.line([p1[0] + 6, p1[1] + 12, mid_x + 6, mid_y + 16, p2[0] + 6, p2[1] + 12], fill=(20, 10, 5, 110), width=3)
+            string_draw.line(
+                [p1[0] + 6, p1[1] + 12, mid_x + 6, mid_y + 16, p2[0] + 6, p2[1] + 12],
+                fill=(20, 10, 5, 110),
+                width=3,
+            )
         # Draw main red string
-        string_draw.line([p1[0], p1[1], mid_x, mid_y, p2[0], p2[1]], fill=(220, 38, 38, 240), width=3)
+        string_draw.line(
+            [p1[0], p1[1], mid_x, mid_y, p2[0], p2[1]], fill=(220, 38, 38, 240), width=3
+        )
 
     pil_canvas.paste(string_img, (0, 0), string_img)
 
@@ -258,7 +289,9 @@ def render_corkboard_scene(
 
         if item.item_type == "photo":
             # Polaroid-style photo card
-            draw.rectangle([x1, y1, x2, y2], fill=(245, 242, 235), outline=(180, 175, 165), width=2)
+            draw.rectangle(
+                [x1, y1, x2, y2], fill=(245, 242, 235), outline=(180, 175, 165), width=2
+            )
             # Image interior
             img_interior_x1 = x1 + 18
             img_interior_y1 = y1 + 18
@@ -270,36 +303,79 @@ def render_corkboard_scene(
             if item.image_path and Path(item.image_path).is_file():
                 try:
                     loaded_img = Image.open(item.image_path).convert("RGB")
-                    loaded_img = loaded_img.resize((img_interior_x2 - img_interior_x1, img_interior_y2 - img_interior_y1))
+                    loaded_img = loaded_img.resize(
+                        (
+                            img_interior_x2 - img_interior_x1,
+                            img_interior_y2 - img_interior_y1,
+                        )
+                    )
                     pil_canvas.paste(loaded_img, (img_interior_x1, img_interior_y1))
-                except Exception:
+                except Exception:  # noqa: BLE001
                     loaded_img = None
 
             if loaded_img is None:
-                draw.rectangle([img_interior_x1, img_interior_y1, img_interior_x2, img_interior_y2], fill=(45, 42, 40))
-                draw.text((img_interior_x1 + 20, img_interior_y1 + 100), "ARCHIVE EVIDENCE", fill=(200, 200, 200), font=bold_font)
+                draw.rectangle(
+                    [
+                        img_interior_x1,
+                        img_interior_y1,
+                        img_interior_x2,
+                        img_interior_y2,
+                    ],
+                    fill=(45, 42, 40),
+                )
+                draw.text(
+                    (img_interior_x1 + 20, img_interior_y1 + 100),
+                    "ARCHIVE EVIDENCE",
+                    fill=(200, 200, 200),
+                    font=bold_font,
+                )
 
             # Handwritten label underneath
-            draw.text((x1 + 22, y2 - 50), item.title.upper(), fill=(20, 20, 20), font=bold_font)
+            draw.text(
+                (x1 + 22, y2 - 50),
+                item.title.upper(),
+                fill=(20, 20, 20),
+                font=bold_font,
+            )
 
         elif item.item_type == "map":
             # Tactical Map snippet
-            draw.rectangle([x1, y1, x2, y2], fill=(235, 230, 215), outline=(160, 150, 135), width=2)
+            draw.rectangle(
+                [x1, y1, x2, y2], fill=(235, 230, 215), outline=(160, 150, 135), width=2
+            )
             # Grid lines
             for gx in range(x1 + 20, x2, 40):
                 draw.line([(gx, y1), (gx, y2)], fill=(200, 190, 175), width=1)
             for gy in range(y1 + 20, y2, 40):
                 draw.line([(x1, gy), (x2, gy)], fill=(200, 190, 175), width=1)
             # Route line & Target circle
-            draw.line([x1 + 40, y1 + 60, ix, iy, x2 - 40, y2 - 50], fill=(220, 38, 38), width=3)
-            draw.ellipse([ix - 16, iy - 16, ix + 16, iy + 16], outline=(220, 38, 38), width=3)
-            draw.text((x1 + 20, y2 - 35), item.title.upper(), fill=(180, 20, 20), font=bold_font)
+            draw.line(
+                [x1 + 40, y1 + 60, ix, iy, x2 - 40, y2 - 50],
+                fill=(220, 38, 38),
+                width=3,
+            )
+            draw.ellipse(
+                [ix - 16, iy - 16, ix + 16, iy + 16], outline=(220, 38, 38), width=3
+            )
+            draw.text(
+                (x1 + 20, y2 - 35),
+                item.title.upper(),
+                fill=(180, 20, 20),
+                font=bold_font,
+            )
 
         else:
             # Sticky Note / Index Card (Yellow or Aged White)
             fill_col = (254, 240, 138) if "CHECK" in item.title else (255, 250, 240)
-            draw.rectangle([x1, y1, x2, y2], fill=fill_col, outline=(210, 190, 120), width=1)
-            draw.text((x1 + 16, y1 + 18), item.title.upper(), fill=(140, 20, 20), font=bold_font)
+            draw.rectangle(
+                [x1, y1, x2, y2], fill=fill_col, outline=(210, 190, 120), width=1
+            )
+            draw.text(
+                (x1 + 16, y1 + 18),
+                item.title.upper(),
+                fill=(140, 20, 20),
+                font=bold_font,
+            )
             txt = item.note_text or "EVIDENCE NOTE // VERIFIED"
             draw.text((x1 + 16, y1 + 60), txt, fill=(30, 30, 30), font=note_font)
 
@@ -308,7 +384,12 @@ def render_corkboard_scene(
         # Pin shadow
         draw.ellipse([ix + 3, y1 + 10, ix + 17, y1 + 24], fill=(20, 15, 10, 130))
         # Pin body
-        draw.ellipse([ix - 8, y1 + 4, ix + 8, y1 + 20], fill=pin_col, outline=(60, 10, 10), width=1)
+        draw.ellipse(
+            [ix - 8, y1 + 4, ix + 8, y1 + 20],
+            fill=pin_col,
+            outline=(60, 10, 10),
+            width=1,
+        )
         # Specular shine
         draw.ellipse([ix - 5, y1 + 6, ix - 1, y1 + 10], fill=(255, 255, 255))
 
@@ -320,12 +401,12 @@ def render_corkboard_scene(
     y_grid, x_grid = np.ogrid[:height, :width]
     dist_sq = (x_grid - lx) ** 2 + (y_grid - ly) ** 2
     max_r = width * 0.95
-    lamp_falloff = np.clip(1.0 - (dist_sq / (max_r ** 2)), 0.0, 1.0) ** 1.8
+    lamp_falloff = np.clip(1.0 - (dist_sq / (max_r**2)), 0.0, 1.0) ** 1.8
 
     # Warm incandescent tint (R=1.25, G=1.12, B=0.90)
     warm_tint = np.zeros((height, width, 3), dtype=np.float32)
-    warm_tint[:, :, 0] = lamp_falloff * 60.0   # Red
-    warm_tint[:, :, 1] = lamp_falloff * 35.0   # Green
+    warm_tint[:, :, 0] = lamp_falloff * 60.0  # Red
+    warm_tint[:, :, 1] = lamp_falloff * 35.0  # Green
     warm_tint[:, :, 2] = -lamp_falloff * 15.0  # Blue
 
     # Vignette upper-right
@@ -339,6 +420,7 @@ def render_corkboard_scene(
 # ═════════════════════════════════════════════════════════════════════════
 # ARQUÉTIPO 2: TACTILE CLASSIFIED DOSSIER (Ref Imagens 2 & 3)
 # ═════════════════════════════════════════════════════════════════════════
+
 
 def render_tactile_dossier_scene(
     dto: NetflixInvestigativeSceneDTO,
@@ -378,16 +460,28 @@ def render_tactile_dossier_scene(
     # 3. Manila Folder Cover (Aged tan cardstock: RGB ~ [196, 168, 128])
     draw = ImageDraw.Draw(pil_canvas)
     manila_fill = (194, 165, 125)
-    draw.rectangle([fx1, fy1, fx2, fy2], fill=manila_fill, outline=(140, 115, 80), width=2)
+    draw.rectangle(
+        [fx1, fy1, fx2, fy2], fill=manila_fill, outline=(140, 115, 80), width=2
+    )
 
     # Folder tab on the right side
     tab_w, tab_h = 50, 220
     tab_x = fx2 - 2
     tab_y = fy1 + 180
-    draw.rectangle([tab_x, tab_y, tab_x + tab_w, tab_y + tab_h], fill=(180, 150, 110), outline=(130, 105, 75), width=2)
+    draw.rectangle(
+        [tab_x, tab_y, tab_x + tab_w, tab_y + tab_h],
+        fill=(180, 150, 110),
+        outline=(130, 105, 75),
+        width=2,
+    )
 
     # Peeking internal yellowed sheets on right edge
-    draw.rectangle([fx2 - 15, fy1 + 60, fx2 + 15, fy2 - 60], fill=(240, 235, 215), outline=(170, 160, 140), width=1)
+    draw.rectangle(
+        [fx2 - 15, fy1 + 60, fx2 + 15, fy2 - 60],
+        fill=(240, 235, 215),
+        outline=(170, 160, 140),
+        width=1,
+    )
 
     # 4. Folder Edge Grunge & Creases
     grunge_overlay = Image.new("RGBA", (folder_w, folder_h), (0, 0, 0, 0))
@@ -396,7 +490,9 @@ def render_tactile_dossier_scene(
     g_draw.rectangle([0, 0, folder_w, folder_h], outline=(70, 50, 30, 80), width=24)
     # Simulated coffee stain ring
     cx, cy = int(folder_w * 0.72), int(folder_h * 0.35)
-    g_draw.ellipse([cx - 70, cy - 70, cx + 70, cy + 70], outline=(100, 70, 40, 35), width=14)
+    g_draw.ellipse(
+        [cx - 70, cy - 70, cx + 70, cy + 70], outline=(100, 70, 40, 35), width=14
+    )
     grunge_overlay = grunge_overlay.filter(ImageFilter.GaussianBlur(4))
     pil_canvas.paste(grunge_overlay, (fx1, fy1), grunge_overlay)
 
@@ -406,9 +502,16 @@ def render_tactile_dossier_scene(
     py = fy1 + 55
 
     # Photo shadow
-    draw.rectangle([px + 8, py + 10, px + photo_w + 8, py + photo_h + 10], fill=(50, 40, 30))
+    draw.rectangle(
+        [px + 8, py + 10, px + photo_w + 8, py + photo_h + 10], fill=(50, 40, 30)
+    )
     # Photo white vintage border
-    draw.rectangle([px, py, px + photo_w, py + photo_h], fill=(242, 238, 228), outline=(160, 150, 130), width=2)
+    draw.rectangle(
+        [px, py, px + photo_w, py + photo_h],
+        fill=(242, 238, 228),
+        outline=(160, 150, 130),
+        width=2,
+    )
 
     # Load archival photo if available
     photo_interior_x1 = px + 16
@@ -423,30 +526,68 @@ def render_tactile_dossier_scene(
             raw_p = Image.open(photo_src).convert("RGB")
             # Apply cold vintage B&W filter
             raw_p = raw_p.convert("L").convert("RGB")
-            loaded_broll = raw_p.resize((photo_interior_x2 - photo_interior_x1, photo_interior_y2 - photo_interior_y1))
+            loaded_broll = raw_p.resize(
+                (
+                    photo_interior_x2 - photo_interior_x1,
+                    photo_interior_y2 - photo_interior_y1,
+                )
+            )
             pil_canvas.paste(loaded_broll, (photo_interior_x1, photo_interior_y1))
-        except Exception:
+        except Exception:  # noqa: BLE001
             loaded_broll = None
 
     if loaded_broll is None:
-        draw.rectangle([photo_interior_x1, photo_interior_y1, photo_interior_x2, photo_interior_y2], fill=(40, 40, 40))
+        draw.rectangle(
+            [
+                photo_interior_x1,
+                photo_interior_y1,
+                photo_interior_x2,
+                photo_interior_y2,
+            ],
+            fill=(40, 40, 40),
+        )
         f_mid = get_system_font(18, bold=True)
-        draw.text((photo_interior_x1 + 30, photo_interior_y1 + 180), "EVIDENCE PORTRAIT", fill=(210, 210, 210), font=f_mid)
+        draw.text(
+            (photo_interior_x1 + 30, photo_interior_y1 + 180),
+            "EVIDENCE PORTRAIT",
+            fill=(210, 210, 210),
+            font=f_mid,
+        )
 
     # Brass Paperclip over Photo
     clip_x = px + 45
     clip_y = py - 12
     # Clip shadow
-    draw.rectangle([clip_x + 3, clip_y + 3, clip_x + 28, clip_y + 85], outline=(30, 25, 20, 140), width=3)
+    draw.rectangle(
+        [clip_x + 3, clip_y + 3, clip_x + 28, clip_y + 85],
+        outline=(30, 25, 20, 140),
+        width=3,
+    )
     # Metallic brass wire
-    draw.rectangle([clip_x, clip_y, clip_x + 25, clip_y + 80], outline=(180, 130, 40), width=4)
-    draw.rectangle([clip_x + 5, clip_y + 12, clip_x + 20, clip_y + 68], outline=(220, 180, 90), width=2)
+    draw.rectangle(
+        [clip_x, clip_y, clip_x + 25, clip_y + 80], outline=(180, 130, 40), width=4
+    )
+    draw.rectangle(
+        [clip_x + 5, clip_y + 12, clip_x + 20, clip_y + 68],
+        outline=(220, 180, 90),
+        width=2,
+    )
 
     # 6. Typewriter Monospace Case Labels (Ref Imagem 2 & 3)
     title_font = get_system_font(22, bold=True)
     body_font = get_system_font(18, bold=False)
-    draw.text((fx1 + 75, fy1 + 80), cfg.case_number.upper(), fill=(60, 50, 40), font=title_font)
-    draw.text((fx1 + 75, fy1 + 115), f"SUBJECT: {cfg.subject_title.upper()}", fill=(75, 65, 55), font=body_font)
+    draw.text(
+        (fx1 + 75, fy1 + 80),
+        cfg.case_number.upper(),
+        fill=(60, 50, 40),
+        font=title_font,
+    )
+    draw.text(
+        (fx1 + 75, fy1 + 115),
+        f"SUBJECT: {cfg.subject_title.upper()}",
+        fill=(75, 65, 55),
+        font=body_font,
+    )
 
     # 7. Distressed Rubber Stamp (Ref Imagem 3: "INCIDENTE 17-B")
     stamp_x = fx1 + 75
@@ -456,20 +597,50 @@ def render_tactile_dossier_scene(
 
     # Red stamp double border with slight distress
     stamp_color = (175, 30, 30)
-    draw.rectangle([stamp_x, stamp_y, stamp_x + stamp_w, stamp_y + stamp_h], outline=stamp_color, width=5)
-    draw.rectangle([stamp_x + 6, stamp_y + 6, stamp_x + stamp_w - 6, stamp_y + stamp_h - 6], outline=stamp_color, width=2)
+    draw.rectangle(
+        [stamp_x, stamp_y, stamp_x + stamp_w, stamp_y + stamp_h],
+        outline=stamp_color,
+        width=5,
+    )
+    draw.rectangle(
+        [stamp_x + 6, stamp_y + 6, stamp_x + stamp_w - 6, stamp_y + stamp_h - 6],
+        outline=stamp_color,
+        width=2,
+    )
 
     big_stamp_font = get_system_font(48, bold=True)
-    draw.text((stamp_x + 24, stamp_y + 35), cfg.stamp_headline.upper(), fill=stamp_color, font=big_stamp_font)
+    draw.text(
+        (stamp_x + 24, stamp_y + 35),
+        cfg.stamp_headline.upper(),
+        fill=stamp_color,
+        font=big_stamp_font,
+    )
 
     # Handwritten cursive underline subtitle
     script_font = get_system_font(26, bold=False)
-    draw.text((stamp_x + 30, stamp_y + stamp_h + 20), cfg.stamp_subtitle, fill=(40, 35, 30), font=script_font)
-    draw.line([(stamp_x + 25, stamp_y + stamp_h + 58), (stamp_x + stamp_w - 60, stamp_y + stamp_h + 58)], fill=(40, 35, 30), width=2)
+    draw.text(
+        (stamp_x + 30, stamp_y + stamp_h + 20),
+        cfg.stamp_subtitle,
+        fill=(40, 35, 30),
+        font=script_font,
+    )
+    draw.line(
+        [
+            (stamp_x + 25, stamp_y + stamp_h + 58),
+            (stamp_x + stamp_w - 60, stamp_y + stamp_h + 58),
+        ],
+        fill=(40, 35, 30),
+        width=2,
+    )
 
     # Vertical tab stamp on edge
     tab_font = get_system_font(16, bold=True)
-    draw.text((tab_x + 12, tab_y + 40), "C\nO\nN\nF\nI\nD\nE\nN\nT\nI\nA\nL", fill=(160, 25, 25), font=tab_font)
+    draw.text(
+        (tab_x + 12, tab_y + 40),
+        "C\nO\nN\nF\nI\nD\nE\nN\nT\nI\nA\nL",
+        fill=(160, 25, 25),
+        font=tab_font,
+    )
 
     # 8. Volumetric Sunlight Beam (God Rays with Dust Particles)
     final_np = np.array(pil_canvas).astype(np.float32)
@@ -478,7 +649,7 @@ def render_tactile_dossier_scene(
         global _CACHED_LIGHT_MASK
         if _CACHED_LIGHT_MASK is None or _CACHED_LIGHT_MASK.shape != (height, width):
             # Create diagonal beam mask (45 deg angle)
-            light_mask = np.zeros((height, width), dtype=np.float32)
+            light_mask: np.ndarray = np.zeros((height, width), dtype=np.float32)
             # Angled beam from top-left to bottom-right
             for y in range(height):
                 center_x = int(y * 0.95) + 380
@@ -488,7 +659,9 @@ def render_tactile_dossier_scene(
                 if x2 > x1:
                     xs = np.arange(x1, x2)
                     profile = 1.0 - ((xs - center_x) / beam_radius) ** 2
-                    light_mask[y, x1:x2] = np.maximum(light_mask[y, x1:x2], profile * 0.45)
+                    light_mask[y, x1:x2] = np.maximum(
+                        light_mask[y, x1:x2], profile * 0.45
+                    )
             _CACHED_LIGHT_MASK = cv2.GaussianBlur(light_mask, (101, 101), 0)
 
         light_mask = _CACHED_LIGHT_MASK
@@ -520,6 +693,7 @@ def render_tactile_dossier_scene(
 # ARQUÉTIPO 3: NETFLIX OSINT DESKTOP (Ref Imagem 4)
 # ═════════════════════════════════════════════════════════════════════════
 
+
 def render_netflix_osint_desktop_scene(
     dto: NetflixInvestigativeSceneDTO,
     progress: float,
@@ -546,7 +720,9 @@ def render_netflix_osint_desktop_scene(
     logo_font = get_system_font(42, bold=True)
     draw.text((45, 35), "N", fill=(229, 9, 20), font=logo_font)
     sub_logo = get_system_font(16, bold=True)
-    draw.text((85, 52), "DOCUMENTARY // INVESTIGATION", fill=(140, 150, 165), font=sub_logo)
+    draw.text(
+        (85, 52), "DOCUMENTARY // INVESTIGATION", fill=(140, 150, 165), font=sub_logo
+    )
 
     # Default windows if none supplied
     windows = dto.osint_windows or [
@@ -581,22 +757,44 @@ def render_netflix_osint_desktop_scene(
         draw.rectangle([wx + 12, wy + 16, wx + ww + 12, wy + wh + 16], fill=(0, 0, 0))
 
         # Window Frame (macOS translucent dark glass)
-        draw.rectangle([wx, wy, wx + ww, wy + wh], fill=(16, 24, 38), outline=(50, 70, 100), width=2)
+        draw.rectangle(
+            [wx, wy, wx + ww, wy + wh],
+            fill=(16, 24, 38),
+            outline=(50, 70, 100),
+            width=2,
+        )
 
         # Titlebar (Dark Header)
         th = 40
-        draw.rectangle([wx, wy, wx + ww, wy + th], fill=(28, 40, 60), outline=(50, 70, 100), width=1)
+        draw.rectangle(
+            [wx, wy, wx + ww, wy + th],
+            fill=(28, 40, 60),
+            outline=(50, 70, 100),
+            width=1,
+        )
 
         # macOS Traffic Light Buttons (Red, Yellow, Green dots)
-        draw.ellipse([wx + 16, wy + 14, wx + 28, wy + 26], fill=(239, 68, 68))   # Red
-        draw.ellipse([wx + 36, wy + 14, wx + 48, wy + 26], fill=(245, 158, 11))  # Yellow
+        draw.ellipse([wx + 16, wy + 14, wx + 28, wy + 26], fill=(239, 68, 68))  # Red
+        draw.ellipse(
+            [wx + 36, wy + 14, wx + 48, wy + 26], fill=(245, 158, 11)
+        )  # Yellow
         draw.ellipse([wx + 56, wy + 14, wx + 68, wy + 26], fill=(16, 185, 129))  # Green
 
         # Search / Window Title Address Bar
         bar_x1 = wx + 85
         bar_x2 = wx + ww - 20
-        draw.rectangle([bar_x1, wy + 8, bar_x2, wy + th - 8], fill=(12, 18, 30), outline=(60, 80, 110), width=1)
-        draw.text((bar_x1 + 12, wy + 11), f"search://{win.title.lower()}", fill=(160, 180, 210), font=title_font)
+        draw.rectangle(
+            [bar_x1, wy + 8, bar_x2, wy + th - 8],
+            fill=(12, 18, 30),
+            outline=(60, 80, 110),
+            width=1,
+        )
+        draw.text(
+            (bar_x1 + 12, wy + 11),
+            f"search://{win.title.lower()}",
+            fill=(160, 180, 210),
+            font=title_font,
+        )
 
         # Window Interior
         cx1 = wx + 12
@@ -627,9 +825,31 @@ def render_netflix_osint_desktop_scene(
 
             # Red target pin
             target_pt = pts[num_pts - 1]
-            draw.ellipse([target_pt[0] - 12, target_pt[1] - 12, target_pt[0] + 12, target_pt[1] + 12], fill=(239, 68, 68))
-            draw.ellipse([target_pt[0] - 24, target_pt[1] - 24, target_pt[0] + 24, target_pt[1] + 24], outline=(239, 68, 68), width=2)
-            draw.text((cx1 + 20, cy2 - 40), "TARGET: SERPUKHOV-15 [ACTIVE]", fill=(56, 189, 248), font=title_font)
+            draw.ellipse(
+                [
+                    target_pt[0] - 12,
+                    target_pt[1] - 12,
+                    target_pt[0] + 12,
+                    target_pt[1] + 12,
+                ],
+                fill=(239, 68, 68),
+            )
+            draw.ellipse(
+                [
+                    target_pt[0] - 24,
+                    target_pt[1] - 24,
+                    target_pt[0] + 24,
+                    target_pt[1] + 24,
+                ],
+                outline=(239, 68, 68),
+                width=2,
+            )
+            draw.text(
+                (cx1 + 20, cy2 - 40),
+                "TARGET: SERPUKHOV-15 [ACTIVE]",
+                fill=(56, 189, 248),
+                font=title_font,
+            )
 
         elif win.window_type == "split_evidence":
             # Forensic split-screen window
@@ -645,41 +865,89 @@ def render_netflix_osint_desktop_scene(
                     raw_broll = Image.open(photo_src).convert("RGB")
                     raw_broll = raw_broll.resize((half_w - 6, cy2 - cy1))
                     pil_canvas.paste(raw_broll, (cx1, cy1))
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
 
             # CRT Radar wireframe on right side
             radar_cx = cx1 + half_w + 6 + half_w // 2
             radar_cy = cy1 + (cy2 - cy1) // 2
             for rad in [60, 120, 180]:
-                draw.ellipse([radar_cx - rad, radar_cy - rad, radar_cx + rad, radar_cy + rad], outline=(34, 197, 94), width=1)
-            draw.line([(radar_cx - 190, radar_cy), (radar_cx + 190, radar_cy)], fill=(34, 197, 94), width=1)
-            draw.line([(radar_cx, radar_cy - 190), (radar_cx, radar_cy + 190)], fill=(34, 197, 94), width=1)
+                draw.ellipse(
+                    [radar_cx - rad, radar_cy - rad, radar_cx + rad, radar_cy + rad],
+                    outline=(34, 197, 94),
+                    width=1,
+                )
+            draw.line(
+                [(radar_cx - 190, radar_cy), (radar_cx + 190, radar_cy)],
+                fill=(34, 197, 94),
+                width=1,
+            )
+            draw.line(
+                [(radar_cx, radar_cy - 190), (radar_cx, radar_cy + 190)],
+                fill=(34, 197, 94),
+                width=1,
+            )
 
             # Scanning sweep line
             angle = progress * math.pi * 4.0
             sweep_x = int(radar_cx + 180 * math.cos(angle))
             sweep_y = int(radar_cy + 180 * math.sin(angle))
-            draw.line([(radar_cx, radar_cy), (sweep_x, sweep_y)], fill=(74, 222, 128), width=2)
-            draw.text((cx1 + half_w + 20, cy2 - 35), "CRT TELEMETRY // 5 MISSILES IN FLIGHT", fill=(34, 197, 94), font=title_font)
+            draw.line(
+                [(radar_cx, radar_cy), (sweep_x, sweep_y)], fill=(74, 222, 128), width=2
+            )
+            draw.text(
+                (cx1 + half_w + 20, cy2 - 35),
+                "CRT TELEMETRY // 5 MISSILES IN FLIGHT",
+                fill=(34, 197, 94),
+                font=title_font,
+            )
 
         else:
             # Teletype Monospace Terminal
             draw.rectangle([cx1, cy1, cx2, cy2], fill=(8, 12, 18))
-            draw.text((cx1 + 20, cy1 + 20), "KGB ARCHIVE DISPATCH // DECLASSIFIED", fill=(56, 189, 248), font=title_font)
-            draw.text((cx1 + 20, cy1 + 60), "12:15:00 MSK - RADAR ANOMALY DETECTED", fill=(240, 240, 240), font=data_font)
-            draw.text((cx1 + 20, cy1 + 95), "5 MINUTEMAN ICBMS CONFIRMED IN FLIGHT", fill=(239, 68, 68), font=data_font)
+            draw.text(
+                (cx1 + 20, cy1 + 20),
+                "KGB ARCHIVE DISPATCH // DECLASSIFIED",
+                fill=(56, 189, 248),
+                font=title_font,
+            )
+            draw.text(
+                (cx1 + 20, cy1 + 60),
+                "12:15:00 MSK - RADAR ANOMALY DETECTED",
+                fill=(240, 240, 240),
+                font=data_font,
+            )
+            draw.text(
+                (cx1 + 20, cy1 + 95),
+                "5 MINUTEMAN ICBMS CONFIRMED IN FLIGHT",
+                fill=(239, 68, 68),
+                font=data_font,
+            )
 
     # 3. Interactive Mouse Pointer Cursor (Ref Imagem 4)
     # Cursor gliding across screen
     cur_x = int(600 + 400 * progress)
     cur_y = int(450 + 150 * math.sin(progress * math.pi))
-    draw.polygon([(cur_x, cur_y), (cur_x + 18, cur_y + 18), (cur_x + 8, cur_y + 20), (cur_x + 12, cur_y + 28), (cur_x + 6, cur_y + 30), (cur_x + 2, cur_y + 22), (cur_x - 4, cur_y + 26)], fill=(255, 255, 255), outline=(0, 0, 0))
+    draw.polygon(
+        [
+            (cur_x, cur_y),
+            (cur_x + 18, cur_y + 18),
+            (cur_x + 8, cur_y + 20),
+            (cur_x + 12, cur_y + 28),
+            (cur_x + 6, cur_y + 30),
+            (cur_x + 2, cur_y + 22),
+            (cur_x - 4, cur_y + 26),
+        ],
+        fill=(255, 255, 255),
+        outline=(0, 0, 0),
+    )
 
     # 4. Subtle CRT Scanline Overlay
     final_np = np.array(pil_canvas)
     for y in range(0, height, 4):
-        final_np[y, :, :] = (final_np[y, :, :].astype(np.float32) * 0.85).astype(np.uint8)
+        final_np[y, :, :] = (final_np[y, :, :].astype(np.float32) * 0.85).astype(
+            np.uint8
+        )
 
     return cv2.cvtColor(final_np, cv2.COLOR_RGB2BGR)
 
@@ -688,14 +956,15 @@ def render_netflix_osint_desktop_scene(
 # MASTER CINETIC INVESTIGATIVE MOTION ENGINE
 # ═════════════════════════════════════════════════════════════════════════
 
+
 class NetflixInvestigativeMotionEngine:
     """Master engine orchestrating the 3 Netflix investigative motion archetypes."""
 
     def __init__(
         self,
-        broll_dir: Optional[Path | str] = None,
-        output_dir: Optional[Path | str] = None,
-        sfx_dir: Optional[Path | str] = None,
+        broll_dir: Path | str | None = None,
+        output_dir: Path | str | None = None,
+        sfx_dir: Path | str | None = None,
         width: int = 1920,
         height: int = 1080,
         fps: int = 30,
@@ -704,25 +973,27 @@ class NetflixInvestigativeMotionEngine:
         self.height = height
         self.fps = fps
         self.broll_dir = Path(broll_dir).resolve() if broll_dir else BROLL_DIR.resolve()
-        self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_MOTION_DIR.resolve()
+        self.output_dir = (
+            Path(output_dir).resolve() if output_dir else DEFAULT_MOTION_DIR.resolve()
+        )
         self.sfx_dir = Path(sfx_dir).resolve() if sfx_dir else SFX_DIR.resolve()
 
         self.broll_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.sfx_manifest = self._load_sfx_manifest()
 
-    def _load_sfx_manifest(self) -> Dict[str, List[str]]:
+    def _load_sfx_manifest(self) -> dict[str, list[str]]:
         """Loads sfx_manifest.json from 1,220 SFX library."""
         manifest_file = self.sfx_dir / "sfx_manifest.json"
         if manifest_file.is_file():
             try:
                 with open(manifest_file, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not read SFX manifest: {e}")
         return {}
 
-    def _get_sfx_path(self, category: str) -> Optional[Path]:
+    def _get_sfx_path(self, category: str) -> Path | None:
         """Resolves SFX path from library."""
         files = self.sfx_manifest.get(category, [])
         if files:
@@ -741,17 +1012,27 @@ class NetflixInvestigativeMotionEngine:
     ) -> np.ndarray:
         """Renders a single frame matching the specified investigative archetype."""
         if dto.archetype == MotionArchetype.CORKBOARD_CONSPIRACY:
-            return render_corkboard_scene(dto, progress, width=self.width, height=self.height)
+            return render_corkboard_scene(
+                dto, progress, width=self.width, height=self.height
+            )
         elif dto.archetype == MotionArchetype.TACTILE_CLASSIFIED_DOSSIER:
-            return render_tactile_dossier_scene(dto, progress, width=self.width, height=self.height)
+            return render_tactile_dossier_scene(
+                dto, progress, width=self.width, height=self.height
+            )
         elif dto.archetype == MotionArchetype.NETFLIX_OSINT_DESKTOP:
-            return render_netflix_osint_desktop_scene(dto, progress, width=self.width, height=self.height)
+            return render_netflix_osint_desktop_scene(
+                dto, progress, width=self.width, height=self.height
+            )
         else:
             raise ValueError(f"Unknown archetype: {dto.archetype}")
 
     def render_scene_clip(self, dto: NetflixInvestigativeSceneDTO) -> Path:
         """Renders complete 1080p MP4 clip with synchronized SFX and mirrors to broll."""
-        out_mp4 = Path(dto.output_mp4_path) if dto.output_mp4_path else (self.output_dir / f"investigative_scene_{dto.scene_id}.mp4")
+        out_mp4 = (
+            Path(dto.output_mp4_path)
+            if dto.output_mp4_path
+            else (self.output_dir / f"investigative_scene_{dto.scene_id}.mp4")
+        )
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
         total_frames = int(dto.duration_sec * self.fps)
         ffmpeg_bin = get_ffmpeg_binary()
@@ -761,20 +1042,36 @@ class NetflixInvestigativeMotionEngine:
         cmd = [
             ffmpeg_bin,
             "-y",
-            "-f", "rawvideo",
-            "-vcodec", "rawvideo",
-            "-s", f"{self.width}x{self.height}",
-            "-pix_fmt", "bgr24",
-            "-r", str(self.fps),
-            "-i", "-",
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-preset", "veryfast",
-            "-crf", "18",
+            "-f",
+            "rawvideo",
+            "-vcodec",
+            "rawvideo",
+            "-s",
+            f"{self.width}x{self.height}",
+            "-pix_fmt",
+            "bgr24",
+            "-r",
+            str(self.fps),
+            "-i",
+            "-",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
             str(temp_video),
         ]
 
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        assert proc.stdin is not None
 
         for f_idx in range(total_frames):
             prog = f_idx / max(1, total_frames - 1)
@@ -792,21 +1089,38 @@ class NetflixInvestigativeMotionEngine:
             mux_cmd = [
                 ffmpeg_bin,
                 "-y",
-                "-i", str(temp_video),
-                "-i", str(whoosh_sfx),
-                "-i", str(stamp_sfx),
+                "-i",
+                str(temp_video),
+                "-i",
+                str(whoosh_sfx),
+                "-i",
+                str(stamp_sfx),
                 "-filter_complex",
                 "[1:a]volume=0.35[a1];[2:a]adelay=900|900,volume=0.75[a2];[a1][a2]amix=inputs=2:duration=first[aout]",
-                "-map", "0:v",
-                "-map", "[aout]",
-                "-c:v", "copy",
-                "-c:a", "aac",
-                "-b:a", "192k",
+                "-map",
+                "0:v",
+                "-map",
+                "[aout]",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
                 "-shortest",
                 str(out_mp4),
             ]
-            res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if res.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 1000:
+            res = subprocess.run(
+                mux_cmd,
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            if (
+                res.returncode == 0
+                and out_mp4.is_file()
+                and out_mp4.stat().st_size > 1000
+            ):
                 temp_video.unlink(missing_ok=True)
             else:
                 shutil.move(temp_video, out_mp4)
@@ -817,18 +1131,37 @@ class NetflixInvestigativeMotionEngine:
         if dto.mirror_to_broll and out_mp4.is_file():
             broll_target = self.broll_dir / f"scene_{dto.scene_id}.mp4"
             shutil.copy2(out_mp4, broll_target)
-            logger.info(f"✅ Mirrored investigative clip to B-roll: {broll_target.name}")
+            logger.info(
+                f"✅ Mirrored investigative clip to B-roll: {broll_target.name}"
+            )
 
-        logger.info(f"🎬 Rendered Netflix Investigative Scene {dto.scene_id}: {out_mp4.name} ({dto.archetype})")
+        logger.info(
+            f"🎬 Rendered Netflix Investigative Scene {dto.scene_id}: {out_mp4.name} ({dto.archetype})"
+        )
         return out_mp4
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DarkFactory Netflix-Grade Investigative Motion Engine")
+    parser = argparse.ArgumentParser(
+        description="DarkFactory Netflix-Grade Investigative Motion Engine"
+    )
     parser.add_argument("--scene", type=int, default=1, help="Scene ID to render")
-    parser.add_argument("--archetype", type=str, default="TACTILE_CLASSIFIED_DOSSIER", choices=["CORKBOARD_CONSPIRACY", "TACTILE_CLASSIFIED_DOSSIER", "NETFLIX_OSINT_DESKTOP"])
-    parser.add_argument("--duration", type=float, default=6.0, help="Duration in seconds (default: 6.0)")
-    parser.add_argument("--fps", type=int, default=30, help="Frames per second (default: 30)")
+    parser.add_argument(
+        "--archetype",
+        type=str,
+        default="TACTILE_CLASSIFIED_DOSSIER",
+        choices=[
+            "CORKBOARD_CONSPIRACY",
+            "TACTILE_CLASSIFIED_DOSSIER",
+            "NETFLIX_OSINT_DESKTOP",
+        ],
+    )
+    parser.add_argument(
+        "--duration", type=float, default=6.0, help="Duration in seconds (default: 6.0)"
+    )
+    parser.add_argument(
+        "--fps", type=int, default=30, help="Frames per second (default: 30)"
+    )
     args = parser.parse_args()
 
     engine = NetflixInvestigativeMotionEngine(fps=args.fps)
@@ -874,7 +1207,9 @@ def main() -> None:
     )
 
     out = engine.render_scene_clip(dto)
-    print(f"\n🎉 Successfully rendered Netflix Investigative Motion Clip: {out} ({arch})")
+    print(
+        f"\n🎉 Successfully rendered Netflix Investigative Motion Clip: {out} ({arch})"
+    )
 
 
 if __name__ == "__main__":

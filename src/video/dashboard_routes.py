@@ -6,7 +6,7 @@ import os
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -25,24 +25,24 @@ router = APIRouter()
 
 class NarrationRequest(BaseModel):
     script: str
-    emotion: Optional[str] = (
+    emotion: str | None = (
         "Speak with controlled urgency and rising dread, deep baritone documentary tone, sharp articulation."
     )
-    speed: Optional[float] = 1.0
-    account: Optional[Any] = 1
-    engine: Optional[str] = "auto"  # "auto", "deepgram", "cosyvoice", or "kokoro"
-    voice: Optional[str] = "aura-helios-en"
+    speed: float | None = 1.0
+    account: Any | None = 1
+    engine: str | None = "auto"  # "auto", "deepgram", "cosyvoice", or "kokoro"
+    voice: str | None = "aura-helios-en"
 
 
 class NarrationResponse(BaseModel):
     success: bool
     message: str
-    audio_file: Optional[str] = None
-    audio_url: Optional[str] = None
-    duration_sec: Optional[float] = None
-    size_bytes: Optional[int] = None
-    provider: Optional[str] = None
-    cost_usd: Optional[float] = None
+    audio_file: str | None = None
+    audio_url: str | None = None
+    duration_sec: float | None = None
+    size_bytes: int | None = None
+    provider: str | None = None
+    cost_usd: float | None = None
 
 
 class NarrationItem(BaseModel):
@@ -57,22 +57,22 @@ class NarrationItem(BaseModel):
 
 
 class MusicRequest(BaseModel):
-    preset: Optional[str] = "hans_zimmer_tension"
-    style: Optional[str] = None
-    structure: Optional[str] = None
-    duration_sec: Optional[float] = 180.0
-    use_runninghub: Optional[bool] = True
+    preset: str | None = "hans_zimmer_tension"
+    style: str | None = None
+    structure: str | None = None
+    duration_sec: float | None = 180.0
+    use_runninghub: bool | None = True
 
 
 class MusicResponse(BaseModel):
     success: bool
     message: str
-    audio_file: Optional[str] = None
-    audio_url: Optional[str] = None
-    duration_sec: Optional[float] = None
-    style_used: Optional[str] = None
-    engine: Optional[str] = None
-    size_bytes: Optional[int] = None
+    audio_file: str | None = None
+    audio_url: str | None = None
+    duration_sec: float | None = None
+    style_used: str | None = None
+    engine: str | None = None
+    size_bytes: int | None = None
 
 
 # ── 3-Stem Multitrack Audio Mix Models ──────────────
@@ -80,20 +80,20 @@ class MusicResponse(BaseModel):
 
 class AudioMixRequest(BaseModel):
     voice_file: str
-    soundtrack_file: Optional[str] = None
-    foley_file: Optional[str] = None
-    output_filename: Optional[str] = None
-    music_volume: Optional[float] = 0.15
-    foley_volume: Optional[float] = 0.35
-    ducking: Optional[bool] = True
+    soundtrack_file: str | None = None
+    foley_file: str | None = None
+    output_filename: str | None = None
+    music_volume: float | None = 0.15
+    foley_volume: float | None = 0.35
+    ducking: bool | None = True
 
 
 class AudioMixResponse(BaseModel):
     success: bool
     message: str
-    mix_file: Optional[str] = None
-    mix_url: Optional[str] = None
-    size_bytes: Optional[int] = None
+    mix_file: str | None = None
+    mix_url: str | None = None
+    size_bytes: int | None = None
 
 
 # ── MiniMax H3 Cinematic Video Models ───────────────
@@ -101,26 +101,26 @@ class AudioMixResponse(BaseModel):
 
 class MiniMaxH3VideoRequest(BaseModel):
     prompt: str
-    reference_image: Optional[str] = None
-    duration_sec: Optional[float] = 10.0
-    camera_movement: Optional[str] = "Slow cinematic push-in dolly track forward"
-    lighting: Optional[str] = (
+    reference_image: str | None = None
+    duration_sec: float | None = 10.0
+    camera_movement: str | None = "Slow cinematic push-in dolly track forward"
+    lighting: str | None = (
         "Volumetric cinematic rim lighting, atmospheric shadows, 2.39:1 letterbox"
     )
-    use_runninghub: Optional[bool] = True
+    use_runninghub: bool | None = True
 
 
 class MiniMaxH3VideoResponse(BaseModel):
     success: bool
     message: str
-    video_file: Optional[str] = None
-    video_url: Optional[str] = None
-    duration_sec: Optional[float] = None
-    engine: Optional[str] = None
-    size_bytes: Optional[int] = None
+    video_file: str | None = None
+    video_url: str | None = None
+    duration_sec: float | None = None
+    engine: str | None = None
+    size_bytes: int | None = None
     has_watermark: bool = False
     has_audio: bool = False
-    audio_codec: Optional[str] = None
+    audio_codec: str | None = None
 
 
 # ── HyperFrames & YouTube Closed-Loop Models ────────
@@ -129,7 +129,7 @@ class MiniMaxH3VideoResponse(BaseModel):
 class MotionOverlayRequest(BaseModel):
     template: str = "tactical_hud"
     title: str
-    subtitle: Optional[str] = ""
+    subtitle: str | None = ""
     duration_sec: float = Field(default=5.0, ge=0.5, le=60.0)
     width: int = Field(default=1280, ge=320, le=3840)
     height: int = Field(default=720, ge=240, le=2160)
@@ -138,20 +138,20 @@ class MotionOverlayRequest(BaseModel):
     force_procedural: bool = True
     use_hyperframes_cli: bool = False
     muted: bool = True
-    components: Optional[List[str]] = None
-    seed: Optional[int] = None
-    personality: Optional[str] = None
+    components: list[str] | None = None
+    seed: int | None = None
+    personality: str | None = None
     run_qa_gate: bool = False
-    image_path: Optional[str] = None
+    image_path: str | None = None
 
 
 class MotionOverlayResponse(BaseModel):
     success: bool
     template: str
     category: str
-    output_video_path: Optional[str] = None
-    html_path: Optional[str] = None
-    svg_path: Optional[str] = None
+    output_video_path: str | None = None
+    html_path: str | None = None
+    svg_path: str | None = None
     duration_sec: float
     width: int
     height: int
@@ -159,18 +159,18 @@ class MotionOverlayResponse(BaseModel):
     render_backend: str
     is_preview_gate: bool = False
     has_audio: bool = False
-    error: Optional[str] = None
-    seed: Optional[int] = None
-    personality: Optional[str] = None
-    contact_sheet_path: Optional[str] = None
-    qa_report: Optional[Dict[str, Any]] = None
+    error: str | None = None
+    seed: int | None = None
+    personality: str | None = None
+    contact_sheet_path: str | None = None
+    qa_report: dict[str, Any] | None = None
 
 
 class MotionQARequest(BaseModel):
     video_path: str
     bg_hex: str = "#070D17"
     fg_hex: str = "#F1F5F9"
-    accent_hex: Optional[str] = "#38BDF8"
+    accent_hex: str | None = "#38BDF8"
     personality: str = "cold_war_noir"
     generate_sheet: bool = True
     vision_critique: bool = False
@@ -180,20 +180,20 @@ class MotionQAResponse(BaseModel):
     passed: bool
     score: float
     video_path: str
-    contact_sheet_path: Optional[str] = None
+    contact_sheet_path: str | None = None
     contrast_ratio: float
     min_motion_delta: float
     max_motion_delta: float
     frozen_frame_pairs: int
     safe_margin_ok: bool
     sampled_frame_count: int
-    findings: List[Dict[str, Any]] = []
-    vision_critique: Optional[str] = None
+    findings: list[dict[str, Any]] = []
+    vision_critique: str | None = None
 
 
 class CadenceBlueprintRequest(BaseModel):
     video_path: str
-    audio_path: Optional[str] = None
+    audio_path: str | None = None
     snap_tolerance_sec: float = Field(default=0.18, ge=0.02, le=1.0)
     save_json: bool = False
 
@@ -204,11 +204,11 @@ class CadenceBlueprintResponse(BaseModel):
     total_duration_sec: float
     target_msl_sec: float
     tension_score: int
-    rehook_timestamps_sec: List[float] = []
-    normalized_beats: List[Dict[str, Any]] = []
-    estimated_bpm: Optional[float] = None
-    audio_beats: List[float] = []
-    blueprint_json_path: Optional[str] = None
+    rehook_timestamps_sec: list[float] = []
+    normalized_beats: list[dict[str, Any]] = []
+    estimated_bpm: float | None = None
+    audio_beats: list[float] = []
+    blueprint_json_path: str | None = None
 
 
 class SVGDeconstructRequest(BaseModel):
@@ -222,31 +222,31 @@ class SVGDeconstructRequest(BaseModel):
 class SVGDeconstructResponse(BaseModel):
     success: bool
     source_image_path: str
-    svg_path: Optional[str] = None
-    html_path: Optional[str] = None
-    semantic_groups: List[str] = []
+    svg_path: str | None = None
+    html_path: str | None = None
+    semantic_groups: list[str] = []
     path_count: int = 0
     total_vertices: int = 0
     faithful_landing_iou: float = 0.0
     smoothness_gate_passed: bool = False
     svg_markup: str = ""
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class YouTubeLintRequest(BaseModel):
     title: str
     thumbnail_text: str
-    chapters: Optional[Any] = None
+    chapters: Any | None = None
     total_duration_sec: float = 300.0
-    retention_csv: Optional[str] = None
-    description: Optional[str] = ""
+    retention_csv: str | None = None
+    description: str | None = ""
 
 
 class YouTubeLintResponse(BaseModel):
-    title_thumbnail_lint: Dict[str, Any]
-    chapters_audit: Optional[Dict[str, Any]] = None
-    retention_audit: Optional[Dict[str, Any]] = None
-    shorts_candidates: List[Dict[str, Any]] = []
+    title_thumbnail_lint: dict[str, Any]
+    chapters_audit: dict[str, Any] | None = None
+    retention_audit: dict[str, Any] | None = None
+    shorts_candidates: list[dict[str, Any]] = []
 
 
 # ── Sprint 7-9: Documentary Map Sync, Foley & Storyboard Schemas ──
@@ -275,8 +275,8 @@ class MapAnimateRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=120)
     subtitle: str = Field("", max_length=140)
     theater: str = Field("europe_cold_war", min_length=1, max_length=60)
-    pins: List[MapPinInput] = Field(default_factory=list)
-    routes: List[MapRouteInput] = Field(default_factory=list)
+    pins: list[MapPinInput] = Field(default_factory=list)
+    routes: list[MapRouteInput] = Field(default_factory=list)
     duration_sec: float = Field(4.0, ge=0.5, le=60.0)
     width: int = Field(1280, ge=320, le=3840)
     height: int = Field(720, ge=240, le=2160)
@@ -288,15 +288,15 @@ class MapAnimateResponse(BaseModel):
     success: bool
     theater: str
     title: str
-    video_path: Optional[str] = None
-    svg_path: Optional[str] = None
-    html_path: Optional[str] = None
+    video_path: str | None = None
+    svg_path: str | None = None
+    html_path: str | None = None
     duration_sec: float = 0.0
     width: int = 1280
     height: int = 720
     fps: int = 24
     editorial_12fps: bool = True
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class ComposeDossierRequest(BaseModel):
@@ -304,7 +304,7 @@ class ComposeDossierRequest(BaseModel):
     script: str = Field(..., min_length=1, max_length=20000)
     narration_audio_path: str = Field(..., min_length=1, max_length=512)
     theater: str = Field("europe_cold_war", min_length=1, max_length=60)
-    trigger_keywords: Optional[List[str]] = None
+    trigger_keywords: list[str] | None = None
     width: int = Field(1280, ge=320, le=3840)
     height: int = Field(720, ge=240, le=2160)
     fps: int = Field(24, ge=12, le=60)
@@ -315,15 +315,15 @@ class ComposeDossierResponse(BaseModel):
     topic: str
     slug: str
     duration_sec: float = 0.0
-    master_video_path: Optional[str] = None
-    map_video_path: Optional[str] = None
-    otio_path: Optional[str] = None
-    subtitles_path: Optional[str] = None
-    manifest_path: Optional[str] = None
-    word_triggers: List[Dict[str, Any]] = Field(default_factory=list)
+    master_video_path: str | None = None
+    map_video_path: str | None = None
+    otio_path: str | None = None
+    subtitles_path: str | None = None
+    manifest_path: str | None = None
+    word_triggers: list[dict[str, Any]] = Field(default_factory=list)
     facts_count: int = 0
     pd_assets_count: int = 0
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class FoleyCueInput(BaseModel):
@@ -331,27 +331,27 @@ class FoleyCueInput(BaseModel):
     timestamp_sec: float = Field(..., ge=0.0, le=3600.0)
     gain_db: float = Field(-8.0, ge=-48.0, le=6.0)
     pan: float = Field(0.0, ge=-1.0, le=1.0)
-    duration_sec: Optional[float] = Field(None, ge=0.05, le=30.0)
+    duration_sec: float | None = Field(None, ge=0.05, le=30.0)
 
 
 class FoleyTrackRequest(BaseModel):
     total_duration_sec: float = Field(..., ge=0.5, le=3600.0)
-    cues: List[FoleyCueInput] = Field(default_factory=list)
+    cues: list[FoleyCueInput] = Field(default_factory=list)
     sample_rate: int = Field(44100, ge=16000, le=96000)
 
 
 class FoleyTrackResponse(BaseModel):
     success: bool
-    sfx_track_path: Optional[str] = None
+    sfx_track_path: str | None = None
     duration_sec: float = 0.0
     cues_applied: int = 0
-    catalog_used: List[str] = Field(default_factory=list)
-    error: Optional[str] = None
+    catalog_used: list[str] = Field(default_factory=list)
+    error: str | None = None
 
 
 class VideoReverseRequest(BaseModel):
     video_path: str = Field(..., min_length=1, max_length=512)
-    topic: Optional[str] = Field(None, max_length=160)
+    topic: str | None = Field(None, max_length=160)
     mode: str = Field("AUTO", max_length=16)
     use_vision: bool = False
 
@@ -363,10 +363,10 @@ class VideoReverseResponse(BaseModel):
     mode: str
     total_duration_sec: float
     mean_shot_length: float
-    shots: List[Dict[str, Any]] = Field(default_factory=list)
-    story_audit: Dict[str, Any] = Field(default_factory=dict)
-    manifest_path: Optional[str] = None
-    error: Optional[str] = None
+    shots: list[dict[str, Any]] = Field(default_factory=list)
+    story_audit: dict[str, Any] = Field(default_factory=dict)
+    manifest_path: str | None = None
+    error: str | None = None
 
 
 class StoryboardCompileRequest(BaseModel):
@@ -383,21 +383,21 @@ class StoryboardCompileResponse(BaseModel):
     slug: str
     target_niche: str
     total_duration_sec: float
-    scenes: List[Dict[str, Any]] = Field(default_factory=list)
-    hook_audit: Dict[str, Any] = Field(default_factory=dict)
-    story_audit: Dict[str, Any] = Field(default_factory=dict)
-    overlap_audit: Dict[str, Any] = Field(default_factory=dict)
-    budget_estimate: Dict[str, Any] = Field(default_factory=dict)
-    manifest_path: Optional[str] = None
-    error: Optional[str] = None
+    scenes: list[dict[str, Any]] = Field(default_factory=list)
+    hook_audit: dict[str, Any] = Field(default_factory=dict)
+    story_audit: dict[str, Any] = Field(default_factory=dict)
+    overlap_audit: dict[str, Any] = Field(default_factory=dict)
+    budget_estimate: dict[str, Any] = Field(default_factory=dict)
+    manifest_path: str | None = None
+    error: str | None = None
 
 
 class MonetizationPackRequest(BaseModel):
     project_id: str = Field(..., min_length=1, max_length=80)
     title: str = Field(..., min_length=1, max_length=140)
     subtitle: str = Field("DECLASSIFIED ARCHIVE", max_length=100)
-    backdrop_path: Optional[str] = Field(None, max_length=512)
-    master_video_path: Optional[str] = Field(None, max_length=512)
+    backdrop_path: str | None = Field(None, max_length=512)
+    master_video_path: str | None = Field(None, max_length=512)
     broll_count: int = Field(3, ge=3, le=12)
     target_width: int = Field(3840, ge=640, le=3840)
     target_height: int = Field(2160, ge=360, le=2160)
@@ -406,16 +406,16 @@ class MonetizationPackRequest(BaseModel):
 class MonetizationPackResponse(BaseModel):
     success: bool
     project_id: str
-    thumbnails: List[Dict[str, Any]] = Field(default_factory=list)
-    master_context: Optional[Dict[str, Any]] = None
-    error: Optional[str] = None
+    thumbnails: list[dict[str, Any]] = Field(default_factory=list)
+    master_context: dict[str, Any] | None = None
+    error: str | None = None
 
 
 class ShortsRepurposeRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=120)
     script: str = Field(default="", max_length=5000)
-    source_video_path: Optional[str] = Field(default=None, max_length=320)
-    audio_path: Optional[str] = Field(default=None, max_length=320)
+    source_video_path: str | None = Field(default=None, max_length=320)
+    audio_path: str | None = Field(default=None, max_length=320)
     style: str = Field(default="editorial_karaoke", max_length=40)
     safe_zone_profile: str = Field(default="youtube_shorts", max_length=40)
     target_duration_sec: float = Field(default=15.0, ge=3.0, le=60.0)
@@ -430,11 +430,11 @@ class ShortsRepurposeResponse(BaseModel):
     title: str
     style: str
     safe_zone_profile: str
-    short_video_path: Optional[str] = None
-    ass_path: Optional[str] = None
-    clean_broll_path: Optional[str] = None
+    short_video_path: str | None = None
+    ass_path: str | None = None
+    clean_broll_path: str | None = None
     clean_broll_muted: bool = True
-    manifest_path: Optional[str] = None
+    manifest_path: str | None = None
     width: int = 1080
     height: int = 1920
     duration_sec: float = 0.0
@@ -442,8 +442,8 @@ class ShortsRepurposeResponse(BaseModel):
     window_end_sec: float = 0.0
     salient_center_x: float = 0.5
     safe_zone_passed: bool = False
-    overlap_audit: Dict[str, Any] = Field(default_factory=dict)
-    error: Optional[str] = None
+    overlap_audit: dict[str, Any] = Field(default_factory=dict)
+    error: str | None = None
 
 
 # ── Extracted DarkFactory Routes ──
@@ -487,14 +487,14 @@ async def generate_narration_endpoint(req: NarrationRequest):
                     provider="deepgram",
                     cost_usd=synth.estimated_cost_usd,
                 )
-        except Exception as dg_err:
+        except Exception as dg_err:  # noqa: BLE001
             logger.warning(
                 "Deepgram synthesis failed: %s. Tentando fallback...", dg_err
             )
             if engine_choice == "deepgram":
                 return NarrationResponse(
                     success=False,
-                    message=f"Erro na geração Deepgram: {str(dg_err)}",
+                    message=f"Erro na geração Deepgram: {dg_err!s}",
                     duration_sec=time.time() - start_time,
                 )
 
@@ -528,11 +528,11 @@ async def generate_narration_endpoint(req: NarrationRequest):
                 message="Nenhum áudio salvo durante a execução do workflow CosyVoice.",
                 duration_sec=time.time() - start_time,
             )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("Erro na geração de narração CosyVoice: %s", e)
         return NarrationResponse(
             success=False,
-            message=f"Erro na geração de áudio: {str(e)}",
+            message=f"Erro na geração de áudio: {e!s}",
             duration_sec=time.time() - start_time,
         )
 
@@ -547,7 +547,7 @@ async def trigger_narration_task(req: NarrationRequest):
     )
 
 
-@router.get("/api/narration/items", response_model=List[NarrationItem])
+@router.get("/api/narration/items", response_model=list[NarrationItem])
 async def list_narration_items():
     """Lista todos os arquivos de áudio de narração salvos em data/final/audio/."""
     return readers.get_audio_items()
@@ -630,11 +630,11 @@ async def generate_music_endpoint(req: MusicRequest):
             engine=track.engine,
             size_bytes=track.filesize_bytes,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Erro na geração de trilha sonora: {e}")
         return MusicResponse(
             success=False,
-            message=f"Erro na geração de trilha sonora: {str(e)}",
+            message=f"Erro na geração de trilha sonora: {e!s}",
         )
 
 
@@ -664,7 +664,7 @@ async def mix_audio_endpoint(req: AudioMixRequest):
     m_path = (
         (readers.FINAL_AUDIO_DIR / req.soundtrack_file) if req.soundtrack_file else None
     )
-    if m_path and not m_path.exists():
+    if m_path and not m_path.exists() and req.soundtrack_file:
         staging_m = (
             Path(readers.BASE_DIR)
             / "data"
@@ -698,11 +698,11 @@ async def mix_audio_endpoint(req: AudioMixRequest):
             mix_url=f"/api/audio/file/{mixed_path.name}",
             size_bytes=mixed_path.stat().st_size if mixed_path.exists() else 0,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Erro na mixagem de áudio: {e}")
         return AudioMixResponse(
             success=False,
-            message=f"Erro na mixagem de áudio: {str(e)}",
+            message=f"Erro na mixagem de áudio: {e!s}",
         )
 
 
@@ -745,11 +745,11 @@ async def generate_minimax_h3_endpoint(req: MiniMaxH3VideoRequest):
             has_audio=res.has_audio,
             audio_codec=res.audio_codec,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Erro na geração de vídeo MiniMax H3: {e}")
         return MiniMaxH3VideoResponse(
             success=False,
-            message=f"Erro na geração de vídeo MiniMax H3: {str(e)}",
+            message=f"Erro na geração de vídeo MiniMax H3: {e!s}",
         )
 
 
@@ -790,7 +790,7 @@ def _validate_workspace_file(
 @router.post("/api/v1/video/motion-overlay", response_model=MotionOverlayResponse)
 async def render_motion_overlay_endpoint(req: MotionOverlayRequest):
     """Renderiza overlay HyperFrames / Isometric CAD com envelope determinístico e gate 20s."""
-    from src.video.hyperframes_engine import HyperFramesMotionEngine, MOTION_TEMPLATES
+    from src.video.hyperframes_engine import MOTION_TEMPLATES, HyperFramesMotionEngine
 
     if req.template not in MOTION_TEMPLATES:
         raise HTTPException(
@@ -824,7 +824,7 @@ async def render_motion_overlay_endpoint(req: MotionOverlayRequest):
             force_procedural=req.force_procedural,
             seed=req.seed,
             personality=req.personality,
-            run_qa_gate=True if req.run_qa_gate else False,
+            run_qa_gate=bool(req.run_qa_gate),
         )
     else:
         res = await asyncio.to_thread(
@@ -899,7 +899,7 @@ async def build_cadence_blueprint_endpoint(req: CadenceBlueprintRequest):
     )
 
     beats: list[float] = []
-    est_bpm: Optional[float] = None
+    est_bpm: float | None = None
     if req.audio_path:
         aud_target = _validate_workspace_file(
             req.audio_path,
@@ -996,7 +996,7 @@ async def lint_youtube_package_endpoint(req: YouTubeLintRequest):
 @router.post("/api/v1/video/map-animate", response_model=MapAnimateResponse)
 async def map_animate_endpoint(req: MapAnimateRequest):
     """Renderiza mapa vetorial editorial (SVG + HTML/GSAP + MP4) em modo offline."""
-    from src.video.map_animator import MapAnimator, MapPin, MapRoute, THEATER_PRESETS
+    from src.video.map_animator import THEATER_PRESETS, MapAnimator, MapPin, MapRoute
 
     if not req.title.strip():
         raise HTTPException(
@@ -1150,8 +1150,8 @@ async def get_sfx_catalog_endpoint() -> schemas.SfxCatalogResponse:
 
 @router.get("/api/sfx/search")
 async def search_sfx_endpoint(
-    q: Optional[str] = None,
-    category: Optional[str] = None,
+    q: str | None = None,
+    category: str | None = None,
     limit: int = 50,
 ) -> schemas.SfxSearchResponse:
     """Busca efeitos sonoros por palavra-chave ou categoria."""
@@ -1381,7 +1381,7 @@ async def repurpose_short_endpoint(req: ShortsRepurposeRequest):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
-        logger.exception("repurpose_short_endpoint failed: %s", exc)
+        logger.exception("repurpose_short_endpoint failed: %s", exc)  # noqa: TRY401
         raise HTTPException(status_code=500, detail=f"Video engine error: {exc}")
 
     return ShortsRepurposeResponse(**res.to_dict())

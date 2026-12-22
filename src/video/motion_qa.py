@@ -13,9 +13,10 @@ import math
 import os
 import sys
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
@@ -24,14 +25,14 @@ from PIL import Image, ImageDraw, ImageFont
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.motion_qa")
 
-PERSONALITY_MIN_MOTION_DELTAS: Dict[str, float] = {
+PERSONALITY_MIN_MOTION_DELTAS: dict[str, float] = {
     "cold_war_noir": 0.10,
     "clinical_fintech": 0.18,
     "executive_corporate": 0.14,
@@ -39,7 +40,7 @@ PERSONALITY_MIN_MOTION_DELTAS: Dict[str, float] = {
 }
 
 # Normalized UI obstruction zones for vertical 9:16 social platforms (x, y, width, height)
-PLATFORM_SAFE_ZONES: Dict[str, Dict[str, Any]] = {
+PLATFORM_SAFE_ZONES: dict[str, dict[str, Any]] = {
     "none": {
         "description": "No platform chrome reservation.",
         "blocked_rects": [],
@@ -48,24 +49,66 @@ PLATFORM_SAFE_ZONES: Dict[str, Dict[str, Any]] = {
         "description": "YouTube Shorts mobile HUD (bottom channel/title + right engagement rail + top header).",
         "blocked_rects": [
             ("yt_shorts_top_chrome", "YouTube Shorts Top Chrome", 0.0, 0.0, 1.0, 0.08),
-            ("yt_shorts_right_actions", "YouTube Shorts Right Action Rail", 0.84, 0.44, 0.16, 0.56),
-            ("yt_shorts_bottom_meta", "YouTube Shorts Bottom Metadata", 0.0, 0.78, 0.84, 0.22),
+            (
+                "yt_shorts_right_actions",
+                "YouTube Shorts Right Action Rail",
+                0.84,
+                0.44,
+                0.16,
+                0.56,
+            ),
+            (
+                "yt_shorts_bottom_meta",
+                "YouTube Shorts Bottom Metadata",
+                0.0,
+                0.78,
+                0.84,
+                0.22,
+            ),
         ],
     },
     "tiktok": {
         "description": "TikTok vertical HUD (bottom caption/sound + right interaction rail + top tabs).",
         "blocked_rects": [
             ("tiktok_top_tabs", "TikTok Top Navigation Tabs", 0.0, 0.0, 1.0, 0.09),
-            ("tiktok_right_actions", "TikTok Right Engagement Rail", 0.84, 0.40, 0.16, 0.60),
-            ("tiktok_bottom_caption", "TikTok Bottom Caption Area", 0.0, 0.76, 0.84, 0.24),
+            (
+                "tiktok_right_actions",
+                "TikTok Right Engagement Rail",
+                0.84,
+                0.40,
+                0.16,
+                0.60,
+            ),
+            (
+                "tiktok_bottom_caption",
+                "TikTok Bottom Caption Area",
+                0.0,
+                0.76,
+                0.84,
+                0.24,
+            ),
         ],
     },
     "instagram_reels": {
         "description": "Instagram Reels vertical HUD (bottom profile/caption + right actions + top header).",
         "blocked_rects": [
             ("reels_top_header", "Instagram Reels Top Header", 0.0, 0.0, 1.0, 0.08),
-            ("reels_right_actions", "Instagram Reels Right Engagement Rail", 0.85, 0.46, 0.15, 0.54),
-            ("reels_bottom_meta", "Instagram Reels Bottom Caption Area", 0.0, 0.78, 0.85, 0.22),
+            (
+                "reels_right_actions",
+                "Instagram Reels Right Engagement Rail",
+                0.85,
+                0.46,
+                0.15,
+                0.54,
+            ),
+            (
+                "reels_bottom_meta",
+                "Instagram Reels Bottom Caption Area",
+                0.0,
+                0.78,
+                0.85,
+                0.22,
+            ),
         ],
     },
 }
@@ -78,7 +121,7 @@ class MotionQAFinding:
     code: str
     severity: str  # "error" | "warning"
     message: str
-    frame_index: Optional[int] = None
+    frame_index: int | None = None
 
 
 @dataclass
@@ -88,17 +131,17 @@ class MotionQAReport:
     passed: bool
     score: float
     video_path: str
-    contact_sheet_path: Optional[str]
+    contact_sheet_path: str | None
     contrast_ratio: float
     min_motion_delta: float
     max_motion_delta: float
     frozen_frame_pairs: int
     safe_margin_ok: bool
     sampled_frame_count: int
-    findings: List[MotionQAFinding] = field(default_factory=list)
-    vision_critique: Optional[str] = None
+    findings: list[MotionQAFinding] = field(default_factory=list)
+    vision_critique: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize report with normalized POSIX paths."""
         payload = asdict(self)
         for key in ("video_path", "contact_sheet_path"):
@@ -128,7 +171,7 @@ class OverlapFinding:
 
     time_sec: float
     overlay_a: str
-    overlay_b: Optional[str]
+    overlay_b: str | None
     overlap_ratio: float
     code: str
     severity: str
@@ -142,22 +185,22 @@ class OverlapAuditResult:
     passed: bool
     time_step_sec: float
     samples_checked: int
-    collisions: List[Dict[str, Any]] = field(default_factory=list)
-    bounds_violations: List[Dict[str, Any]] = field(default_factory=list)
+    collisions: list[dict[str, Any]] = field(default_factory=list)
+    bounds_violations: list[dict[str, Any]] = field(default_factory=list)
     safe_zone_profile: str = "none"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def _hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
     cleaned = hex_color.strip().lstrip("#")
     if len(cleaned) != 6:
         raise ValueError(f"Expected 6-digit hex color, got '{hex_color}'")
     return (int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16))
 
 
-def _relative_luminance(rgb: Tuple[int, int, int]) -> float:
+def _relative_luminance(rgb: tuple[int, int, int]) -> float:
     """Compute WCAG 2.1 relative luminance for an sRGB triplet."""
     channels = []
     for channel in rgb:
@@ -186,7 +229,9 @@ def _load_qa_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 def _atomic_save_png(image: Image.Image, target_path: Path) -> Path:
     """Save PNG atomically via .tmp file + replace() (ADR-02)."""
     target_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = target_path.with_name(f"{target_path.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}.png")
+    tmp_path = target_path.with_name(
+        f"{target_path.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}.png"
+    )
     try:
         image.save(tmp_path, format="PNG")
         tmp_path.replace(target_path)
@@ -201,8 +246,8 @@ class MotionQAInspector:
 
     @staticmethod
     def compute_contrast_ratio(
-        fg_rgb: Tuple[int, int, int],
-        bg_rgb: Tuple[int, int, int],
+        fg_rgb: tuple[int, int, int],
+        bg_rgb: tuple[int, int, int],
     ) -> float:
         """Compute WCAG 2.1 contrast ratio between foreground and background RGB colors."""
         lum1 = _relative_luminance(fg_rgb)
@@ -214,12 +259,12 @@ class MotionQAInspector:
         self,
         bg_hex: str,
         fg_hex: str = "#F1F5F9",
-        accent_hex: Optional[str] = None,
+        accent_hex: str | None = None,
         min_text_ratio: float = 4.5,
         min_accent_ratio: float = 3.0,
-    ) -> Tuple[bool, float, List[MotionQAFinding]]:
+    ) -> tuple[bool, float, list[MotionQAFinding]]:
         """Validate foreground/accent legibility before launching any video render."""
-        findings: List[MotionQAFinding] = []
+        findings: list[MotionQAFinding] = []
         bg_rgb = _hex_to_rgb(bg_hex)
         fg_rgb = _hex_to_rgb(fg_hex)
         text_ratio = self.compute_contrast_ratio(fg_rgb, bg_rgb)
@@ -262,9 +307,9 @@ class MotionQAInspector:
         height: int,
         template: str = "tactical_hud",
         safe_margin_ratio: float = 0.05,
-    ) -> Tuple[bool, List[MotionQAFinding]]:
+    ) -> tuple[bool, list[MotionQAFinding]]:
         """Verify rendered title/subtitle bounds stay inside title-safe area (no edge clipping)."""
-        findings: List[MotionQAFinding] = []
+        findings: list[MotionQAFinding] = []
         probe_img = Image.new("RGB", (max(64, width), max(64, height)))
         draw = ImageDraw.Draw(probe_img)
 
@@ -287,7 +332,12 @@ class MotionQAInspector:
             if not text_val:
                 return
             left, top, right, bottom = draw.textbbox((x, y), text_val, font=font)
-            if left < margin_x or top < margin_y or right > safe_right or bottom > safe_bottom:
+            if (
+                left < margin_x
+                or top < margin_y
+                or right > safe_right
+                or bottom > safe_bottom
+            ):
                 findings.append(
                     MotionQAFinding(
                         code="TEXT_UNSAFE_MARGIN",
@@ -301,7 +351,9 @@ class MotionQAInspector:
 
         _check_box("Title", title[:64], tx, ty, title_font)
         if subtitle:
-            _check_box("Subtitle", subtitle[:96], tx, ty + int(title_size * 1.32), sub_font)
+            _check_box(
+                "Subtitle", subtitle[:96], tx, ty + int(title_size * 1.32), sub_font
+            )
 
         return len(findings) == 0, findings
 
@@ -309,7 +361,7 @@ class MotionQAInspector:
         self,
         video_path: str | Path,
         num_tiles: int = 9,
-    ) -> Tuple[List[Tuple[int, float, np.ndarray]], int]:
+    ) -> tuple[list[tuple[int, float, np.ndarray]], int]:
         """Extract evenly distributed frames plus start/landing risk-window frames."""
         vid_file = Path(video_path)
         if not vid_file.exists():
@@ -325,7 +377,7 @@ class MotionQAInspector:
 
             # Fallback read if container lacks frame count header
             if total_frames <= 0:
-                raw_frames: List[np.ndarray] = []
+                raw_frames: list[np.ndarray] = []
                 while True:
                     ok, frm = cap.read()
                     if not ok:
@@ -335,10 +387,12 @@ class MotionQAInspector:
                 if total_frames == 0:
                     return [], 0
                 indices = self._build_risk_indices(total_frames, num_tiles)
-                return [(idx, idx / fps, raw_frames[idx]) for idx in indices], total_frames
+                return [
+                    (idx, idx / fps, raw_frames[idx]) for idx in indices
+                ], total_frames
 
             indices = self._build_risk_indices(total_frames, num_tiles)
-            sampled: List[Tuple[int, float, np.ndarray]] = []
+            sampled: list[tuple[int, float, np.ndarray]] = []
             for idx in indices:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
                 ok, frame = cap.read()
@@ -349,7 +403,7 @@ class MotionQAInspector:
             cap.release()
 
     @staticmethod
-    def _build_risk_indices(total_frames: int, num_tiles: int) -> List[int]:
+    def _build_risk_indices(total_frames: int, num_tiles: int) -> list[int]:
         """Always include frame 0, frame 1 (early entry), middle beats, and final landing frame."""
         if total_frames <= 1:
             return [0]
@@ -361,7 +415,9 @@ class MotionQAInspector:
         merged = sorted(set(core + lin))
         while len(merged) > num_tiles:
             # Trim interior redundancy while keeping endpoints 0, 1, N-2, N-1
-            interior = [x for x in merged if x not in (0, 1, total_frames - 2, total_frames - 1)]
+            interior = [
+                x for x in merged if x not in (0, 1, total_frames - 2, total_frames - 1)
+            ]
             if not interior:
                 merged = merged[:num_tiles]
                 break
@@ -371,14 +427,16 @@ class MotionQAInspector:
     def generate_contact_sheet(
         self,
         video_path: str | Path,
-        output_png_path: Optional[str | Path] = None,
+        output_png_path: str | Path | None = None,
         num_tiles: int = 9,
         columns: int = 3,
         tile_width: int = 420,
-    ) -> Tuple[Path, List[Tuple[int, float, np.ndarray]], int]:
+    ) -> tuple[Path, list[tuple[int, float, np.ndarray]], int]:
         """Build a labeled NxM contact sheet PNG highlighting frame index and timestamp."""
         vid_file = Path(video_path)
-        sampled, total_frames = self.sample_risk_window_frames(vid_file, num_tiles=num_tiles)
+        sampled, total_frames = self.sample_risk_window_frames(
+            vid_file, num_tiles=num_tiles
+        )
         if not sampled:
             raise RuntimeError(f"Zero decodable frames extracted from {vid_file}")
 
@@ -389,7 +447,7 @@ class MotionQAInspector:
         )
 
         first_h, first_w = sampled[0][2].shape[:2]
-        tile_height = max(120, int(round(tile_width * (first_h / max(1, first_w)))))
+        tile_height = max(120, round(tile_width * (first_h / max(1, first_w))))
         rows = max(1, math.ceil(len(sampled) / columns))
         pad = 12
         header_h = 34
@@ -415,11 +473,22 @@ class MotionQAInspector:
             y = header_h + pad + row * (tile_height + pad)
 
             rgb = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
-            thumb = Image.fromarray(rgb).resize((tile_width, tile_height), Image.Resampling.LANCZOS)
+            thumb = Image.fromarray(rgb).resize(
+                (tile_width, tile_height), Image.Resampling.LANCZOS
+            )
             canvas.paste(thumb, (x, y))
-            draw.rectangle([x, y, x + tile_width - 1, y + tile_height - 1], outline=(56, 189, 248), width=1)
+            draw.rectangle(
+                [x, y, x + tile_width - 1, y + tile_height - 1],
+                outline=(56, 189, 248),
+                width=1,
+            )
             draw.rectangle([x + 6, y + 6, x + 132, y + 26], fill=(15, 23, 42))
-            draw.text((x + 11, y + 9), f"F#{frame_idx:03d} {ts_sec:.2f}s", fill=(56, 189, 248), font=badge_font)
+            draw.text(
+                (x + 11, y + 9),
+                f"F#{frame_idx:03d} {ts_sec:.2f}s",
+                fill=(56, 189, 248),
+                font=badge_font,
+            )
 
         _atomic_save_png(canvas, out_png)
         return out_png, sampled, total_frames
@@ -429,18 +498,18 @@ class MotionQAInspector:
         video_path: str | Path,
         bg_hex: str = "#070D17",
         fg_hex: str = "#F1F5F9",
-        accent_hex: Optional[str] = "#38BDF8",
+        accent_hex: str | None = "#38BDF8",
         personality: str = "cold_war_noir",
-        min_motion_delta: Optional[float] = None,
+        min_motion_delta: float | None = None,
         safe_margin_ratio: float = 0.05,
         generate_sheet: bool = True,
-        contact_sheet_path: Optional[str | Path] = None,
+        contact_sheet_path: str | Path | None = None,
         vision_critique: bool = False,
-        vision_callback: Optional[Callable[[Path], str]] = None,
+        vision_callback: Callable[[Path], str] | None = None,
     ) -> MotionQAReport:
         """Execute full Level-1 deterministic QA + optional Level-2 Gemini Vision critique."""
         vid_file = Path(video_path)
-        findings: List[MotionQAFinding] = []
+        findings: list[MotionQAFinding] = []
 
         palette_ok, contrast_ratio, palette_findings = self.inspect_palette_contrast(
             bg_hex=bg_hex,
@@ -449,7 +518,7 @@ class MotionQAInspector:
         )
         findings.extend(palette_findings)
 
-        sheet_path: Optional[Path] = None
+        sheet_path: Path | None = None
         if generate_sheet:
             sheet_path, sampled, _ = self.generate_contact_sheet(
                 vid_file,
@@ -481,7 +550,7 @@ class MotionQAInspector:
             )
 
         # Inter-frame delta detection across sampled timeline
-        deltas: List[float] = []
+        deltas: list[float] = []
         frozen_pairs = 0
         for i in range(1, len(sampled)):
             prev_f = sampled[i - 1][2].astype(np.float32)
@@ -536,7 +605,9 @@ class MotionQAInspector:
                     gray[:, w - bx :].ravel(),
                 ]
             )
-            high_bright_ratio = float(np.mean(edge_pixels > max(180.0, bg_luma + 140.0)))
+            high_bright_ratio = float(
+                np.mean(edge_pixels > max(180.0, bg_luma + 140.0))
+            )
             if high_bright_ratio > 0.12:
                 safe_margin_ok = False
                 findings.append(
@@ -552,13 +623,15 @@ class MotionQAInspector:
                 )
                 break
 
-        critique_text: Optional[str] = None
+        critique_text: str | None = None
         if vision_critique and sheet_path is not None:
             if vision_callback is not None:
                 try:
                     critique_text = vision_callback(sheet_path)
-                except Exception as exc:
-                    logger.warning("Vision critique callback failed gracefully: %s", exc)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "Vision critique callback failed gracefully: %s", exc
+                    )
             else:
                 critique_text = self._run_gemini_contact_sheet_critique(sheet_path)
 
@@ -583,7 +656,7 @@ class MotionQAInspector:
         )
 
     @staticmethod
-    def _run_gemini_contact_sheet_critique(sheet_path: Path) -> Optional[str]:
+    def _run_gemini_contact_sheet_critique(sheet_path: Path) -> str | None:
         """Optional Level-2 Deliver-and-Verify critique on contact sheet via Gemini Vision."""
         api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
         if not api_key:
@@ -594,19 +667,22 @@ class MotionQAInspector:
 
             client = genai.Client(api_key=api_key)
             img_bytes = sheet_path.read_bytes()
+            contents: list[Any] = [
+                types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
+                (
+                    "Inspect this 3x3 motion graphics contact sheet. List any typography clipping, "
+                    "low contrast, alignment drift, or frozen progression in max 3 short bullet points."
+                ),
+            ]
             resp = client.models.generate_content(
                 model="gemini-2.5-flash",
-                contents=[
-                    types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
-                    (
-                        "Inspect this 3x3 motion graphics contact sheet. List any typography clipping, "
-                        "low contrast, alignment drift, or frozen progression in max 3 short bullet points."
-                    ),
-                ],
+                contents=contents,
             )
             return (resp.text or "").strip() or None
-        except Exception as exc:
-            logger.warning("Optional Gemini Vision contact-sheet critique skipped: %s", exc)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "Optional Gemini Vision contact-sheet critique skipped: %s", exc
+            )
             return None
 
     @staticmethod
@@ -614,7 +690,7 @@ class MotionQAInspector:
         box: OverlayPlacement,
         canvas_width: int = 1920,
         canvas_height: int = 1080,
-    ) -> Tuple[float, float, float, float]:
+    ) -> tuple[float, float, float, float]:
         """Normalize normalized [0..1] or pixel coordinates to [0..1] fractions."""
         is_norm = (
             abs(box.x) <= 1.5
@@ -630,8 +706,8 @@ class MotionQAInspector:
 
     def audit_overlay_overlaps(
         self,
-        placements: List[OverlayPlacement],
-        total_duration_sec: Optional[float] = None,
+        placements: list[OverlayPlacement],
+        total_duration_sec: float | None = None,
         step_sec: float = 0.5,
         canvas_width: int = 1920,
         canvas_height: int = 1080,
@@ -646,21 +722,33 @@ class MotionQAInspector:
 
         step = max(0.1, float(step_sec))
         max_end = max((float(p.end_sec) for p in placements), default=0.0)
-        horizon = max(step, float(total_duration_sec) if total_duration_sec is not None else max_end)
+        horizon = max(
+            step,
+            float(total_duration_sec) if total_duration_sec is not None else max_end,
+        )
 
-        collisions: List[Dict[str, Any]] = []
-        bounds_violations: List[Dict[str, Any]] = []
+        collisions: list[dict[str, Any]] = []
+        bounds_violations: list[dict[str, Any]] = []
         seen_bounds: set[str] = set()
-        seen_safe_zones: set[Tuple[str, str]] = set()
-        seen_pairs: set[Tuple[str, str]] = set()
+        seen_safe_zones: set[tuple[str, str]] = set()
+        seen_pairs: set[tuple[str, str]] = set()
         blocked_rects = PLATFORM_SAFE_ZONES[profile_key]["blocked_rects"]
 
         # Check static bounds and vertical platform UI safe-zones on every placement
-        norm_boxes: Dict[str, Tuple[float, float, float, float]] = {}
+        norm_boxes: dict[str, tuple[float, float, float, float]] = {}
         for p in placements:
-            nx, ny, nw, nh = self._normalize_box(p, canvas_width=canvas_width, canvas_height=canvas_height)
+            nx, ny, nw, nh = self._normalize_box(
+                p, canvas_width=canvas_width, canvas_height=canvas_height
+            )
             norm_boxes[p.overlay_id] = (nx, ny, nw, nh)
-            if nx < -1e-4 or ny < -1e-4 or (nx + nw) > 1.0 + 1e-4 or (ny + nh) > 1.0 + 1e-4 or nw <= 0 or nh <= 0:
+            if (  # noqa: SIM102
+                nx < -1e-4
+                or ny < -1e-4
+                or (nx + nw) > 1.0 + 1e-4
+                or (ny + nh) > 1.0 + 1e-4
+                or nw <= 0
+                or nh <= 0
+            ):
                 if p.overlay_id not in seen_bounds:
                     seen_bounds.add(p.overlay_id)
                     bounds_violations.append(
@@ -707,7 +795,11 @@ class MotionQAInspector:
         t = 0.0
         while t <= horizon + 1e-6:
             samples_checked += 1
-            active = [p for p in placements if float(p.start_sec) <= t <= float(p.end_sec) + 1e-6]
+            active = [
+                p
+                for p in placements
+                if float(p.start_sec) <= t <= float(p.end_sec) + 1e-6
+            ]
             for i in range(len(active)):
                 a = active[i]
                 ax, ay, aw, ah = norm_boxes[a.overlay_id]

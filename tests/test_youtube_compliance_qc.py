@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for DarkFactory YouTube Compliance & Safety QC Engine."""
-import json
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+
 import pytest
 
 # ADR-01: Windows UTF-8 stdout/stderr
@@ -16,7 +15,11 @@ SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from youtube_compliance_qc import BBC_PBS_DISCLAIMER, ComplianceStatus, YouTubeComplianceQC
+from youtube_compliance_qc import (
+    BBC_PBS_DISCLAIMER,
+    ComplianceStatus,
+    YouTubeComplianceQC,
+)
 from youtube_publisher import YouTubePublisher
 
 
@@ -26,7 +29,7 @@ def test_clean_metadata_audit():
     desc = "A detailed historical documentary about Stanislav Petrov and the Oko satellite network."
     tags = ["history", "soviet", "cold war", "documentary"]
 
-    rem_title, rem_desc, issues, has_crit = qc.audit_metadata(title, desc, tags)
+    _rem_title, rem_desc, _issues, has_crit = qc.audit_metadata(title, desc, tags)
 
     assert not has_crit
     assert BBC_PBS_DISCLAIMER in rem_desc
@@ -53,7 +56,7 @@ def test_strict_blocker_detection():
     title = "Classified Secrets: How to build a bomb with nuclear physics"
     desc = "Technical assembly."
 
-    rem_title, rem_desc, issues, has_crit = qc.audit_metadata(title, desc, [])
+    _rem_title, _rem_desc, issues, has_crit = qc.audit_metadata(title, desc, [])
     assert has_crit is True
     assert any(i.severity == "CRITICAL" for i in issues)
 
@@ -67,7 +70,7 @@ def test_tag_stuffing_removal():
         "Closing historical note."
     )
 
-    rem_title, rem_desc, issues, has_crit = qc.audit_metadata(title, desc, [])
+    _rem_title, rem_desc, issues, _has_crit = qc.audit_metadata(title, desc, [])
     assert "cold war, nuclear, russia" not in rem_desc
     assert any("Tag-stuffing" in i.message for i in issues)
 

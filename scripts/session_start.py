@@ -38,7 +38,7 @@ def check_dashboard_status(host: str = "127.0.0.1", port: int = 8502) -> str:
     try:
         with socket.create_connection((host, port), timeout=0.8):
             return "🟢 Online (http://localhost:8502)"
-    except Exception:
+    except Exception:  # noqa: BLE001
         return "⚪ Offline (iniciar via run_dashboard.bat)"
 
 
@@ -60,7 +60,7 @@ def count_directories(directory: str) -> int:
         return 0
     try:
         return len([d for d in os.listdir(directory) if os.path.isdir(os.path.join(directory, d))])
-    except Exception:
+    except Exception:  # noqa: BLE001
         return 0
 
 
@@ -72,7 +72,7 @@ def read_state_summary() -> str:
         with open(STATE_FILE, "r", encoding="utf-8") as f:
             lines = f.readlines()
         return "".join(lines[:15]).strip()
-    except Exception:
+    except Exception:  # noqa: BLE001
         return "Error reading state.md."
 
 
@@ -81,7 +81,7 @@ def main() -> None:
         raw_input = sys.stdin.read()
         if raw_input.strip():
             _payload = json.loads(raw_input)
-    except (json.JSONDecodeError, Exception):
+    except (json.JSONDecodeError, Exception):  # noqa: BLE001, S110
         pass
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M")

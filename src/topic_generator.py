@@ -17,15 +17,15 @@ import logging
 import random
 import re
 import sys
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr reconfiguration
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("TopicGenerator")
@@ -70,16 +70,16 @@ class TopicBlueprint:
     edsa_compliant: bool
     viral_hook: str
     logline: str
-    nolan_threads: Dict[str, str]
-    key_entities: List[str]
+    nolan_threads: dict[str, str]
+    key_entities: list[str]
     retention_factor: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 # Canonical Database of 15-30 min High-Impact Historical Documentaries
-CANONICAL_TOPICS: List[Dict[str, Any]] = [
+CANONICAL_TOPICS: list[dict[str, Any]] = [
     # ── CATEGORY 1: Crises Desclassificadas & Quase-Apocalipse (Nuclear Near-Misses) ──
     {
         "topic_id": "soviet_false_alarm_1983",
@@ -415,11 +415,11 @@ CANONICAL_TOPICS: List[Dict[str, Any]] = [
 class TopicGeneratorEngine:
     """Core Engine for Autonomous Topic Selection, Filtering, and Compliance Validation."""
 
-    def __init__(self, topics: Optional[List[Dict[str, Any]]] = None):
+    def __init__(self, topics: list[dict[str, Any]] | None = None):
         self._topics_data = topics or CANONICAL_TOPICS
         self._blueprints = [self._dict_to_blueprint(d) for d in self._topics_data]
 
-    def _dict_to_blueprint(self, d: Dict[str, Any]) -> TopicBlueprint:
+    def _dict_to_blueprint(self, d: dict[str, Any]) -> TopicBlueprint:
         return TopicBlueprint(
             topic_id=d["topic_id"],
             title=d["title"],
@@ -437,24 +437,24 @@ class TopicGeneratorEngine:
             retention_factor=d.get("retention_factor", "")
         )
 
-    def get_all_topics(self) -> List[TopicBlueprint]:
+    def get_all_topics(self) -> list[TopicBlueprint]:
         """Returns all canonical documentary topics."""
         return list(self._blueprints)
 
-    def get_topics_by_category(self, category: str) -> List[TopicBlueprint]:
+    def get_topics_by_category(self, category: str) -> list[TopicBlueprint]:
         """Filters topics by category slug."""
         if category in ("all", "*", ""):
             return self.get_all_topics()
         return [t for t in self._blueprints if t.category.lower() == category.lower()]
 
-    def get_random_topic(self, category: Optional[str] = None) -> TopicBlueprint:
+    def get_random_topic(self, category: str | None = None) -> TopicBlueprint:
         """Picks a random compliant topic, optionally filtered by category."""
         pool = self.get_topics_by_category(category) if category else self._blueprints
         if not pool:
             pool = self._blueprints
         return random.choice(pool)
 
-    def get_batch(self, count: int = 6, category: Optional[str] = None) -> List[TopicBlueprint]:
+    def get_batch(self, count: int = 6, category: str | None = None) -> list[TopicBlueprint]:
         """Returns a diverse batch of recommended topics."""
         pool = self.get_topics_by_category(category) if category else list(self._blueprints)
         if not pool:
@@ -462,9 +462,9 @@ class TopicGeneratorEngine:
         count = min(count, len(pool))
         return random.sample(pool, count)
 
-    def get_categories(self) -> List[Dict[str, Any]]:
+    def get_categories(self) -> list[dict[str, Any]]:
         """Returns list of distinct categories with count and label."""
-        cats: Dict[str, Dict[str, Any]] = {}
+        cats: dict[str, dict[str, Any]] = {}
         for b in self._blueprints:
             if b.category not in cats:
                 cats[b.category] = {
@@ -475,7 +475,7 @@ class TopicGeneratorEngine:
             cats[b.category]["count"] += 1
         return list(cats.values())
 
-    def validate_topic_compliance(self, topic_text: str) -> Dict[str, Any]:
+    def validate_topic_compliance(self, topic_text: str) -> dict[str, Any]:
         """Audits custom topic text against YouTube Advertiser-Friendly Guidelines (EDSA)."""
         text_lower = topic_text.lower()
         flagged_words = []

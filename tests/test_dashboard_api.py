@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -9,8 +10,8 @@ DARKFACTORY_ROOT = Path(__file__).resolve().parent.parent
 if str(DARKFACTORY_ROOT) not in sys.path:
     sys.path.insert(0, str(DARKFACTORY_ROOT))
 
+from src.dashboard import readers, runner
 from src.dashboard.app import app
-from src.dashboard import readers, runner, schemas
 
 
 @pytest.fixture

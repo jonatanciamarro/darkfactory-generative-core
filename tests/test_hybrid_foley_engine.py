@@ -10,15 +10,9 @@ Tests:
 
 from __future__ import annotations
 
-import os
-import shutil
-import tempfile
-import wave
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
 
 from src.video.foley_contracts import (
     AcousticSpace,

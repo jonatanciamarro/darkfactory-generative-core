@@ -16,12 +16,16 @@ import sys
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import cv2
 import numpy as np
 
-from src.video.ffmpeg_processor import get_ffmpeg_binary, probe_audio_duration, probe_video
+from src.video.ffmpeg_processor import (
+    get_ffmpeg_binary,
+    probe_audio_duration,
+    probe_video,
+)
 from src.video.hyperframes_engine import HyperFramesMotionEngine
 from src.video.kinetic_captions import KineticCaptionEngine
 from src.video.motion_qa import PLATFORM_SAFE_ZONES
@@ -29,9 +33,9 @@ from src.video.voice_aligner import VoiceAligner
 
 if sys.platform.startswith("win"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("darkfactory.video.shorts_repurposer")
@@ -44,7 +48,7 @@ def _slugify(text: str) -> str:
     return re.sub(r"[^a-zA-Z0-9]+", "_", (text or "").strip().lower()).strip("_")[:64] or "short_clip"
 
 
-def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
+def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}")
     try:
@@ -64,11 +68,11 @@ class ShortsRepurposeResult:
     title: str
     style: str
     safe_zone_profile: str
-    short_video_path: Optional[str] = None
-    ass_path: Optional[str] = None
-    clean_broll_path: Optional[str] = None
+    short_video_path: str | None = None
+    ass_path: str | None = None
+    clean_broll_path: str | None = None
     clean_broll_muted: bool = True
-    manifest_path: Optional[str] = None
+    manifest_path: str | None = None
     width: int = 1080
     height: int = 1920
     duration_sec: float = 0.0
@@ -76,17 +80,17 @@ class ShortsRepurposeResult:
     window_end_sec: float = 0.0
     salient_center_x: float = 0.5
     safe_zone_passed: bool = False
-    overlap_audit: Dict[str, Any] = field(default_factory=dict)
-    error: Optional[str] = None
+    overlap_audit: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 class ShortsRepurposerEngine:
     """Repurposes 16:9 episodes or generates vertical 9:16 Shorts + clean muted B-roll."""
 
-    def __init__(self, output_dir: Optional[str | Path] = None):
+    def __init__(self, output_dir: str | Path | None = None):
         self.output_dir = Path(output_dir) if output_dir else DEFAULT_SHORTS_DIR
         self.caption_engine = KineticCaptionEngine()
 
@@ -112,7 +116,7 @@ class ShortsRepurposerEngine:
 
             s0 = max(0.0, min(start_sec, max(0.0, total_dur - 0.5)))
             s1 = min(total_dur, s0 + max(0.5, window_sec))
-            xs: List[float] = []
+            xs: list[float] = []
             for idx in range(max(2, samples)):
                 t = s0 + (s1 - s0) * (idx / max(1, samples - 1))
                 cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
@@ -138,11 +142,11 @@ class ShortsRepurposerEngine:
 
     @staticmethod
     def select_peak_window(
-        word_timings: List[Dict[str, Any]],
-        word_triggers: List[Dict[str, Any]],
+        word_timings: list[dict[str, Any]],
+        word_triggers: list[dict[str, Any]],
         total_duration_sec: float,
         target_duration_sec: float = 25.0,
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """Select highest trigger/narrative density sub-window within a master video."""
         dur = max(0.5, float(total_duration_sec))
         win = min(dur, max(2.0, float(target_duration_sec)))
@@ -183,28 +187,28 @@ class ShortsRepurposerEngine:
         target_w: int,
         target_h: int,
         strip_audio: bool,
-        audio_override: Optional[Path] = None,
-    ) -> Tuple[bool, Optional[str]]:
+        audio_override: Path | None = None,
+    ) -> tuple[bool, str | None]:
         """Crop source frame around salient center_x and scale to exact 9:16 MP4."""
         props = probe_video(source_video)
         src_w, src_h = max(2, props.width), max(2, props.height)
         target_ratio = target_w / max(1, target_h)
         crop_h = src_h
-        crop_w = int(round(crop_h * target_ratio))
+        crop_w = round(crop_h * target_ratio)
         if crop_w > src_w:
             crop_w = src_w
-            crop_h = max(2, int(round(crop_w / target_ratio)))
+            crop_h = max(2, round(crop_w / target_ratio))
 
         # Make crop dimensions even for yuv420p
         crop_w = max(2, crop_w - (crop_w % 2))
         crop_h = max(2, crop_h - (crop_h % 2))
         max_x = max(0, src_w - crop_w)
-        cx_px = int(round(center_x_norm * src_w))
+        cx_px = round(center_x_norm * src_w)
         crop_x = max(0, min(max_x, cx_px - crop_w // 2))
         crop_y = max(0, (src_h - crop_h) // 2)
 
         vf = f"crop={crop_w}:{crop_h}:{crop_x}:{crop_y},scale={int(target_w)}:{int(target_h)}:flags=lanczos"
-        cmd: List[str] = [
+        cmd: list[str] = [
             get_ffmpeg_binary(),
             "-y",
             "-v",
@@ -259,7 +263,7 @@ class ShortsRepurposerEngine:
         )
 
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # noqa: PLW1510
                 cmd,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
@@ -276,17 +280,17 @@ class ShortsRepurposerEngine:
         self,
         title: str,
         script: str = "",
-        source_video_path: Optional[str | Path] = None,
-        audio_path: Optional[str | Path] = None,
-        output_dir: Optional[str | Path] = None,
+        source_video_path: str | Path | None = None,
+        audio_path: str | Path | None = None,
+        output_dir: str | Path | None = None,
         style: str = "editorial_karaoke",
         safe_zone_profile: str = "youtube_shorts",
         target_duration_sec: float = 15.0,
         width: int = 1080,
         height: int = 1920,
         fps: int = 24,
-        word_timings: Optional[List[Dict[str, Any]]] = None,
-        word_triggers: Optional[List[Dict[str, Any]]] = None,
+        word_timings: list[dict[str, Any]] | None = None,
+        word_triggers: list[dict[str, Any]] | None = None,
         export_clean_broll: bool = True,
     ) -> ShortsRepurposeResult:
         """Produce a 9:16 kinetic-captioned Short plus optional clean (-an) vertical B-roll."""
@@ -332,8 +336,8 @@ class ShortsRepurposerEngine:
         else:
             master_dur = max(2.0, float(target_duration_sec))
 
-        resolved_timings: List[Dict[str, Any]] = list(word_timings or [])
-        resolved_triggers: List[Dict[str, Any]] = list(word_triggers or [])
+        resolved_timings: list[dict[str, Any]] = list(word_timings or [])
+        resolved_triggers: list[dict[str, Any]] = list(word_triggers or [])
         if not resolved_timings:
             if audio_file is not None and script.strip():
                 aligned = VoiceAligner().align_transcript(
@@ -358,7 +362,7 @@ class ShortsRepurposerEngine:
         win_dur = max(0.5, round(win_end - win_start, 3))
 
         # Shift word timings to window-relative clock [0 .. win_dur]
-        shifted_timings: List[Dict[str, Any]] = []
+        shifted_timings: list[dict[str, Any]] = []
         for wt in resolved_timings:
             ws = float(wt.get("start_sec", 0.0))
             we = float(wt.get("end_sec", ws + 0.2))
@@ -373,7 +377,7 @@ class ShortsRepurposerEngine:
         if not shifted_timings:
             shifted_timings = self.caption_engine.timings_from_script(script or title, total_duration_sec=win_dur)
 
-        clean_broll_path: Optional[Path] = None
+        clean_broll_path: Path | None = None
         base_vertical_path = out_root / f"{slug}_vertical_base.mp4"
         salient_x = 0.5
 
@@ -450,10 +454,10 @@ class ShortsRepurposerEngine:
                 clean_broll_path = comp.output_video_path
 
         # Extract trimmed audio slice synced to [win_start .. win_end] so social Short keeps speech/SFX
-        trimmed_audio_tmp: Optional[Path] = None
-        effective_audio: Optional[Path] = audio_file
+        trimmed_audio_tmp: Path | None = None
+        effective_audio: Path | None = audio_file
         try:
-            audio_extract_src: Optional[Path] = None
+            audio_extract_src: Path | None = None
             if audio_file is not None and win_start > 0.01:
                 audio_extract_src = audio_file
             elif audio_file is None and src_video is not None and probe_video(src_video).has_audio:
@@ -481,7 +485,7 @@ class ShortsRepurposerEngine:
                     trimmed_audio_tmp.as_posix(),
                 ]
                 try:
-                    aproc = subprocess.run(extract_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+                    aproc = subprocess.run(extract_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)  # noqa: PLW1510
                     if aproc.returncode == 0 and trimmed_audio_tmp.is_file() and trimmed_audio_tmp.stat().st_size > 0:
                         effective_audio = trimmed_audio_tmp
                 except (subprocess.SubprocessError, OSError) as exc:

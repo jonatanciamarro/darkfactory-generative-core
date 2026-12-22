@@ -6,6 +6,7 @@ Processes raw CosyVoice 3 (or fallback) audio files:
 2. Applies broadcast-grade documentary mastering (EQ, compression, -14 LUFS loudness).
 3. Generates synchronized .srt and .ass subtitles.
 """
+
 import json
 import logging
 import shutil
@@ -15,11 +16,13 @@ from pathlib import Path
 
 # Force UTF-8 on Windows
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("CosyVoiceMaster")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -41,14 +44,21 @@ def get_ffmpeg_binary() -> str:
 
     try:
         import imageio_ffmpeg
+
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
     # Common Windows fallback paths
     project_root = Path(__file__).resolve().parent.parent
     candidates = [
-        project_root / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
+        project_root
+        / "venv"
+        / "Lib"
+        / "site-packages"
+        / "imageio_ffmpeg"
+        / "binaries"
+        / "ffmpeg-win-x86_64-v9.0.2.exe",
         Path(r"C:\ffmpeg\bin\ffmpeg.exe"),
         Path(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"),
     ]
@@ -56,18 +66,23 @@ def get_ffmpeg_binary() -> str:
         if c.is_file():
             return str(c)
 
-    raise FileNotFoundError("FFmpeg executable not found. Please install ffmpeg or imageio-ffmpeg.")
+    raise FileNotFoundError(
+        "FFmpeg executable not found. Please install ffmpeg or imageio-ffmpeg."
+    )
 
 
 def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
     """Probe audio duration in seconds using ffmpeg."""
-    cmd = [
-        ffmpeg_bin,
-        "-i", str(file_path),
-        "-f", "null",
-        "-"
-    ]
-    res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+    cmd = [ffmpeg_bin, "-i", str(file_path), "-f", "null", "-"]
+    res = subprocess.run(
+        cmd,
+        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     # Parse duration from ffmpeg output: Duration: 00:00:13.45
     for line in res.stderr.splitlines():
         if "Duration:" in line:
@@ -75,7 +90,7 @@ def get_audio_duration(ffmpeg_bin: str, file_path: Path) -> float:
                 part = line.split("Duration:")[1].split(",")[0].strip()
                 h, m, s = part.split(":")
                 return float(h) * 3600 + float(m) * 60 + float(s)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 break
     return 0.0
 
@@ -84,13 +99,24 @@ def check_is_already_normalized(ffmpeg_bin: str, input_audio: Path) -> bool:
     """Checks if input audio is already normalized to -14 LUFS (EBU R128) to avoid cascade degradation."""
     cmd = [
         ffmpeg_bin,
-        "-i", str(input_audio),
-        "-af", "ebur128=framelog=verbose",
-        "-f", "null",
-        "-"
+        "-i",
+        str(input_audio),
+        "-af",
+        "ebur128=framelog=verbose",
+        "-f",
+        "null",
+        "-",
     ]
     try:
-        res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+        res = subprocess.run(
+            cmd,
+            stderr=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
         for line in res.stderr.splitlines():
             if "Integrated loudness:" in line and "I:" in line:
                 try:
@@ -98,14 +124,16 @@ def check_is_already_normalized(ffmpeg_bin: str, input_audio: Path) -> bool:
                     val = float(part)
                     if -15.5 <= val <= -12.5:
                         return True
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     return False
 
 
-def apply_broadcast_mastering(ffmpeg_bin: str, input_audio: Path, output_audio: Path) -> bool:
+def apply_broadcast_mastering(
+    ffmpeg_bin: str, input_audio: Path, output_audio: Path
+) -> bool:
     """Applies Natural Documentary Baritone mastering:
     - rubberband pitch=0.94: lowers pitch by exactly 1 semitone (-100 cents), 100% natural timbre
     - rubberband tempo=0.98: subtle documentary pacing without sluggishness
@@ -124,20 +152,35 @@ def apply_broadcast_mastering(ffmpeg_bin: str, input_audio: Path, output_audio: 
         "loudnorm=I=-14:TP=-1.0:LRA=7"
     )
 
-    cmd = [
+    cmd_with_optional = [
         ffmpeg_bin,
         "-y",
-        "-i", str(input_audio),
-        "-af", filter_chain,
-        "-c:a", "libmp3lame" if output_audio.suffix.lower() == ".mp3" else "pcm_s16le",
-        "-b:a", "320k" if output_audio.suffix.lower() == ".mp3" else None,
-        "-ar", "44100",
-        str(output_audio)
+        "-i",
+        str(input_audio),
+        "-af",
+        filter_chain,
+        "-c:a",
+        "libmp3lame" if output_audio.suffix.lower() == ".mp3" else "pcm_s16le",
+        "-b:a",
+        "320k" if output_audio.suffix.lower() == ".mp3" else None,
+        "-ar",
+        "44100",
+        str(output_audio),
     ]
-    cmd = [c for c in cmd if c is not None]
+    cmd = [c for c in cmd_with_optional if c is not None]
 
-    logger.info(f"Mastering (Natural 1-Semitone Baritone): {input_audio.name} -> {output_audio.name}")
-    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    logger.info(
+        f"Mastering (Natural 1-Semitone Baritone): {input_audio.name} -> {output_audio.name}"
+    )
+    res = subprocess.run(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if res.returncode != 0:
         logger.error(f"FFmpeg mastering failed: {res.stderr}")
         return False
@@ -153,7 +196,9 @@ def format_srt_time(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
 
 
-def generate_synchronized_subtitles(scenes_data: list[dict], durations: list[float], output_srt: Path) -> str:
+def generate_synchronized_subtitles(
+    scenes_data: list[dict], durations: list[float], output_srt: Path
+) -> str:
     """Generate professional documentary SRT subtitles split cleanly by semantic pauses."""
     srt_entries = []
     current_time = 0.0
@@ -248,19 +293,42 @@ def main() -> None:
                 break
 
         if not chosen_input:
-            logger.error(f"Missing audio file for scene {s_id}. Checked: {[str(x) for x in raw_candidates]}")
-            raise RuntimeError(f"Missing audio file for scene {s_id}. Halting to prevent subtitle drift.")
+            logger.error(
+                f"Missing audio file for scene {s_id}. Checked: {[str(x) for x in raw_candidates]}"
+            )
+            raise RuntimeError(
+                f"Missing audio file for scene {s_id}. Halting to prevent subtitle drift."
+            )
 
         mastered_out = MASTERED_AUDIO_DIR / f"scene_{s_id}_mastered.mp3"
         if check_is_already_normalized(ffmpeg_bin, chosen_input):
-            logger.info(f"Input {chosen_input.name} is already normalized to -14 LUFS. Avoiding cascade mastering.")
+            logger.info(
+                f"Input {chosen_input.name} is already normalized to -14 LUFS. Avoiding cascade mastering."
+            )
             if chosen_input.suffix.lower() == ".mp3":
                 shutil.copy2(chosen_input, mastered_out)
                 success = True
             else:
-                cmd = [ffmpeg_bin, "-y", "-i", str(chosen_input), "-c:a", "libmp3lame", "-b:a", "320k", "-ar", "44100", str(mastered_out)]
-                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                success = (res.returncode == 0)
+                cmd = [
+                    ffmpeg_bin,
+                    "-y",
+                    "-i",
+                    str(chosen_input),
+                    "-c:a",
+                    "libmp3lame",
+                    "-b:a",
+                    "320k",
+                    "-ar",
+                    "44100",
+                    str(mastered_out),
+                ]
+                res = subprocess.run(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+                success = res.returncode == 0
         else:
             success = apply_broadcast_mastering(ffmpeg_bin, chosen_input, mastered_out)
         if success:
@@ -268,12 +336,16 @@ def main() -> None:
             mastered_files.append(mastered_out)
             durations.append(dur)
             processed_scenes.append(scene)
-            logger.info(f"Scene {s_id}: Duration = {dur:.2f}s | Saved: {mastered_out.name}")
+            logger.info(
+                f"Scene {s_id}: Duration = {dur:.2f}s | Saved: {mastered_out.name}"
+            )
         else:
             raise RuntimeError(f"Failed to master audio for scene {s_id}.")
 
     if not mastered_files:
-        logger.error("No audio files could be mastered. Please provide raw audio files or run generate_pilot_audio.py.")
+        logger.error(
+            "No audio files could be mastered. Please provide raw audio files or run generate_pilot_audio.py."
+        )
         sys.exit(1)
 
     # Concatenate all mastered scenes into full pilot audio
@@ -285,21 +357,39 @@ def main() -> None:
     concat_cmd = [
         ffmpeg_bin,
         "-y",
-        "-f", "concat",
-        "-safe", "0",
-        "-i", str(concat_list_file),
-        "-c", "copy",
-        str(full_mastered)
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        str(concat_list_file),
+        "-c",
+        "copy",
+        str(full_mastered),
     ]
-    res = subprocess.run(concat_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
-    if res.returncode != 0:
-        logger.error(f"FFmpeg audio concat failed (code {res.returncode}): {res.stderr}")
-        raise RuntimeError(f"FFmpeg audio concat failed (code {res.returncode}): {res.stderr}")
+    concat_res = subprocess.run(
+        concat_cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if concat_res.returncode != 0:
+        logger.error(
+            f"FFmpeg audio concat failed (code {concat_res.returncode}): {concat_res.stderr}"
+        )
+        raise RuntimeError(
+            f"FFmpeg audio concat failed (code {concat_res.returncode}): {concat_res.stderr}"
+        )
     logger.info(f"Combined full mastered audio: {full_mastered.name}")
 
     # Generate calibrated SRT subtitles
     output_srt = SUBS_DIR / "pilot_intro_mastered.srt"
-    srt_content = generate_synchronized_subtitles(processed_scenes, durations, output_srt)
+    srt_content = generate_synchronized_subtitles(
+        processed_scenes, durations, output_srt
+    )
     logger.info(f"Synchronized subtitles saved to: {output_srt}")
     print("\n--- Calibrated Subtitles ---")
     print(srt_content.strip())

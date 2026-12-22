@@ -41,7 +41,7 @@ def main() -> None:
             print(json.dumps({}))
             return
         payload = json.loads(raw_input)
-    except Exception:
+    except Exception:  # noqa: BLE001
         print(json.dumps({}))
         return
 

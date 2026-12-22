@@ -12,21 +12,18 @@ inspired by Felipe Borges (Felpborges/claude-video) and Cinetic:
 6. Audio SFX synchronization from the 1,220 SFX library (whoosh, stamp slam, radar).
 7. Automatic mirroring to data/broll/ for seamless master video assembly.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import logging
-import math
-import os
 import re
 import shutil
 import subprocess
 import sys
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -35,9 +32,9 @@ from PIL import Image, ImageDraw, ImageFont
 # Force UTF-8 on Windows consoles (ADR-01)
 if hasattr(sys.stdout, "reconfigure"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001, S110
         pass
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -55,7 +52,7 @@ DEFAULT_MOTION_DIR = DATA_DIR / "final" / "motion_overlays"
 SFX_DIR = DATA_DIR / "sfx"
 
 # Canonic inkStage Netflix/BBC Investigative Documentary Palette
-INK_STAGE_PALETTE: Dict[str, str] = {
+INK_STAGE_PALETTE: dict[str, str] = {
     "bg_ink": "#0D0B0A",
     "card_bg": "#141211",
     "border_dark": "#262220",
@@ -70,7 +67,7 @@ INK_STAGE_PALETTE: Dict[str, str] = {
 }
 
 
-def hex_to_bgr(hex_str: str) -> Tuple[int, int, int]:
+def hex_to_bgr(hex_str: str) -> tuple[int, int, int]:
     """Convert hex color (#RRGGBB) to BGR tuple for OpenCV."""
     h = hex_str.lstrip("#")
     if len(h) == 8:  # Handle RGBA hex
@@ -81,7 +78,7 @@ def hex_to_bgr(hex_str: str) -> Tuple[int, int, int]:
     return (b, g, r)
 
 
-def hex_to_rgb(hex_str: str) -> Tuple[int, int, int]:
+def hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
     """Convert hex color (#RRGGBB) to RGB tuple for Pillow."""
     h = hex_str.lstrip("#")
     if len(h) == 8:
@@ -110,21 +107,40 @@ class CineticSceneConfig:
     stamp_text: str = "TOP SECRET // DECLASSIFIED"
     telemetry: str = "SERPUKHOV-15 // 55°45'N 37°37'E"
     duration_sec: float = 6.0
-    base_image: Optional[Path] = None
+    base_image: Path | None = None
     visual_style: str = "INVESTIGATIVE_KEN_BURNS"
     timecode: str = "00:15:23 MSK"
     dossier_code: str = "SOVIET-ARCHIVE-83"
 
 
 KEYWORD_PRIORITY = [
-    "MISSILE", "MISSILES", "NUCLEAR", "WARHEADS", "ALARM", "DETECTION",
-    "ATTACK", "SERPUKHOV-15", "SOVIET", "OKO", "SATELLITE", "PETROV",
-    "COUNTDOWN", "BUNKER", "RED", "GLITCH", "FALSE", "CRITICAL",
-    "RETALIATION", "LAUNCH", "CLASSIFIED", "CONFIDENTIAL", "ORDER"
+    "MISSILE",
+    "MISSILES",
+    "NUCLEAR",
+    "WARHEADS",
+    "ALARM",
+    "DETECTION",
+    "ATTACK",
+    "SERPUKHOV-15",
+    "SOVIET",
+    "OKO",
+    "SATELLITE",
+    "PETROV",
+    "COUNTDOWN",
+    "BUNKER",
+    "RED",
+    "GLITCH",
+    "FALSE",
+    "CRITICAL",
+    "RETALIATION",
+    "LAUNCH",
+    "CLASSIFIED",
+    "CONFIDENTIAL",
+    "ORDER",
 ]
 
 
-def extract_kinetic_statement(text: str, scene_id: int = 1) -> Tuple[str, str]:
+def extract_kinetic_statement(text: str, scene_id: int = 1) -> tuple[str, str]:
     """Extract a punchy 2-6 word kinetic statement and operative keyword for red highlight."""
     clean_text = text.replace("...", " ").replace("—", " ").replace("-", " ")
     clean_text = re.sub(r"[^\w\s]", "", clean_text).upper()
@@ -150,7 +166,7 @@ def extract_kinetic_statement(text: str, scene_id: int = 1) -> Tuple[str, str]:
         end = min(len(words), idx + 3)
         headline = " ".join(words[start:end])
     else:
-        headline = " ".join(words[:min(5, len(words))])
+        headline = " ".join(words[: min(5, len(words))])
 
     if not headline:
         headline = f"CRITICAL EVENT SCENE {scene_id}"
@@ -164,9 +180,9 @@ class CineticEpisodeMotionEngine:
 
     def __init__(
         self,
-        broll_dir: Optional[Path | str] = None,
-        output_dir: Optional[Path | str] = None,
-        sfx_dir: Optional[Path | str] = None,
+        broll_dir: Path | str | None = None,
+        output_dir: Path | str | None = None,
+        sfx_dir: Path | str | None = None,
         width: int = 1920,
         height: int = 1080,
         fps: int = 30,
@@ -175,25 +191,27 @@ class CineticEpisodeMotionEngine:
         self.height = height
         self.fps = fps
         self.broll_dir = Path(broll_dir).resolve() if broll_dir else BROLL_DIR.resolve()
-        self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_MOTION_DIR.resolve()
+        self.output_dir = (
+            Path(output_dir).resolve() if output_dir else DEFAULT_MOTION_DIR.resolve()
+        )
         self.sfx_dir = Path(sfx_dir).resolve() if sfx_dir else SFX_DIR.resolve()
 
         self.broll_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.sfx_manifest: Dict[str, List[str]] = self._load_sfx_manifest()
+        self.sfx_manifest: dict[str, list[str]] = self._load_sfx_manifest()
 
-    def _load_sfx_manifest(self) -> Dict[str, List[str]]:
+    def _load_sfx_manifest(self) -> dict[str, list[str]]:
         """Loads sfx_manifest.json from SFX directory if available."""
         manifest_file = self.sfx_dir / "sfx_manifest.json"
         if manifest_file.is_file():
             try:
                 with open(manifest_file, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not read SFX manifest: {e}")
         return {}
 
-    def _get_sfx_path(self, category: str) -> Optional[Path]:
+    def _get_sfx_path(self, category: str) -> Path | None:
         """Resolves a sound effect file from manifest or directly on disk."""
         files = self.sfx_manifest.get(category, [])
         if files:
@@ -210,7 +228,7 @@ class CineticEpisodeMotionEngine:
         self,
         cfg: CineticSceneConfig,
         progress: float,
-        base_img_path: Optional[Path] = None,
+        base_img_path: Path | None = None,
     ) -> np.ndarray:
         """Renders a single 1080p frame with Ken Burns zoom, centered text, and tactical stamps."""
         # 1. Base canvas: inkStage (#0D0B0A)
@@ -227,7 +245,11 @@ class CineticEpisodeMotionEngine:
             cv2.line(canvas, (0, y), (self.width, y), grid_bgr, 1)
 
         # 3. Archival Photo with Ken Burns Camera Motion
-        img_file = base_img_path or cfg.base_image or (self.broll_dir / f"scene_{cfg.scene_id}.jpg")
+        img_file = (
+            base_img_path
+            or cfg.base_image
+            or (self.broll_dir / f"scene_{cfg.scene_id}.jpg")
+        )
         photo = None
         if img_file and Path(img_file).is_file():
             photo = cv2.imread(str(img_file))
@@ -267,7 +289,9 @@ class CineticEpisodeMotionEngine:
         card_x = (self.width - card_w) // 2
         card_y = (self.height - card_h) // 2
 
-        scaled_photo = cv2.resize(cropped, (card_w, card_h), interpolation=cv2.INTER_LINEAR)
+        scaled_photo = cv2.resize(
+            cropped, (card_w, card_h), interpolation=cv2.INTER_LINEAR
+        )
 
         # Darken slightly for cinematic noir look & text contrast
         scaled_photo = (scaled_photo.astype(np.float32) * 0.72).astype(np.uint8)
@@ -277,23 +301,73 @@ class CineticEpisodeMotionEngine:
 
         # Draw card border and corner reticles
         border_bgr = hex_to_bgr(INK_STAGE_PALETTE["border_dark"])
-        cv2.rectangle(canvas, (card_x, card_y), (card_x + card_w, card_y + card_h), border_bgr, 2)
+        cv2.rectangle(
+            canvas, (card_x, card_y), (card_x + card_w, card_y + card_h), border_bgr, 2
+        )
 
         # Corner tick marks (#38BDF8)
         cyan_bgr = hex_to_bgr(INK_STAGE_PALETTE["accent_cyan"])
         tick_len = 20
         # Top-left
-        cv2.line(canvas, (card_x - 4, card_y - 4), (card_x + tick_len, card_y - 4), cyan_bgr, 2)
-        cv2.line(canvas, (card_x - 4, card_y - 4), (card_x - 4, card_y + tick_len), cyan_bgr, 2)
+        cv2.line(
+            canvas,
+            (card_x - 4, card_y - 4),
+            (card_x + tick_len, card_y - 4),
+            cyan_bgr,
+            2,
+        )
+        cv2.line(
+            canvas,
+            (card_x - 4, card_y - 4),
+            (card_x - 4, card_y + tick_len),
+            cyan_bgr,
+            2,
+        )
         # Top-right
-        cv2.line(canvas, (card_x + card_w + 4, card_y - 4), (card_x + card_w - tick_len, card_y - 4), cyan_bgr, 2)
-        cv2.line(canvas, (card_x + card_w + 4, card_y - 4), (card_x + card_w + 4, card_y + tick_len), cyan_bgr, 2)
+        cv2.line(
+            canvas,
+            (card_x + card_w + 4, card_y - 4),
+            (card_x + card_w - tick_len, card_y - 4),
+            cyan_bgr,
+            2,
+        )
+        cv2.line(
+            canvas,
+            (card_x + card_w + 4, card_y - 4),
+            (card_x + card_w + 4, card_y + tick_len),
+            cyan_bgr,
+            2,
+        )
         # Bottom-left
-        cv2.line(canvas, (card_x - 4, card_y + card_h + 4), (card_x + tick_len, card_y + card_h + 4), cyan_bgr, 2)
-        cv2.line(canvas, (card_x - 4, card_y + card_h + 4), (card_x - 4, card_y + card_h - tick_len), cyan_bgr, 2)
+        cv2.line(
+            canvas,
+            (card_x - 4, card_y + card_h + 4),
+            (card_x + tick_len, card_y + card_h + 4),
+            cyan_bgr,
+            2,
+        )
+        cv2.line(
+            canvas,
+            (card_x - 4, card_y + card_h + 4),
+            (card_x - 4, card_y + card_h - tick_len),
+            cyan_bgr,
+            2,
+        )
         # Bottom-right
-        cv2.line(canvas, (card_x + card_w + 4, card_y + card_h + 4), (card_x + card_w - tick_len, card_y + card_h + 4), cyan_bgr, 2)
-        cv2.line(canvas, (card_x + card_w + 4, card_y + card_h + 4), (card_x + card_w + 4, card_y + card_h - tick_len), cyan_bgr, 2)
+        cv2.line(
+            canvas,
+            (card_x + card_w + 4, card_y + card_h + 4),
+            (card_x + card_w - tick_len, card_y + card_h + 4),
+            cyan_bgr,
+            2,
+        )
+        cv2.line(
+            canvas,
+            (card_x + card_w + 4, card_y + card_h + 4),
+            (card_x + card_w + 4, card_y + card_h - tick_len),
+            cyan_bgr,
+            2,
+        )
 
         # Convert to PIL for sharp typography rendering
         pil_canvas = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB))
@@ -302,7 +376,7 @@ class CineticEpisodeMotionEngine:
         # 4. Center-Band Kinetic Headline (35%-65% frame height)
         # High-contrast typography: Clean, bold, with red accent on operative word
         font_size = 54
-        font = None
+        font: ImageFont.FreeTypeFont | ImageFont.ImageFont | None = None
         # Try finding system fonts (Arial, Segoe UI, Roboto)
         font_candidates = [
             "arialbd.ttf",
@@ -315,14 +389,14 @@ class CineticEpisodeMotionEngine:
             try:
                 font = ImageFont.truetype(fc, font_size)
                 break
-            except Exception:
+            except Exception:  # noqa: BLE001, S112
                 continue
         if font is None:
             font = ImageFont.load_default()
 
         # Split words to render with accent color
         words = cfg.headline.split()
-        full_text = " ".join(words)
+        " ".join(words)
         accent_target = cfg.accent_word.strip().upper()
 
         # Compute positions
@@ -332,8 +406,8 @@ class CineticEpisodeMotionEngine:
         for w in words:
             try:
                 bbox = draw.textbbox((0, 0), w, font=font)
-                w_len = bbox[2] - bbox[0]
-            except Exception:
+                w_len = int(bbox[2] - bbox[0])
+            except Exception:  # noqa: BLE001
                 w_len = len(w) * 32
             word_widths.append(w_len)
             total_w += w_len + space_w
@@ -346,7 +420,12 @@ class CineticEpisodeMotionEngine:
         # Background blur band / pill behind statement for 100% legibility
         pad_x, pad_y = 30, 16
         draw.rectangle(
-            [text_x - pad_x, text_y - pad_y, text_x + total_w + pad_x, text_y + 60 + pad_y],
+            [
+                text_x - pad_x,
+                text_y - pad_y,
+                text_x + total_w + pad_x,
+                text_y + 60 + pad_y,
+            ],
             fill=(13, 11, 10, 220),
             outline=hex_to_rgb(INK_STAGE_PALETTE["border_dark"]),
             width=1,
@@ -354,8 +433,12 @@ class CineticEpisodeMotionEngine:
 
         curr_x = text_x
         for w, w_len in zip(words, word_widths):
-            is_accent = (w.upper() == accent_target or accent_target in w.upper())
-            color = hex_to_rgb(INK_STAGE_PALETTE["accent_red"]) if is_accent else hex_to_rgb(INK_STAGE_PALETTE["text_primary"])
+            is_accent = w.upper() == accent_target or accent_target in w.upper()
+            color = (
+                hex_to_rgb(INK_STAGE_PALETTE["accent_red"])
+                if is_accent
+                else hex_to_rgb(INK_STAGE_PALETTE["text_primary"])
+            )
             # Text shadow for pop
             draw.text((curr_x + 2, text_y + 2), w, fill=(0, 0, 0), font=font)
             draw.text((curr_x, text_y), w, fill=color, font=font)
@@ -372,10 +455,10 @@ class CineticEpisodeMotionEngine:
 
             # Create stamp plate
             stamp_font_size = max(14, int(22 * scale))
-            s_font = None
+            s_font: ImageFont.FreeTypeFont | ImageFont.ImageFont | None = None
             try:
                 s_font = ImageFont.truetype("arialbd.ttf", stamp_font_size)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 s_font = font
 
             s_bbox = draw.textbbox((0, 0), stamp_text, font=s_font)
@@ -404,10 +487,10 @@ class CineticEpisodeMotionEngine:
             )
 
         # 6. Telemetry and Metadata Overlays (BBC/Netflix style)
-        small_font = None
+        small_font: ImageFont.FreeTypeFont | ImageFont.ImageFont | None = None
         try:
             small_font = ImageFont.truetype("arial.ttf", 16)
-        except Exception:
+        except Exception:  # noqa: BLE001
             small_font = font
 
         # Top-left: Dossier code
@@ -420,7 +503,10 @@ class CineticEpisodeMotionEngine:
 
         # Bottom-left: Telemetry & radar location with blinking dot
         dot_color = (34, 197, 94) if int(progress * 10) % 2 == 0 else (239, 68, 68)
-        draw.ellipse([card_x + 20, card_y + card_h - 32, card_x + 30, card_y + card_h - 22], fill=dot_color)
+        draw.ellipse(
+            [card_x + 20, card_y + card_h - 32, card_x + 30, card_y + card_h - 22],
+            fill=dot_color,
+        )
         draw.text(
             (card_x + 38, card_y + card_h - 35),
             cfg.telemetry,
@@ -454,20 +540,36 @@ class CineticEpisodeMotionEngine:
         cmd = [
             ffmpeg_bin,
             "-y",
-            "-f", "rawvideo",
-            "-vcodec", "rawvideo",
-            "-s", f"{self.width}x{self.height}",
-            "-pix_fmt", "bgr24",
-            "-r", str(self.fps),
-            "-i", "-",
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-preset", "veryfast",
-            "-crf", "18",
+            "-f",
+            "rawvideo",
+            "-vcodec",
+            "rawvideo",
+            "-s",
+            f"{self.width}x{self.height}",
+            "-pix_fmt",
+            "bgr24",
+            "-r",
+            str(self.fps),
+            "-i",
+            "-",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
             str(temp_video),
         ]
 
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        assert proc.stdin is not None
 
         for f_idx in range(total_frames):
             prog = f_idx / max(1, total_frames - 1)
@@ -486,21 +588,38 @@ class CineticEpisodeMotionEngine:
             mux_cmd = [
                 ffmpeg_bin,
                 "-y",
-                "-i", str(temp_video),
-                "-i", str(whoosh_sfx),
-                "-i", str(slam_sfx),
+                "-i",
+                str(temp_video),
+                "-i",
+                str(whoosh_sfx),
+                "-i",
+                str(slam_sfx),
                 "-filter_complex",
                 "[1:a]volume=0.4[a1];[2:a]adelay=1000|1000,volume=0.7[a2];[a1][a2]amix=inputs=2:duration=first[aout]",
-                "-map", "0:v",
-                "-map", "[aout]",
-                "-c:v", "copy",
-                "-c:a", "aac",
-                "-b:a", "192k",
+                "-map",
+                "0:v",
+                "-map",
+                "[aout]",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
                 "-shortest",
                 str(out_mp4),
             ]
-            res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if res.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 1000:
+            res = subprocess.run(
+                mux_cmd,
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            if (
+                res.returncode == 0
+                and out_mp4.is_file()
+                and out_mp4.stat().st_size > 1000
+            ):
                 temp_video.unlink(missing_ok=True)
             else:
                 shutil.move(temp_video, out_mp4)
@@ -513,7 +632,9 @@ class CineticEpisodeMotionEngine:
             shutil.copy2(out_mp4, broll_mp4)
             logger.info(f"✅ Mirrored cinetic motion clip to B-roll: {broll_mp4.name}")
 
-        logger.info(f"🎬 Rendered Cinetic Motion Scene {cfg.scene_id}: {out_mp4.name} ({cfg.duration_sec}s)")
+        logger.info(
+            f"🎬 Rendered Cinetic Motion Scene {cfg.scene_id}: {out_mp4.name} ({cfg.duration_sec}s)"
+        )
         return out_mp4
 
     def generate_hyperframes_html(self, cfg: CineticSceneConfig) -> Path:
@@ -523,7 +644,10 @@ class CineticEpisodeMotionEngine:
         words = cfg.headline.split()
         rendered_words = []
         for w in words:
-            if w.upper() == cfg.accent_word.upper() or cfg.accent_word.upper() in w.upper():
+            if (
+                w.upper() == cfg.accent_word.upper()
+                or cfg.accent_word.upper() in w.upper()
+            ):
                 rendered_words.append(f'<span class="accent">{w}</span>')
             else:
                 rendered_words.append(f"<span>{w}</span>")
@@ -633,7 +757,7 @@ class CineticEpisodeMotionEngine:
         script_path: Path,
         limit: int = 0,
         mirror_to_broll: bool = True,
-    ) -> List[Path]:
+    ) -> list[Path]:
         """Processes and renders all scenes in screenplay using Cinetic motion engine."""
         with open(script_path, "r", encoding="utf-8") as f:
             script_data = json.load(f)
@@ -642,8 +766,10 @@ class CineticEpisodeMotionEngine:
         if limit > 0:
             scenes = scenes[:limit]
 
-        logger.info(f"🎬 Processing Cinetic Motion for {len(scenes)} scenes from {script_path.name}")
-        rendered_paths: List[Path] = []
+        logger.info(
+            f"🎬 Processing Cinetic Motion for {len(scenes)} scenes from {script_path.name}"
+        )
+        rendered_paths: list[Path] = []
 
         for s in scenes:
             s_id = s.get("scene_id", 1)
@@ -665,20 +791,36 @@ class CineticEpisodeMotionEngine:
             self.generate_hyperframes_html(cfg)
 
             # Render video clip
-            out_clip = self.render_scene_motion_clip(cfg, mirror_to_broll=mirror_to_broll)
+            out_clip = self.render_scene_motion_clip(
+                cfg, mirror_to_broll=mirror_to_broll
+            )
             rendered_paths.append(out_clip)
 
-        logger.info(f"🎉 Cinetic Episode Motion Render Complete: {len(rendered_paths)} scenes generated.")
+        logger.info(
+            f"🎉 Cinetic Episode Motion Render Complete: {len(rendered_paths)} scenes generated."
+        )
         return rendered_paths
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DarkFactory Cinetic Full Episode Motion Engine")
-    parser.add_argument("--script", type=str, default="", help="Path to screenplay JSON")
-    parser.add_argument("--teaser", action="store_true", help="Render only teaser scenes (1..3)")
-    parser.add_argument("--scene", type=int, default=0, help="Render a specific single scene ID")
-    parser.add_argument("--limit", type=int, default=0, help="Limit number of scenes to render")
-    parser.add_argument("--fps", type=int, default=30, help="Frames per second (default: 30)")
+    parser = argparse.ArgumentParser(
+        description="DarkFactory Cinetic Full Episode Motion Engine"
+    )
+    parser.add_argument(
+        "--script", type=str, default="", help="Path to screenplay JSON"
+    )
+    parser.add_argument(
+        "--teaser", action="store_true", help="Render only teaser scenes (1..3)"
+    )
+    parser.add_argument(
+        "--scene", type=int, default=0, help="Render a specific single scene ID"
+    )
+    parser.add_argument(
+        "--limit", type=int, default=0, help="Limit number of scenes to render"
+    )
+    parser.add_argument(
+        "--fps", type=int, default=30, help="Frames per second (default: 30)"
+    )
     args = parser.parse_args()
 
     script_candidates = [
@@ -703,11 +845,18 @@ def main() -> None:
     if args.scene > 0:
         with open(script_path, "r", encoding="utf-8") as f:
             s_data = json.load(f)
-        found = next((s for s in s_data.get("scenes", []) if s.get("scene_id") == args.scene), None)
+        found = next(
+            (s for s in s_data.get("scenes", []) if s.get("scene_id") == args.scene),
+            None,
+        )
         if not found:
-            print(f"Scene {args.scene} not found in {script_path.name}", file=sys.stderr)
+            print(
+                f"Scene {args.scene} not found in {script_path.name}", file=sys.stderr
+            )
             sys.exit(1)
-        headline, accent = extract_kinetic_statement(found.get("audio_text", ""), scene_id=args.scene)
+        headline, accent = extract_kinetic_statement(
+            found.get("audio_text", ""), scene_id=args.scene
+        )
         cfg = CineticSceneConfig(
             scene_id=args.scene,
             headline=headline,
@@ -719,7 +868,9 @@ def main() -> None:
         print(f"✅ Rendered scene {args.scene}: {out}")
     else:
         limit = 3 if args.teaser else args.limit
-        results = engine.render_all_scenes(script_path, limit=limit, mirror_to_broll=True)
+        results = engine.render_all_scenes(
+            script_path, limit=limit, mirror_to_broll=True
+        )
         print(f"✅ Rendered {len(results)} scenes.")
 
 

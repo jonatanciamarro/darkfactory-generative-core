@@ -3,17 +3,15 @@ Tests for Corporate Pipeline (corp-pipeline) - Shift-Left TDD Suite
 Phase 2: Red Phase (Ensures automated tests exist and fail before implementation)
 """
 
-import os
 import json
-import pytest
 from pathlib import Path
 
 # Tentativa de importação dos módulos que serão desenvolvidos
 try:
     from agents.skills.corp_pipeline.scripts.stack_detector import (
-        StackDetector,
-        CorporatePRGenerator,
         BranchPolicyValidator,
+        CorporatePRGenerator,
+        StackDetector,
     )
 except ImportError:
     # Fallback para permitir teste direto via caminho relativo durante desenvolvimento
@@ -21,9 +19,9 @@ except ImportError:
         import sys
         sys.path.insert(0, str(Path(__file__).parent.parent / ".agents" / "skills" / "corp-pipeline" / "scripts"))
         from stack_detector import (
-            StackDetector,
-            CorporatePRGenerator,
             BranchPolicyValidator,
+            CorporatePRGenerator,
+            StackDetector,
         )
     except ImportError:
         StackDetector = None

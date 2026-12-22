@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 import numpy as np
-import pytest
 from fastapi.testclient import TestClient
 
 from src.dashboard.app import app
@@ -14,7 +11,7 @@ from src.video.foley_library import FoleyCue, FoleyLibrary
 
 def test_sfx_item_and_catalog_models():
     """Verify SFXItem and SFXCatalog Pydantic v2 models."""
-    from src.video.sfx_manager import SFXItem, SFXCatalog
+    from src.video.sfx_manager import SFXCatalog, SFXItem
 
     item = SFXItem(
         id="whoosh_fast_01",

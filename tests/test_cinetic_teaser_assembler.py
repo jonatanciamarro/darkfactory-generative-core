@@ -15,7 +15,6 @@ from src.video.cinetic_teaser_assembler import (
     MasterTeaserQCReport,
     measure_audio_loudness,
 )
-from src.video.ffmpeg_processor import VideoProperties
 
 
 def test_measure_audio_loudness_parsing():

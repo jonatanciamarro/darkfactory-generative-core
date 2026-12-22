@@ -15,8 +15,8 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import AsyncGenerator
 from pathlib import Path
-from typing import AsyncGenerator, Dict, List, Optional
 
 from . import schemas
 
@@ -28,9 +28,9 @@ PYTHON_EXE = sys.executable
 
 # In-memory log buffer holding recent events
 _log_history: collections.deque = collections.deque(maxlen=1000)
-_log_listeners: List[asyncio.Queue] = []
-_running_tasks: Dict[str, subprocess.Popen] = {}
-_task_meta: Dict[str, Dict] = {}
+_log_listeners: list[asyncio.Queue] = []
+_running_tasks: dict[str, subprocess.Popen] = {}
+_task_meta: dict[str, dict] = {}
 
 
 def broadcast_log(message: str, level: str = "INFO") -> None:
@@ -40,10 +40,10 @@ def broadcast_log(message: str, level: str = "INFO") -> None:
     _log_history.append(entry)
 
     # Deliver to connected SSE clients
-    for q in list(_log_listeners):
+    for q in _log_listeners:
         try:
             q.put_nowait(entry)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
 
@@ -72,9 +72,7 @@ def is_task_running(task_name: str) -> bool:
     proc = _running_tasks.get(task_name)
     if not proc:
         return False
-    if proc.poll() is None:
-        return True
-    return False
+    return proc.poll() is None
 
 
 def terminate_task(task_name: str) -> bool:
@@ -88,13 +86,13 @@ def terminate_task(task_name: str) -> bool:
             if proc.poll() is None:
                 proc.kill()
             return True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error(f"Failed to terminate task {task_name}: {e}")
     return False
 
 
 def _run_cmd_background(
-    task_name: str, cmd: List[str], cwd: Optional[Path] = None
+    task_name: str, cmd: list[str], cwd: Path | None = None
 ) -> None:
     """Internal target for threading to spawn and monitor process output."""
     broadcast_log(f"🚀 Spawning [{task_name}]: {' '.join(cmd)}", "INFO")
@@ -139,7 +137,7 @@ def _run_cmd_background(
         else:
             broadcast_log(f"❌ [{task_name}] Exited with code {exit_code}.", "ERROR")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         broadcast_log(f"💥 [{task_name}] Exception during execution: {e}", "CRITICAL")
         _task_meta[task_name]["status"] = "error"
     finally:
@@ -177,7 +175,7 @@ def execute_topic_production(
     )
 
 
-def execute_phase(phase: int, topic: Optional[str] = None) -> schemas.OperationResult:
+def execute_phase(phase: int, topic: str | None = None) -> schemas.OperationResult:
     """Executes a single modular pipeline phase via the canonical orchestrator."""
     task_name = f"phase_{phase}_execution"
     if is_task_running(task_name):
@@ -307,7 +305,7 @@ def control_daemon(action: str) -> schemas.OperationResult:
 
 async def run_narration_task(
     script: str,
-    emotion: Optional[str] = None,
+    emotion: str | None = None,
     speed: float = 1.0,
 ) -> schemas.NarrationTaskResult:
     """Starts CosyVoice Account 4 narration generation in a background thread."""
@@ -387,7 +385,7 @@ def launch_auth_login(target: str = "all") -> schemas.OperationResult:
                 target=target,
                 message="Janela do navegador aberta no seu computador. Faça seu login na janela e a sessão será salva automaticamente.",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             broadcast_log(
                 f"Aviso ao abrir janela visível ({exc}). Usando thread padrão.", "WARN"
             )

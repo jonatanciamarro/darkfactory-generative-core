@@ -3,28 +3,25 @@ Tests for plan-v2 (Corporate Autonomous Planner) - Shift-Left TDD Suite
 Phase 2: Red Phase (Ensures automated tests exist and fail before implementation)
 """
 
-import os
-import json
-import pytest
 from pathlib import Path
 
 # Tentativa de importação dos módulos que serão desenvolvidos
 try:
     from agents.skills.plan_v2.scripts.plan_engine import (
-        PlanV2Engine,
         BlastRadiusReport,
         DAGTask,
         ExecutionPlanDAG,
+        PlanV2Engine,
     )
 except ImportError:
     try:
         import sys
         sys.path.insert(0, str(Path(__file__).parent.parent / ".agents" / "skills" / "plan-v2" / "scripts"))
         from plan_engine import (
-            PlanV2Engine,
             BlastRadiusReport,
             DAGTask,
             ExecutionPlanDAG,
+            PlanV2Engine,
         )
     except ImportError:
         PlanV2Engine = None

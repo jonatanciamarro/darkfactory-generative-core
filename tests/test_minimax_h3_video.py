@@ -1,19 +1,19 @@
 """Tests for MiniMax H3 Cinematic V2 Turbo Video Fallback Engine (Workflow 2118560390471745537)."""
 
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 
+from src.dashboard.app import app
 from src.factory.runninghub_bot import (
     CONTA_MINIMAX_H3_CONFIG,
     get_account_config,
 )
 from src.video.minimax_h3_engine import (
-    MiniMaxH3VideoEngine,
     H3VideoResult,
+    MiniMaxH3VideoEngine,
 )
-from src.dashboard.app import app
 
 
 class TestMiniMaxH3Topology:
@@ -88,8 +88,8 @@ class TestMiniMaxH3VideoEngine:
 
     def test_procedural_fallback_with_reference_image(self, tmp_path):
         # Create a dummy reference image
-        import numpy as np
         import cv2
+        import numpy as np
 
         dummy_img = tmp_path / "ref_test.jpg"
         img = np.zeros((720, 1280, 3), dtype=np.uint8)

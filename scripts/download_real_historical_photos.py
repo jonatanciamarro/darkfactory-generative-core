@@ -10,14 +10,12 @@ from __future__ import annotations
 import io
 import json
 import logging
-import os
 import re
 import sys
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import List, Dict, Any
 
 from PIL import Image
 
@@ -52,14 +50,14 @@ def robust_fetch(url: str, max_retries: int = 3, timeout: int = 15) -> bytes | N
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Fetch attempt {attempt}/{max_retries} for {url[:80]} failed: {e}")
             if attempt < max_retries:
                 time.sleep(1.5 * attempt)
     return None
 
 
-def query_wikimedia_images(query: str, limit: int = 4) -> List[Dict[str, str]]:
+def query_wikimedia_images(query: str, limit: int = 4) -> list[dict[str, str]]:
     """Query Wikimedia Commons API for image files matching the search term."""
     params = {
         "action": "query",
@@ -93,13 +91,13 @@ def query_wikimedia_images(query: str, limit: int = 4) -> List[Dict[str, str]]:
                     "width": info.get("width", 0),
                     "height": info.get("height", 0),
                 })
-    except Exception as ex:
+    except Exception as ex:  # noqa: BLE001
         logger.warning(f"Error parsing Wikimedia JSON: {ex}")
 
     return results
 
 
-def query_nasa_images(query: str, limit: int = 4) -> List[Dict[str, str]]:
+def query_nasa_images(query: str, limit: int = 4) -> list[dict[str, str]]:
     """Query NASA Image and Video Library for public domain space/defense images."""
     params = {
         "q": query,
@@ -125,7 +123,7 @@ def query_nasa_images(query: str, limit: int = 4) -> List[Dict[str, str]]:
                         "height": 1080,
                     })
                     break
-    except Exception as ex:
+    except Exception as ex:  # noqa: BLE001
         logger.warning(f"Error parsing NASA JSON: {ex}")
 
     return results
@@ -142,7 +140,7 @@ def download_and_verify(url: str, dest_path: Path) -> bool:
         img.save(dest_path, "JPEG", quality=92)
         logger.info(f"Downloaded archival image ({img.width}x{img.height}) -> {dest_path.name}")
         return True
-    except Exception as ex:
+    except Exception as ex:  # noqa: BLE001
         logger.warning(f"Failed to process image from {url}: {ex}")
         return False
 

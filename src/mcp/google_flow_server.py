@@ -8,15 +8,15 @@ Compatible with Claude Desktop, Cursor, Windsurf, Antigravity, and any MCP clien
 
 import json
 import logging
-from pathlib import Path
 import sys
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any
 
 # ADR-01: Windows UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 if hasattr(sys.stdin, "reconfigure"):
     sys.stdin.reconfigure(encoding="utf-8")
 
@@ -41,7 +41,7 @@ SERVER_NAME = "darkfactory-google-flow"
 SERVER_VERSION = "1.0.0"
 
 
-def get_mcp_tools_definitions() -> List[Dict[str, Any]]:
+def get_mcp_tools_definitions() -> list[dict[str, Any]]:
     """Returns the JSON Schema tool definitions exposed by this MCP server."""
     return [
         {
@@ -166,7 +166,7 @@ def get_mcp_tools_definitions() -> List[Dict[str, Any]]:
     ]
 
 
-def execute_tool(tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """Executa a ferramenta MCP solicitada e formata a resposta."""
     from src.video.video_inventory import VideoInventoryManager
 
@@ -327,7 +327,7 @@ def execute_tool(tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
                     allow_procedural=False,
                 )
                 success = target_file.exists() and target_file.stat().st_size > 50000
-            except Exception as fb_exc:
+            except Exception as fb_exc:  # noqa: BLE001
                 logger.error(f"Fallback falhou: {fb_exc}")
                 success = False
 
@@ -346,7 +346,7 @@ def execute_tool(tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def handle_jsonrpc_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def handle_jsonrpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
     """Processa requisições individuais JSON-RPC 2.0 em conformidade com a especificação MCP."""
     if not isinstance(req, dict):
         return {
@@ -416,14 +416,14 @@ def handle_jsonrpc_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 "id": req_id,
                 "result": tool_result,
             }
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(f"Erro ao executar tool {tool_name}: {exc}")
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "result": {
                     "isError": True,
-                    "content": [{"type": "text", "text": f"Tool execution failed: {str(exc)}"}],
+                    "content": [{"type": "text", "text": f"Tool execution failed: {exc!s}"}],
                 },
             }
 
@@ -462,7 +462,7 @@ class GoogleFlowMCPServer:
                     err_resp = {
                         "jsonrpc": "2.0",
                         "id": None,
-                        "error": {"code": -32700, "message": f"Parse error: {str(jde)}"},
+                        "error": {"code": -32700, "message": f"Parse error: {jde!s}"},
                     }
                     sys.stdout.write(json.dumps(err_resp) + "\n")
                     sys.stdout.flush()
@@ -475,7 +475,7 @@ class GoogleFlowMCPServer:
 
             except (KeyboardInterrupt, BrokenPipeError):
                 break
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.error(f"Unhandled error in stdio loop: {e}")
 
         logger.info("MCP stdio loop terminated.")

@@ -1,15 +1,15 @@
 """Unit tests for DarkFactory Pre-Flight Auth & Session Gate."""
 import json
+from unittest.mock import MagicMock, patch
+
 import pytest
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 from src.auth_gate import (
+    check_flowmusic_session,
     check_google_flow_session,
     check_runninghub_session,
-    check_flowmusic_session,
-    is_flowmusic_authenticated,
     enforce_production_auth_gate,
+    is_flowmusic_authenticated,
 )
 
 

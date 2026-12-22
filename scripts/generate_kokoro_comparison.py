@@ -16,12 +16,12 @@ Applies broadcast-grade documentary mastering:
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
-import soundfile as sf
+
 import imageio_ffmpeg
+import soundfile as sf
 from kokoro_onnx import Kokoro
 
 # Windows UTF-8 (ADR-01)
@@ -29,7 +29,7 @@ if sys.platform.startswith("win"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -126,7 +126,7 @@ def master_audio(input_wav: Path, output_file: Path):
         cmd.extend(["-c:a", "pcm_s24le", "-ar", "48000"])
     cmd.append(str(output_file))
 
-    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")  # noqa: PLW1510
     if res.returncode != 0:
         raise RuntimeError(f"FFmpeg mastering error: {res.stderr}")
 
@@ -212,8 +212,8 @@ def run_comparison():
         DARKFACTORY_AUDIO.mkdir(parents=True, exist_ok=True)
         df_copy_mp3 = DARKFACTORY_AUDIO / f"pilot_{voice}_mastered.mp3"
         df_copy_wav = DARKFACTORY_AUDIO / f"pilot_{voice}_mastered.wav"
-        subprocess.run(["cmd", "/c", "copy", str(mastered_full_mp3), str(df_copy_mp3)], stdout=subprocess.DEVNULL)
-        subprocess.run(["cmd", "/c", "copy", str(mastered_full_wav), str(df_copy_wav)], stdout=subprocess.DEVNULL)
+        subprocess.run(["cmd", "/c", "copy", str(mastered_full_mp3), str(df_copy_mp3)], stdout=subprocess.DEVNULL)  # noqa: PLW1510
+        subprocess.run(["cmd", "/c", "copy", str(mastered_full_wav), str(df_copy_wav)], stdout=subprocess.DEVNULL)  # noqa: PLW1510
 
         results[voice] = {
             "duration": full_dur,

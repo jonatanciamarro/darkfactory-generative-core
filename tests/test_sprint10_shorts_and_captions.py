@@ -28,8 +28,8 @@ def _make_sample_16x9_master(
     """Synthesize a 16:9 muxed A/V MP4 with high-contrast target shifted horizontally."""
     path.parent.mkdir(parents=True, exist_ok=True)
     raw_frames = bytearray()
-    total_frames = int(round(duration_sec * fps))
-    cx = int(round(width * salient_x_ratio))
+    total_frames = round(duration_sec * fps)
+    cx = round(width * salient_x_ratio)
     cy = height // 2
 
     for i in range(total_frames):
@@ -72,7 +72,7 @@ def _make_sample_16x9_master(
         "-shortest",
         path.as_posix(),
     ]
-    proc = subprocess.run(cmd, input=bytes(raw_frames), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    proc = subprocess.run(cmd, input=bytes(raw_frames), capture_output=True, timeout=30)  # noqa: PLW1510
     assert proc.returncode == 0, proc.stderr.decode("utf-8", errors="replace")[:300]
     return path
 

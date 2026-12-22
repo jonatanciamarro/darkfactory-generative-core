@@ -17,7 +17,6 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Union
 
 import cv2
 import numpy as np
@@ -27,7 +26,7 @@ if sys.platform.startswith("win"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
         sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
 logger = logging.getLogger("MiniMaxH3VideoEngine")
@@ -46,12 +45,12 @@ class H3VideoResult:
     filename: str
     duration_seconds: float
     prompt_used: str
-    reference_image: Optional[Path]
+    reference_image: Path | None
     engine: str  # 'minimax_h3_cinematic_runninghub' or 'procedural_fallback'
     filesize_bytes: int
     has_watermark: bool = False
     has_audio: bool = False
-    audio_codec: Optional[str] = None
+    audio_codec: str | None = None
 
 
 class MiniMaxH3VideoEngine:
@@ -61,7 +60,7 @@ class MiniMaxH3VideoEngine:
     and smooth procedural cinematic fallback.
     """
 
-    def __init__(self, output_dir: Optional[Union[Path, str]] = None) -> None:
+    def __init__(self, output_dir: Path | str | None = None) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else FINAL_VIDEOS_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -70,7 +69,7 @@ class MiniMaxH3VideoEngine:
         subject: str,
         camera_movement: str = "Slow cinematic push-in dolly track forward",
         lighting: str = "Volumetric cinematic rim lighting, atmospheric shadows, 2.39:1 letterbox",
-        dop_prompt: Optional[str] = "Christopher Nolan / Hoyte van Hoytema 35mm anamorphic aesthetic",
+        dop_prompt: str | None = "Christopher Nolan / Hoyte van Hoytema 35mm anamorphic aesthetic",
     ) -> str:
         """Formats prompt adhering strictly to MiniMax H3 / Hailuo Video-01 best practices."""
         try:
@@ -81,7 +80,7 @@ class MiniMaxH3VideoEngine:
                 lighting_palette=lighting,
                 dop_prompt=dop_prompt,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001
             clean_subj = subject.strip().rstrip(".")
             clean_cam = camera_movement.strip().rstrip(".")
             return (
@@ -95,9 +94,9 @@ class MiniMaxH3VideoEngine:
     def generate_video(
         self,
         prompt: str,
-        reference_image_path: Optional[Union[Path, str]] = None,
+        reference_image_path: Path | str | None = None,
         duration_sec: float = 10.0,
-        destination_path: Optional[Union[Path, str]] = None,
+        destination_path: Path | str | None = None,
         force_procedural: bool = False,
         allow_procedural_fallback: bool = False,
     ) -> H3VideoResult:
@@ -111,7 +110,7 @@ class MiniMaxH3VideoEngine:
             force_procedural: If True, uses local synthesis (for mock testing only).
             allow_procedural_fallback: If False (default), raises error if RunningHub fails instead of generating dummy footage.
         """
-        ref_p: Optional[Path] = None
+        ref_p: Path | None = None
         if reference_image_path:
             cand = Path(reference_image_path)
             if cand.exists():
@@ -119,7 +118,10 @@ class MiniMaxH3VideoEngine:
 
         if not force_procedural:
             try:
-                from src.factory.runninghub_bot import CONTA_MINIMAX_H3_CONFIG, run_minimax_h3_video_bot
+                from src.factory.runninghub_bot import (
+                    CONTA_MINIMAX_H3_CONFIG,
+                    run_minimax_h3_video_bot,
+                )
                 wf_id = CONTA_MINIMAX_H3_CONFIG.get("workflow_id", "2122887404931969026")
                 logger.info(
                     f"Triggering MiniMax H3 Cinematic on RunningHub (Workflow {wf_id}, "
@@ -143,7 +145,7 @@ class MiniMaxH3VideoEngine:
                             props = probe_video(target_file)
                             has_audio = props.has_audio
                             audio_codec = props.audio_codec
-                        except Exception as pe:
+                        except Exception as pe:  # noqa: BLE001
                             logger.warning(f"Aviso ao analisar streams do vídeo {target_file.name}: {pe}")
                         return H3VideoResult(
                             video_path=target_file,
@@ -157,7 +159,7 @@ class MiniMaxH3VideoEngine:
                             has_audio=has_audio,
                             audio_codec=audio_codec,
                         )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(
                     f"RunningHub MiniMax H3 RPA execution failed ({e})."
                 )
@@ -192,7 +194,7 @@ class MiniMaxH3VideoEngine:
             props = probe_video(out_video)
             has_audio = props.has_audio
             audio_codec = props.audio_codec
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         logger.info(f"✅ MiniMax H3 video generated via procedural fallback: {out_video.name} (has_audio={has_audio}, audio_codec={audio_codec})")
         return H3VideoResult(
@@ -211,9 +213,9 @@ class MiniMaxH3VideoEngine:
     def _generate_procedural_video(
         self,
         prompt: str,
-        reference_image_path: Optional[Path] = None,
+        reference_image_path: Path | None = None,
         duration_sec: float = 10.0,
-        destination_path: Optional[Union[Path, str]] = None,
+        destination_path: Path | str | None = None,
     ) -> Path:
         """Synthesizes a 1080p widescreen 16:9 cinematic MP4 video clip with motion drift and audio.
 
@@ -221,6 +223,7 @@ class MiniMaxH3VideoEngine:
         """
         import subprocess
         import wave
+
         from src.video.ffmpeg_processor import get_ffmpeg_binary
 
         width = 1920
@@ -246,7 +249,7 @@ class MiniMaxH3VideoEngine:
                 img_bgr = cv2.imread(str(reference_image_path))
                 if img_bgr is not None:
                     base_canvas = cv2.resize(img_bgr, (width + 120, height + 80), interpolation=cv2.INTER_LANCZOS4)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 base_canvas = None
 
         if base_canvas is None:
@@ -320,8 +323,8 @@ class MiniMaxH3VideoEngine:
                 "-b:a", "192k",
                 "-shortest",
                 str(out_p)
-            ], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60.0)
-        except Exception as e:
+            ], check=True, capture_output=True, timeout=60.0)
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"Aviso ao muxar áudio com FFmpeg ({e}). Usando vídeo original: {temp_silent.name}")
             if temp_silent.exists():
                 if out_p.exists():
@@ -331,12 +334,12 @@ class MiniMaxH3VideoEngine:
             if temp_silent.exists():
                 try:
                     temp_silent.unlink()
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
             if temp_audio.exists():
                 try:
                     temp_audio.unlink()
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
 
         return out_p
