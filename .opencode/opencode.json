@@ -1,0 +1,24 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "corporate-engineer": {
+        "type": "local",
+        "command": [
+          "node",
+          "launch_mcp.mjs",
+          "-m",
+          "corporate_engineer.cli",
+          "mcp",
+          "serve",
+          "--workspace",
+          "../../.."
+        ],
+        "cwd": ".agents/plugins/corporate-engineer",
+        "environment": {
+          "PYTHONPATH": "../../../src"
+        }
+      }
+    }
+  }
+}
