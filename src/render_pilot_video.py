@@ -614,6 +614,7 @@ def render_single_clip(
             str(output_mp4),
         ]
     else:
+        assert actual_img is not None
         logger.info(
             f"Applying Anamorphic Ken-Burns zoom on image: {actual_img.name} (dur: {duration:.2f}s)"
         )

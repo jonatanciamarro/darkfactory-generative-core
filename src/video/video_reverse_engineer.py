@@ -84,7 +84,12 @@ class VideoReverseResult:
 
 
 def _slugify(value: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9]+", "_", (value or "video").strip().lower()).strip("_")[:60] or "video"
+    return (
+        re.sub(r"[^a-zA-Z0-9]+", "_", (value or "video").strip().lower()).strip("_")[
+            :60
+        ]
+        or "video"
+    )
 
 
 def _atomic_write_json(path: Path, payload: Any) -> Path:
@@ -104,7 +109,9 @@ class VideoReverseEngineer:
     """Deconstructs reference video clips into production-ready T2V/I2V prompt sheets."""
 
     def __init__(self, output_dir: Path | str | None = None) -> None:
-        self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_REVERSE_DIR.resolve()
+        self.output_dir = (
+            Path(output_dir).resolve() if output_dir else DEFAULT_REVERSE_DIR.resolve()
+        )
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
     @staticmethod
@@ -148,7 +155,13 @@ class VideoReverseEngineer:
 
         # Deterministic physics heuristics: inter-frame pixel delta & luminance contrast
         diffs = [
-            float(np.mean(np.abs(frames[i].astype(np.float32) - frames[i - 1].astype(np.float32))))
+            float(
+                np.mean(
+                    np.abs(
+                        frames[i].astype(np.float32) - frames[i - 1].astype(np.float32)
+                    )
+                )
+            )
             for i in range(1, len(frames))
         ]
         motion_score = round(sum(diffs) / max(1, len(diffs)), 2)
@@ -183,13 +196,16 @@ class VideoReverseEngineer:
             "auto_mode": auto_mode,
         }
 
-    def _call_gemini_vision(self, sheet_path: Path, shot_idx: int, duration_sec: float) -> dict[str, Any] | None:
+    def _call_gemini_vision(
+        self, sheet_path: Path, shot_idx: int, duration_sec: float
+    ) -> dict[str, Any] | None:
         """Optionally inspect a contact sheet with Gemini Vision when configured."""
         api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
         if not api_key:
             return None
         try:
             from google import genai  # type: ignore
+            from google.genai import types
 
             client = genai.Client(api_key=api_key)
             prompt = (
@@ -199,9 +215,13 @@ class VideoReverseEngineer:
                 f"Shot index={shot_idx}, duration={duration_sec:.2f}s. Output valid JSON only."
             )
             img_bytes = sheet_path.read_bytes()
+            contents: list[Any] = [
+                prompt,
+                types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
+            ]
             resp = client.models.generate_content(
                 model="gemini-2.5-flash",
-                contents=[prompt, {"mime_type": "image/png", "data": img_bytes}],
+                contents=contents,
             )
             raw = (resp.text or "").strip().strip("`")
             raw = re.sub(r"^json\s*", "", raw, flags=re.IGNORECASE)
@@ -225,7 +245,9 @@ class VideoReverseEngineer:
         if not src.is_file():
             raise FileNotFoundError(f"Video not found for reverse engineering: {src}")
 
-        resolved_topic = (topic or src.stem.replace("_", " ")).strip() or "Reference Breakdown"
+        resolved_topic = (
+            topic or src.stem.replace("_", " ")
+        ).strip() or "Reference Breakdown"
         slug = _slugify(resolved_topic)
         out_dir = self.output_dir / slug
         sheets_dir = out_dir / "contact_sheets"
@@ -295,8 +317,14 @@ class VideoReverseEngineer:
                 )
                 gen_mode = (
                     str(vision_data.get("recommended_mode", "")).upper()
-                    if requested_mode == "AUTO" and vision_data and vision_data.get("recommended_mode")
-                    else (str(telemetry["auto_mode"]) if requested_mode == "AUTO" else requested_mode)
+                    if requested_mode == "AUTO"
+                    and vision_data
+                    and vision_data.get("recommended_mode")
+                    else (
+                        str(telemetry["auto_mode"])
+                        if requested_mode == "AUTO"
+                        else requested_mode
+                    )
                 )
                 if gen_mode not in {"T2VA", "I2V", "DUAL"}:
                     gen_mode = "DUAL"
@@ -342,8 +370,14 @@ class VideoReverseEngineer:
                 {
                     "scene_id": (idx // 2) + 1,
                     "narrative_beat": f"Beat {(idx // 2) + 1}",
-                    "shot_a": {"duration": shot_a.duration_sec, "subject": shot_a.subject},
-                    "shot_b": {"duration": shot_b.duration_sec, "subject": shot_b.subject},
+                    "shot_a": {
+                        "duration": shot_a.duration_sec,
+                        "subject": shot_a.subject,
+                    },
+                    "shot_b": {
+                        "duration": shot_b.duration_sec,
+                        "subject": shot_b.subject,
+                    },
                 }
             )
 

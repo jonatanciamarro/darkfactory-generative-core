@@ -30,6 +30,7 @@ logger = logging.getLogger("FFmpegProcessor")
 @dataclass
 class VideoProperties:
     """Technical properties extracted from a video file via ffprobe."""
+
     path: Path
     width: int
     height: int
@@ -44,11 +45,15 @@ class VideoProperties:
 
     @property
     def is_4k(self) -> bool:
-        return (self.width >= 3840 and self.height >= 2160) or (self.width >= 2160 and self.height >= 3840)
+        return (self.width >= 3840 and self.height >= 2160) or (
+            self.width >= 2160 and self.height >= 3840
+        )
 
     @property
     def is_fhd(self) -> bool:
-        return (self.width >= 1920 and self.height >= 1080) or (self.width >= 1080 and self.height >= 1920)
+        return (self.width >= 1920 and self.height >= 1080) or (
+            self.width >= 1080 and self.height >= 1920
+        )
 
     @property
     def is_vertical(self) -> bool:
@@ -101,20 +106,18 @@ def probe_video(video_path: Path | str) -> VideoProperties:
 
     ffprobe_cmd = [
         get_ffprobe_binary(),
-        "-v", "quiet",
-        "-print_format", "json",
+        "-v",
+        "quiet",
+        "-print_format",
+        "json",
         "-show_format",
         "-show_streams",
-        str(path)
+        str(path),
     ]
 
     try:
         res = subprocess.run(
-            ffprobe_cmd,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=15.0
+            ffprobe_cmd, capture_output=True, text=True, check=True, timeout=15.0
         )
         info = json.loads(res.stdout)
     except subprocess.SubprocessError as e:
@@ -149,7 +152,9 @@ def probe_video(video_path: Path | str) -> VideoProperties:
         fps = 30.0
 
     # Duration parsing
-    duration_str = info.get("format", {}).get("duration") or video_stream.get("duration", "0")
+    duration_str = info.get("format", {}).get("duration") or video_stream.get(
+        "duration", "0"
+    )
     try:
         duration_sec = float(duration_str)
     except Exception:  # noqa: BLE001
@@ -197,7 +202,7 @@ def probe_video(video_path: Path | str) -> VideoProperties:
 def extract_poster_frame(
     video_path: Path | str,
     output_image_path: Path | str,
-    time_offset_percent: float = 0.5
+    time_offset_percent: float = 0.5,
 ) -> Path:
     """Extract a representative JPEG frame (poster) from video at time_offset_percent (default 50%)."""
     in_path = Path(video_path).resolve()
@@ -210,16 +215,22 @@ def extract_poster_frame(
     cmd = [
         get_ffmpeg_binary(),
         "-y",
-        "-ss", f"{seek_time:.2f}",
-        "-i", str(in_path),
-        "-vframes", "1",
-        "-q:v", "2",
-        str(out_path)
+        "-ss",
+        f"{seek_time:.2f}",
+        "-i",
+        str(in_path),
+        "-vframes",
+        "1",
+        "-q:v",
+        "2",
+        str(out_path),
     ]
 
     res = subprocess.run(cmd, capture_output=True, timeout=20.0)  # noqa: PLW1510
     if res.returncode != 0:
-        logger.error(f"FFmpeg poster extraction failed: {res.stderr.decode('utf-8', errors='ignore')}")
+        logger.error(
+            f"FFmpeg poster extraction failed: {res.stderr.decode('utf-8', errors='ignore')}"
+        )
         raise RuntimeError(f"Failed to extract poster frame from {in_path}")
 
     return out_path
@@ -230,7 +241,7 @@ def transcode_to_h264_master(
     output_path: Path | str,
     crf: int = 18,
     preset: str = "medium",
-    mute_audio: bool = True
+    mute_audio: bool = True,
 ) -> Path:
     """Transcode/master video to high-quality H.264 MP4 (Rec.709, YUV420p, FastStart).
 
@@ -248,17 +259,28 @@ def transcode_to_h264_master(
     cmd = [
         get_ffmpeg_binary(),
         "-y",
-        "-threads", "4",
-        "-i", str(in_path),
-        "-c:v", "libx264",
-        "-profile:v", "high",
-        "-level", "5.1",
-        "-preset", preset,
-        "-threads", "2",
-        "-x264-params", "threads=2:lookahead-threads=1",
-        "-crf", str(crf),
-        "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart",
+        "-threads",
+        "4",
+        "-i",
+        str(in_path),
+        "-c:v",
+        "libx264",
+        "-profile:v",
+        "high",
+        "-level",
+        "5.1",
+        "-preset",
+        preset,
+        "-threads",
+        "2",
+        "-x264-params",
+        "threads=2:lookahead-threads=1",
+        "-crf",
+        str(crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
     ]
 
     if mute_audio:
@@ -285,7 +307,7 @@ def transcode_to_h264_master(
 def transcode_to_prores_master(
     input_path: Path | str,
     output_path: Path | str,
-    profile: int = 3  # 3 = ProRes 422 HQ
+    profile: int = 3,  # 3 = ProRes 422 HQ
 ) -> Path:
     """Transcode video to Apple ProRes 422 HQ MOV for mastering and NLE interchange."""
     in_path = Path(input_path).resolve()
@@ -299,16 +321,23 @@ def transcode_to_prores_master(
     cmd = [
         get_ffmpeg_binary(),
         "-y",
-        "-threads", "4",
-        "-i", str(in_path),
-        "-c:v", "prores_ks",
-        "-profile:v", str(profile),
-        "-pix_fmt", "yuv422p10le",
+        "-threads",
+        "4",
+        "-i",
+        str(in_path),
+        "-c:v",
+        "prores_ks",
+        "-profile:v",
+        str(profile),
+        "-pix_fmt",
+        "yuv422p10le",
         "-an",
-        str(temp_out)
+        str(temp_out),
     ]
 
-    logger.info(f"Transcoding video to Apple ProRes 422 HQ: {in_path.name} -> {out_path.name}")
+    logger.info(
+        f"Transcoding video to Apple ProRes 422 HQ: {in_path.name} -> {out_path.name}"
+    )
     res = subprocess.run(cmd, capture_output=True, timeout=600.0)  # noqa: PLW1510
     if res.returncode != 0:
         if temp_out.exists():
@@ -323,9 +352,7 @@ def transcode_to_prores_master(
 
 
 def create_seamless_loop(
-    input_path: Path | str,
-    output_path: Path | str,
-    crossfade_sec: float = 1.0
+    input_path: Path | str, output_path: Path | str, crossfade_sec: float = 1.0
 ) -> Path:
     """Seamless Perfect Loop Engine: uses FFmpeg xfade filter to crossfade end into beginning.
 
@@ -338,7 +365,9 @@ def create_seamless_loop(
     props = probe_video(in_path)
     duration = props.duration_seconds
     if duration <= crossfade_sec * 2:
-        raise ValueError(f"Video duration ({duration}s) too short for {crossfade_sec}s crossfade.")
+        raise ValueError(
+            f"Video duration ({duration}s) too short for {crossfade_sec}s crossfade."
+        )
 
     cut_time = duration - crossfade_sec
     temp_out = out_path.with_suffix(f".tmp.{os.getpid()}{out_path.suffix}")
@@ -359,17 +388,26 @@ def create_seamless_loop(
     cmd = [
         get_ffmpeg_binary(),
         "-y",
-        "-threads", "4",
-        "-i", str(in_path),
-        "-filter_complex", filter_complex,
-        "-map", "[outv]",
-        "-c:v", "libx264",
-        "-preset", "medium",
-        "-crf", "18",
-        "-pix_fmt", "yuv420p",
+        "-threads",
+        "4",
+        "-i",
+        str(in_path),
+        "-filter_complex",
+        filter_complex,
+        "-map",
+        "[outv]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "medium",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
         "-an",
-        "-movflags", "+faststart",
-        str(temp_out)
+        "-movflags",
+        "+faststart",
+        str(temp_out),
     ]
 
     logger.info(f"Generating Seamless Loop ({crossfade_sec}s fade): {in_path.name}")
@@ -414,18 +452,24 @@ def time_stretch_audio_complex_pro(
 
     temp_out = out_path.with_suffix(f".tmp.{os.getpid()}{out_path.suffix}")
 
-    cmd = [
+    cmd_with_optional = [
         get_ffmpeg_binary(),
         "-y",
-        "-i", str(in_path),
-        "-af", filter_expr,
-        "-c:a", "libmp3lame" if out_path.suffix.lower() == ".mp3" else "pcm_s16le",
-        "-b:a", "320k" if out_path.suffix.lower() == ".mp3" else None,
+        "-i",
+        str(in_path),
+        "-af",
+        filter_expr,
+        "-c:a",
+        "libmp3lame" if out_path.suffix.lower() == ".mp3" else "pcm_s16le",
+        "-b:a",
+        "320k" if out_path.suffix.lower() == ".mp3" else None,
         str(temp_out),
     ]
-    cmd = [c for c in cmd if c is not None]
+    cmd = [c for c in cmd_with_optional if c is not None]
 
-    logger.info(f"Applying Complex Pro Voice Warp (tempo={tempo:.2f}, pitch={pitch:.2f}): {in_path.name}")
+    logger.info(
+        f"Applying Complex Pro Voice Warp (tempo={tempo:.2f}, pitch={pitch:.2f}): {in_path.name}"
+    )
     res = subprocess.run(cmd, capture_output=True, timeout=120.0)  # noqa: PLW1510
     if res.returncode != 0:
         if temp_out.exists():
@@ -461,7 +505,11 @@ def decode_audio_pcm_mono(
                 if sampwidth not in (1, 2, 4):
                     raise ValueError(f"Unsupported WAV sample width: {sampwidth}")
                 raw = wf.readframes(wf.getnframes())
-            dtype = np.int16 if sampwidth == 2 else (np.int32 if sampwidth == 4 else np.uint8)
+            dtype = (
+                np.int16
+                if sampwidth == 2
+                else (np.int32 if sampwidth == 4 else np.uint8)
+            )
             arr = np.frombuffer(raw, dtype=dtype).astype(np.float32)
             if sampwidth == 2:
                 arr /= 32768.0
@@ -479,11 +527,16 @@ def decode_audio_pcm_mono(
     sr_out = target_sr if target_sr > 0 else 16000
     cmd = [
         get_ffmpeg_binary(),
-        "-v", "error",
-        "-i", str(src),
-        "-ac", "1",
-        "-ar", str(sr_out),
-        "-f", "s16le",
+        "-v",
+        "error",
+        "-i",
+        str(src),
+        "-ac",
+        "1",
+        "-ar",
+        str(sr_out),
+        "-f",
+        "s16le",
         "-",
     ]
     res = subprocess.run(cmd, capture_output=True, timeout=60.0)  # noqa: PLW1510
@@ -515,9 +568,12 @@ def probe_audio_duration(
         try:
             cmd = [
                 get_ffprobe_binary(),
-                "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
                 str(src),
             ]
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=10.0)  # noqa: PLW1510
@@ -531,4 +587,3 @@ def probe_audio_duration(
     if fallback_word_count is not None:
         return max(1.0, round(fallback_word_count / 2.5, 2))
     raise RuntimeError(f"Unable to probe audio duration for {src}")
-

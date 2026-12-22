@@ -30,15 +30,23 @@ logger = logging.getLogger("darkfactory.video.color_psychology")
 
 class ColorHarmonyType(str, Enum):
     """Estrutura geométrica da harmonia no círculo cromático."""
-    COMPLEMENTARY = "complementary"         # Contraste máximo de opostos (Teal & Orange)
-    SPLIT_COMPLEMENTARY = "split_comp"      # Tensão refinada (Azul ardósia com Âmbar e Carmesim)
-    ANALOGOUS_TENSION = "analogous"         # Claustrofobia psicológica (Verde militar, Oliva, Lodo)
-    TRIADIC_VINTAGE = "triadic"             # Equilíbrio gráfico retrô da Guerra Fria
-    MONOCHROMATIC_TONAL = "monochromatic"   # Isolamento e gravidade existencial P&B / Sepia
+
+    COMPLEMENTARY = "complementary"  # Contraste máximo de opostos (Teal & Orange)
+    SPLIT_COMPLEMENTARY = (
+        "split_comp"  # Tensão refinada (Azul ardósia com Âmbar e Carmesim)
+    )
+    ANALOGOUS_TENSION = (
+        "analogous"  # Claustrofobia psicológica (Verde militar, Oliva, Lodo)
+    )
+    TRIADIC_VINTAGE = "triadic"  # Equilíbrio gráfico retrô da Guerra Fria
+    MONOCHROMATIC_TONAL = (
+        "monochromatic"  # Isolamento e gravidade existencial P&B / Sepia
+    )
 
 
 class ColorPsychologyArchetype(str, Enum):
     """Arquétipos semióticos de cor para documentários históricos e thrillers."""
+
     COLD_WAR_PARANOIA = "cold_war_paranoia"
     NUCLEAR_DREAD_SIREN = "nuclear_dread_siren"
     CYBER_ESPIONAGE = "cyber_espionage"
@@ -51,6 +59,7 @@ class ColorPsychologyArchetype(str, Enum):
 @dataclass(frozen=True)
 class ColorSwatch:
     """Definição de uma cor na paleta."""
+
     name: str
     hex_code: str
     rgb: tuple[int, int, int]
@@ -61,6 +70,7 @@ class ColorSwatch:
 @dataclass(frozen=True)
 class CinematicPalette:
     """Paleta cinematográfica estruturada sob a regra 60-30-10."""
+
     id: str
     name: str
     archetype: ColorPsychologyArchetype
@@ -292,10 +302,11 @@ PALETTE_REGISTRY: dict[ColorPsychologyArchetype, CinematicPalette] = {
 @dataclass
 class ColorDistributionAudit:
     """Resultado da auditoria por visão computacional da regra 60-30-10."""
+
     image_path: str
-    dominant_pct: float     # Ideal: ~60%
-    secondary_pct: float    # Ideal: ~30%
-    accent_pct: float       # Ideal: ~10%
+    dominant_pct: float  # Ideal: ~60%
+    secondary_pct: float  # Ideal: ~30%
+    accent_pct: float  # Ideal: ~10%
     rule_60_30_10_adherence_score: float  # 0 a 100
     closest_archetype: str
     dominant_color_hex: str
@@ -307,14 +318,18 @@ class ColorDistributionAudit:
 class ColorPsychologyEngine:
     """Motor de orquestração de cores, semiótica e auditoria visual."""
 
-    def get_palette(self, archetype: ColorPsychologyArchetype | str) -> CinematicPalette:
+    def get_palette(
+        self, archetype: ColorPsychologyArchetype | str
+    ) -> CinematicPalette:
         """Obtém a paleta cinematográfica calibrada."""
         if isinstance(archetype, ColorPsychologyArchetype):
             return PALETTE_REGISTRY[archetype]
         try:
             return PALETTE_REGISTRY[ColorPsychologyArchetype(archetype.lower())]
         except (ValueError, KeyError):
-            logger.warning(f"Paleta '{archetype}' desconhecida. Usando 'cold_war_paranoia'.")
+            logger.warning(
+                f"Paleta '{archetype}' desconhecida. Usando 'cold_war_paranoia'."
+            )
             return PALETTE_REGISTRY[ColorPsychologyArchetype.COLD_WAR_PARANOIA]
 
     def list_palettes(self) -> list[dict[str, Any]]:
@@ -325,8 +340,14 @@ class ColorPsychologyEngine:
                 "name": p.name,
                 "harmony": p.harmony.value,
                 "psychological_thesis": p.psychological_thesis,
-                "dominant_60": {"name": p.dominant_60.name, "hex": p.dominant_60.hex_code},
-                "secondary_30": {"name": p.secondary_30.name, "hex": p.secondary_30.hex_code},
+                "dominant_60": {
+                    "name": p.dominant_60.name,
+                    "hex": p.dominant_60.hex_code,
+                },
+                "secondary_30": {
+                    "name": p.secondary_30.name,
+                    "hex": p.secondary_30.hex_code,
+                },
                 "accent_10": {"name": p.accent_10.name, "hex": p.accent_10.hex_code},
                 "director_references": p.director_references,
             }
@@ -348,7 +369,9 @@ class ColorPsychologyEngine:
 
         cv_img = cv2.imread(str(img_file))
         if cv_img is None:
-            raise ValueError(f"Falha ao carregar imagem para auditoria cromática: {img_file}")
+            raise ValueError(
+                f"Falha ao carregar imagem para auditoria cromática: {img_file}"
+            )
 
         # Reduz tamanho para aceleração K-Means
         small = cv2.resize(cv_img, (320, 180), interpolation=cv2.INTER_AREA)
@@ -357,9 +380,11 @@ class ColorPsychologyEngine:
 
         # K-Means com k=3 para isolar Dominante, Secundária e Acento
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 15, 0.2)
-        _, labels, centers = cv2.kmeans(pixels, 3, None, criteria, 10, cv2.KMEANS_RANDOM_CENTERS)
+        _, labels, centers = cv2.kmeans(
+            pixels, 3, None, criteria, 10, cv2.KMEANS_RANDOM_CENTERS
+        )
 
-        counts = np.bincount(labels.flatten())
+        counts = np.bincount(labels.flatten().astype(np.intp))
         total = float(len(labels))
         percentages = (counts / total) * 100.0
 
@@ -379,7 +404,11 @@ class ColorPsychologyEngine:
 
         # Cálculo da aderência à regra 60-30-10:
         # Erro = |dom - 60| + |sec - 30| + |acc - 10|
-        error = abs(dominant_pct - 60.0) + abs(secondary_pct - 30.0) + abs(accent_pct - 10.0)
+        error = (
+            abs(dominant_pct - 60.0)
+            + abs(secondary_pct - 30.0)
+            + abs(accent_pct - 10.0)
+        )
         adherence_score = max(0.0, min(100.0, 100.0 - (error * 1.25)))
 
         # Encontra o arquétipo mais próximo comparando as distâncias euclidianas dos centros RGB
@@ -388,7 +417,16 @@ class ColorPsychologyEngine:
         card_path = None
         if render_swatch_card:
             card_path = self._render_palette_swatch_card(
-                img_file, cv_img, dom_rgb, sec_rgb, acc_rgb, dominant_pct, secondary_pct, accent_pct, adherence_score, best_archetype
+                img_file,
+                cv_img,
+                dom_rgb,
+                sec_rgb,
+                acc_rgb,
+                dominant_pct,
+                secondary_pct,
+                accent_pct,
+                adherence_score,
+                best_archetype,
             )
 
         return ColorDistributionAudit(
@@ -421,9 +459,9 @@ class ColorPsychologyEngine:
 
             # Distância ponderada (Dom tem mais peso que Acc)
             dist = (
-                np.linalg.norm(dom_rgb - ref_dom) * 0.5 +
-                np.linalg.norm(sec_rgb - ref_sec) * 0.3 +
-                np.linalg.norm(acc_rgb - ref_acc) * 0.2
+                np.linalg.norm(dom_rgb - ref_dom) * 0.5
+                + np.linalg.norm(sec_rgb - ref_sec) * 0.3
+                + np.linalg.norm(acc_rgb - ref_acc) * 0.2
             )
             if dist < min_dist:
                 min_dist = dist
@@ -465,19 +503,57 @@ class ColorPsychologyEngine:
 
         # Desenha as 3 faixas proporcionais no topo do banner (altura 30px)
         # Nota: cv_bgr usa BGR, então convertemos RGB -> BGR
-        cv2.rectangle(canvas, (0, h), (w_dom, h + 30), (int(dom_rgb[2]), int(dom_rgb[1]), int(dom_rgb[0])), -1)
-        cv2.rectangle(canvas, (w_dom, h), (w_dom + w_sec, h + 30), (int(sec_rgb[2]), int(sec_rgb[1]), int(sec_rgb[0])), -1)
-        cv2.rectangle(canvas, (w_dom + w_sec, h), (w, h + 30), (int(acc_rgb[2]), int(acc_rgb[1]), int(acc_rgb[0])), -1)
+        cv2.rectangle(
+            canvas,
+            (0, h),
+            (w_dom, h + 30),
+            (int(dom_rgb[2]), int(dom_rgb[1]), int(dom_rgb[0])),
+            -1,
+        )
+        cv2.rectangle(
+            canvas,
+            (w_dom, h),
+            (w_dom + w_sec, h + 30),
+            (int(sec_rgb[2]), int(sec_rgb[1]), int(sec_rgb[0])),
+            -1,
+        )
+        cv2.rectangle(
+            canvas,
+            (w_dom + w_sec, h),
+            (w, h + 30),
+            (int(acc_rgb[2]), int(acc_rgb[1]), int(acc_rgb[0])),
+            -1,
+        )
 
         # Informações tipográficas
         font = cv2.FONT_HERSHEY_SIMPLEX
         text_y = h + 65
         label_left = f"60% BASE: {dom_pct:.1f}%  |  30% SECONDARY: {sec_pct:.1f}%  |  10% ACCENT: {acc_pct:.1f}%"
-        cv2.putText(canvas, label_left, (25, text_y), font, 0.65, (220, 225, 230), 2, cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            label_left,
+            (25, text_y),
+            font,
+            0.65,
+            (220, 225, 230),
+            2,
+            cv2.LINE_AA,
+        )
 
-        label_right = f"ADHERENCE: {adherence_score:.1f}%  |  ARCHETYPE: {archetype.upper()}"
+        label_right = (
+            f"ADHERENCE: {adherence_score:.1f}%  |  ARCHETYPE: {archetype.upper()}"
+        )
         text_size = cv2.getTextSize(label_right, font, 0.65, 2)[0]
-        cv2.putText(canvas, label_right, (w - text_size[0] - 25, text_y), font, 0.65, (0, 255, 220), 2, cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            label_right,
+            (w - text_size[0] - 25, text_y),
+            font,
+            0.65,
+            (0, 255, 220),
+            2,
+            cv2.LINE_AA,
+        )
 
         cv2.imwrite(str(out_file), canvas, [cv2.IMWRITE_JPEG_QUALITY, 95])
         logger.info(f"Cartela cromática 60-30-10 gerada: {out_file.name}")
