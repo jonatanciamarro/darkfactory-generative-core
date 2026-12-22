@@ -125,12 +125,12 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0013: Contratos Fortemente Tipados Pydantic v2 nos Retornos de `ai_engine_suite.py`
 - **Categoria**: `QUALITY` | `GOVERNANCE`
-- **Status**: `IN_PROGRESS` (8 slices entregues; triagem ADR-022 concluída; `voice_router` no PR #27 e `knowledge_distiller` no PR #28)
+- **Status**: `IMPLEMENTED` (9 slices entregues; triagem ADR-022 concluída; `voice_router` no PR #27, `knowledge_distiller` no PR #28 e `self_certification`/`edsa_framing` do bridge no PR #30)
 - **Data de Descoberta**: 2026-11-20
 - **Problema / Limitação Atual**: A auditoria EDD detectou múltiplos retornos de dicionários soltos (`dict`) em funções centrais como `check_engine_auth_status` e `test_flow_video`.
 - **Solução Proposta**: Criar modelos DTO imutáveis Pydantic v2 para padronizar os contratos entre os motores de vídeo e o dashboard.
 - **Progresso (2026-12-20)**: `ai_engine_suite` (7 DTOs), dashboard completo (auth, KPIs, operações, filas, áudio, quarentena, mutações de assets, daemon state, reset, tópicos, SFX), YouTube booster (retenção, lint, capítulos, outro, playlist, codec, STEPPS, community poll, Key Moments JSON-LD), `voice_router` (4 DTOs; PR #27) e `knowledge_distiller` (`BookMetadata`, `KnowledgeModules`, `MasterKnowledgeIndex`; PR #28) migrados com testes. Eval de tipagem: 86.6 → 87.9+ (em medição).
-- **Pendente**: `self_certification`/`edsa_framing` do bridge (2). Triagem concluída no `ADR-022` (protocolo/wire e mapas permanecem `dict`; documentos `_build_*_knowledge` são serialização write-only).
+- **Pendente**: nada — `self_certification`/`edsa_framing` do bridge convertidos para `SelfCertificationManifest`/`EdsaFramingAudit` (slice 9, PR #30). Triagem concluída no `ADR-022` (protocolo/wire e mapas permanecem `dict`; documentos `_build_*_knowledge` são serialização write-only).
 - **Benefícios Esperados**: Eliminação de `KeyError`, validação em tempo de compilação/teste e tipagem estrita no Mypy.
 - **Componentes Afetados**: `src/ai_engine_suite.py`, `src/dashboard/` (`app.py`, `readers.py`, `runner.py`, `schemas.py`), `src/video/youtube_booster.py`, `src/youtube_algorithm_booster.py`, `src/video/dashboard_routes.py`.
 - **Complexidade**: Média (M).
