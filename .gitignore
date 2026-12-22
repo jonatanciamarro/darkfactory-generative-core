@@ -84,6 +84,7 @@ livros/
 /orchestration/
 /models/
 .cache/
+data/pipeline_state/
 
 # Model weights & binary artifacts (never commit)
 *.onnx
