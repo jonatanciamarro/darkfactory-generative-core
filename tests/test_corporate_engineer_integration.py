@@ -106,6 +106,40 @@ def test_mcp_plugin_files_and_venv_resolution() -> None:
         assert resolved_py.resolve() == expected_posix.resolve()
 
 
+def test_opencode_mcp_command_is_portable_venv_python_launcher() -> None:
+    """IMP-0019: MCP command must not depend on a machine-specific absolute
+    node path or bare PATH lookup; it must launch launch_mcp.py via the
+    workspace-relative venv Python and the launcher must run end to end."""
+    config_path = PROJECT_ROOT / ".opencode" / "opencode.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    server = config["mcp"]["servers"]["corporate-engineer"]
+    command = server["command"]
+    exe = command[0]
+    assert "node" not in Path(exe).name.lower(), (
+        "MCP command must not depend on Node (absent from the service PATH)"
+    )
+    assert not Path(exe).is_absolute(), (
+        "MCP executable must be workspace-relative, not a machine-specific path"
+    )
+    assert "launch_mcp.py" in command, "MCP command must use the Python launcher"
+    cwd = (PROJECT_ROOT / server.get("cwd", ".")).resolve()
+    resolved = (cwd / exe).resolve()
+    expected_win = PROJECT_ROOT / "venv" / "Scripts" / "python.exe"
+    expected_posix = PROJECT_ROOT / "venv" / "bin" / "python"
+    if expected_win.is_file() or expected_posix.is_file():
+        assert resolved.is_file(), f"Resolved MCP python missing: {resolved}"
+        proc = subprocess.run(
+            [str(resolved), "launch_mcp.py", "-m", "corporate_engineer.cli", "--help"],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "sysinit" in proc.stdout or "mcp" in proc.stdout.lower(), proc.stdout
+
+
 def test_hooks_launcher_and_config_preserve_darkfactory_hooks() -> None:
     """Verify hooks.json uses run_hook.py with venv priority and keeps DarkFactory hooks."""
     hooks_dir = PROJECT_ROOT / ".agents" / "orchestration" / "hooks"
