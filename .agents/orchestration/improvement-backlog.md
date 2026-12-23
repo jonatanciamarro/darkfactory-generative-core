@@ -44,6 +44,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0016` | Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D) | `ARCHITECTURE` | Média (M) | `IMPLEMENTED` (A: dev tooling `requirements-dev.txt` + `pyproject.toml`; B: CI ratchet, ADR-023; C: README sync + `.gitignore`, PR #32; D: CORS + venv multiplataforma + testes comportamentais, ADR-024) | `2026-11-26` |
 | `IMP-0017` | Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático | `QUALITY` | Baixa (S) | `IMPLEMENTED` (PR #35) | `2026-12-21` |
 | `IMP-0018` | Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real) | `INTEGRATION` | Média (M) | `IMPLEMENTED` (config OpenRouter; 2/2 AGENT_EXECUTED) | `2026-12-21` |
+| `IMP-0019` | Launcher MCP portátil sem Node (venv Python relativo ao workspace) | `PORTABILITY` | Baixa (S) | `IMPLEMENTED` (PR #41 antecedente: caminho absoluto do Node) | `2026-12-23` |
 
 ---
 
@@ -203,3 +204,16 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Resolução**: configurar provider HTTP no `.env` do DarkFactory: `CORP_SWARM_PROVIDER=openrouter`, `CORP_SWARM_MODEL=openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` e `OPENROUTER_API_KEY` (tier free; `liquid/lfm-3-1.7b:free` também validado). Verificação ao vivo via MCP: **2 AGENT_EXECUTED / 0 STATIC_PROXY**.
 - **Nota operacional**: o `.env` é gitignored; a config é local por máquina. Modelos free sofrem 429 intermitente → fallback determinístico continua correto e rotulado.
 - **Componentes Afetados**: `.env` (local), `src/corporate_engineer/orchestrator/swarm_llm.py` (nenhuma mudança necessária).
+
+---
+
+### 🔹 IMP-0019: Launcher MCP portátil sem Node (venv Python relativo ao workspace)
+- **Categoria**: `PORTABILITY` | `INTEGRATION`
+- **Status**: `IMPLEMENTED` (2026-12-23)
+- **Data de Descoberta**: 2026-12-23
+- **Problema / Limitação Atual**: `.opencode/opencode.json` invocava o MCP via `node` bare; o serviço em background do OpenCode não tem `nodejs` no PATH (`mcp connect failed`, exit code 1, indicador vermelho na UI). O PR #41 corrigiu com o caminho absoluto `C:\Program Files\nodejs\node.exe` (mesmo padrão do repo `corporate-engineer`), mas caminho absoluto é específico da máquina.
+- **Solução Implementada**: Eliminar o Node da cadeia — o comando MCP passou a usar o Python do `venv` em caminho relativo ao workspace (`../../../venv/Scripts/python.exe`, relativo ao `cwd` do plugin) invocando `launch_mcp.py` diretamente, que já resolve o Python do venv e repassa stdio para `corporate_engineer.cli mcp serve`. Em POSIX o equivalente é `../../../venv/bin/python`.
+- **Benefícios Esperados**: Funciona em qualquer máquina Windows com o `venv` do repo, sem depender de PATH nem de instalação do Node; uma camada de processo a menos.
+- **Componentes Afetados**: `.opencode/opencode.json`, `tests/test_corporate_engineer_integration.py` (contrato IMP-0019: comando relativo, sem Node, launcher executável ponta a ponta).
+- **Complexidade**: Baixa (S).
+- **Critérios de Aceite**: Teste RED→GREEN; log `mcp connected ... tools=27` neste workspace; tool MCP respondendo ao vivo.
