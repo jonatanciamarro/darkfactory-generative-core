@@ -5,7 +5,7 @@
       "corporate-engineer": {
         "type": "local",
         "command": [
-          "node",
+          "C:\\Program Files\\nodejs\\node.exe",
           "launch_mcp.mjs",
           "-m",
           "corporate_engineer.cli",
