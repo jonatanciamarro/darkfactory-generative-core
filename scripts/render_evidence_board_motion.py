@@ -4,10 +4,14 @@ Single continuous camera move across a 3D cork evidence board (2400x1350
 world in a 1920x1080 frame): cards pin in one by one, orbital routes draw
 themselves, a typed teletype document reveals line by line, a radar sweep
 rotates, red strings connect the evidence, and the camera pushes into the
-real archival portrait of Stanislav Petrov. All motion lives in one GSAP
-timeline scrubbed deterministically frame-by-frame through Playwright
-(mirroring the Argon engine), then Kodak grading, Foley sync and the Kokoro
-narration mix at -14 LUFS.
+real archival portrait of Stanislav Petrov. All motion is driven by a
+deterministic plain-JS setTime(t) keyframe driver scrubbed frame-by-frame
+through Playwright (GSAP timeline seek hung headless Chromium), over
+photographic multi-octave noise textures (cork/paper/dark grid),
+Archivo/Inter grotesques (closest licensable equivalents to the proprietary
+Netflix Sans / restricted BBC Reith), IBM Plex Mono telemetry type, a
+film-damage overlay and vignette, then Kodak
+grading, synchronized Foley and the Kokoro narration mix at -14 LUFS.
 
 Output: data/output/motion_test_board/evidence_board_final.mp4 (not versioned)
 """
@@ -15,16 +19,20 @@ Output: data/output/motion_test_board/evidence_board_final.mp4 (not versioned)
 from __future__ import annotations
 
 import base64
+import io
 import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import soundfile as sf
+from PIL import Image, ImageDraw, ImageFilter
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.video.argon_documentary_motion import FONTS_DIR
 from src.video.cinematic_color import CinematicColorGrader
 from src.video.ffmpeg_processor import (
     get_ffmpeg_binary,
@@ -44,10 +52,116 @@ DURATION = 21.0
 WORLD_W, WORLD_H = 2400, 1350
 
 
+def _octave_layer(
+    w: int, h: int, scale: int, rng: np.random.Generator, amp: float
+) -> np.ndarray:
+    gw, gh = max(2, w // scale), max(2, h // scale)
+    small = rng.normal(0, 1, (gh, gw)).astype(np.float32)
+    lo, hi = float(small.min()), float(small.max())
+    norm = ((small - lo) / max(hi - lo, 1e-6) * 255).astype(np.uint8)
+    resized = Image.fromarray(norm).resize((w, h), Image.Resampling.BILINEAR)
+    return (np.asarray(resized, dtype=np.float32) / 255.0 - 0.5) * 2.0 * amp
+
+
+def _texture_uri(
+    w: int,
+    h: int,
+    base: tuple[int, int, int],
+    seed: int,
+    speckle: int,
+    *,
+    dark_grid: bool = False,
+    stains: int = 0,
+) -> str:
+    rng = np.random.default_rng(seed)
+    arr = np.zeros((h, w, 3), dtype=np.float32)
+    for c in range(3):
+        arr[..., c] = base[c]
+    for scale, amp in ((128, 13.0), (32, 9.0), (8, 6.0), (2, 3.5)):
+        arr += _octave_layer(w, h, scale, rng, amp)[..., None]
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    draw = ImageDraw.Draw(img)
+    for _ in range(speckle):
+        x, y = int(rng.integers(0, w)), int(rng.integers(0, h))
+        r = int(rng.integers(1, 4))
+        shade = int(rng.integers(-45, 46))
+        col = tuple(max(0, min(255, base[i] + shade)) for i in range(3))
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
+    if dark_grid:
+        for gx in range(0, w, 46):
+            draw.line([(gx, 0), (gx, h)], fill=(110, 170, 240), width=1)
+        for gy in range(0, h, 46):
+            draw.line([(0, gy), (w, gy)], fill=(110, 170, 240), width=1)
+    if stains:
+        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        for _ in range(stains):
+            x, y = int(rng.integers(0, w)), int(rng.integers(0, h))
+            r = int(rng.integers(30, 110))
+            od.ellipse([x - r, y - r // 2, x + r, y + r // 2], fill=(122, 92, 40, 36))
+        overlay = overlay.filter(ImageFilter.GaussianBlur(10))
+        img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=84)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _film_uri() -> str:
+    rng = np.random.default_rng(41)
+    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    for _ in range(500):
+        x, y = int(rng.integers(0, 1920)), int(rng.integers(0, 1080))
+        a = int(rng.integers(25, 110))
+        draw.point((x, y), fill=(255, 244, 214, a))
+    for _ in range(7):
+        x = int(rng.integers(0, 1920))
+        draw.line([(x, 0), (x, 1080)], fill=(255, 255, 255, 22), width=1)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _font_css() -> str:
+    # Netflix Sans (proprietary) and BBC Reith (BBC-agreement only) cannot be
+    # used by an independent channel; Archivo/Inter (Google Fonts, OFL) are
+    # the closest legitimately licensable grotesques for this title system.
+    local_fonts = Path(__file__).resolve().parent / "fonts"
+    faces = [
+        ("Archivo", local_fonts / "Archivo-800.woff2", "100 900", "normal"),
+        ("Inter", local_fonts / "Inter-600.woff2", "100 900", "normal"),
+        ("IBM Plex Mono", FONTS_DIR / "ibm-plex-mono-400.woff2", "400", "normal"),
+        ("IBM Plex Mono", FONTS_DIR / "ibm-plex-mono-600.woff2", "600", "normal"),
+        (
+            "Instrument Serif",
+            FONTS_DIR / "instrument-serif-italic.woff2",
+            "400",
+            "italic",
+        ),
+    ]
+    out: list[str] = []
+    for fam, path, weight, style in faces:
+        if path.is_file():
+            b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+            out.append(
+                f"@font-face{{font-family:'{fam}';font-weight:{weight};"
+                f"font-style:{style};src:url(data:font/woff2;base64,{b64}) format('woff2');}}"
+            )
+    return "".join(out)
+
+
 def build_html() -> str:
     photo_b64 = base64.b64encode(PHOTO.read_bytes()).decode("ascii")
+    cork_uri = _texture_uri(1200, 675, (122, 82, 48), seed=7, speckle=1600)
+    paper_uri = _texture_uri(800, 600, (242, 234, 216), seed=11, speckle=500, stains=4)
+    dark_uri = _texture_uri(
+        900, 600, (13, 18, 28), seed=23, speckle=300, dark_grid=True
+    )
+    film_uri = _film_uri()
+    font_css = _font_css()
     return f"""<!DOCTYPE html><html><head><meta charset='utf-8'>
 <style>
+  {font_css}
   * {{ margin:0; padding:0; box-sizing:border-box; }}
   html,body {{ width:1920px; height:1080px; overflow:hidden; background:#14100c; }}
   #viewport {{ width:1920px; height:1080px; overflow:hidden; perspective:1400px; }}
@@ -57,31 +171,36 @@ def build_html() -> str:
     background:
       radial-gradient(ellipse at 30% 20%, rgba(255,214,150,.20), transparent 55%),
       radial-gradient(ellipse at 78% 82%, rgba(0,0,0,.45), transparent 60%),
-      repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 2px, transparent 2px 7px),
-      repeating-linear-gradient(90deg, rgba(255,235,200,.05) 0 3px, transparent 3px 9px),
-      repeating-linear-gradient(45deg, rgba(0,0,0,.10) 0 5px, transparent 5px 13px),
+      url({cork_uri}) center/cover no-repeat,
       #7a5230;
     box-shadow: inset 0 0 180px rgba(0,0,0,.75), inset 0 0 40px rgba(0,0,0,.6);
     transform: translateZ(0px);
   }}
+  #vignette {{ position:absolute; inset:0; pointer-events:none;
+    background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(8,5,2,.62) 100%); }}
+  #filmfx {{ position:absolute; inset:0; width:1920px; height:1080px; pointer-events:none; opacity:.10; }}
   .frame {{ position:absolute; inset:0; border:26px solid #4a3421; border-radius:18px;
             box-shadow: inset 0 0 0 3px #2e1f13; transform: translateZ(10px); pointer-events:none; }}
-  .card {{ position:absolute; background:#f2ead8; color:#26221b; padding:18px 20px 14px;
-           box-shadow: 0 18px 34px rgba(0,0,0,.55); transform-style:preserve-3d; }}
-  .card .cap {{ font-family:Consolas,'Courier New',monospace; font-size:19px; letter-spacing:2px; }}
+  .card {{ position:absolute; background-color:#f2ead8; background-image:url({paper_uri});
+           background-size:cover; color:#26221b; padding:18px 20px 14px;
+           box-shadow: 0 18px 34px rgba(0,0,0,.55), inset 0 0 0 1px rgba(90,70,40,.18);
+           transform-style:preserve-3d; }}
+  .card .cap {{ font-family:'IBM Plex Mono',Consolas,monospace; font-size:19px; letter-spacing:2px; }}
   .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-13px; left:50%;
           margin-left:-13px; transform: translateZ(46px);
           background: radial-gradient(circle at 35% 32%, #ff8a7a, #c81e1e 55%, #5e0a0a);
           box-shadow: 0 6px 10px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.5); }}
   .photo-card {{ right:150px; top:120px; width:560px; transform: rotate(2.2deg); }}
   .photo-card img {{ width:100%; display:block; filter: sepia(.28) contrast(1.05); }}
-  .map-card {{ left:130px; top:150px; width:780px; background:#101623; color:#d7e6f5; }}
+  .map-card {{ left:130px; top:150px; width:780px; background-image:url({dark_uri});
+             background-size:cover; background-color:#101623; color:#d7e6f5; }}
   .doc-card {{ left:170px; bottom:150px; width:640px; transform: rotate(-1.6deg); }}
-  .radar-card {{ right:190px; bottom:140px; width:520px; background:#0b0f0c; color:#b9f5c8; }}
+  .radar-card {{ right:190px; bottom:140px; width:520px; background-image:url({dark_uri});
+               background-size:cover; background-color:#0b0f0c; color:#b9f5c8; }}
   .tape {{ position:absolute; width:150px; height:42px; top:-20px; left:36px; opacity:.75;
            background:linear-gradient(100deg, rgba(238,225,180,.85), rgba(220,205,160,.65));
            transform: rotate(-4deg); box-shadow:0 3px 6px rgba(0,0,0,.3); }}
-  .tele {{ overflow:hidden; white-space:nowrap; width:0; font-family:Consolas,'Courier New',monospace;
+  .tele {{ overflow:hidden; white-space:nowrap; width:0; font-family:'IBM Plex Mono',Consolas,monospace;
            font-size:24px; line-height:1.55; letter-spacing:1px; }}
   .tele b {{ color:#a31212; }}
   .radar {{ position:relative; width:300px; height:300px; margin:10px auto 4px; border-radius:50%;
@@ -89,7 +208,8 @@ def build_html() -> str:
             background: radial-gradient(circle, transparent 0 18%, rgba(70,255,140,.10) 19% 20%, transparent 21% 38%, rgba(70,255,140,.10) 39% 40%, transparent 41% 58%, rgba(70,255,140,.10) 59% 60%, transparent 61% 78%, rgba(70,255,140,.10) 79% 80%, transparent 81%); }}
   #sweep {{ position:absolute; inset:0; border-radius:50%;
             background: conic-gradient(from 0deg, rgba(90,255,150,.55), transparent 24%); }}
-  .counter {{ font-family:'Arial Black',Arial; font-size:64px; text-align:center; color:#8dffab; }}
+  .counter {{ font-family:'Archivo','Arial Black',Arial; font-weight:900;
+              font-size:64px; text-align:center; color:#8dffab; }}
   .counter span {{ display:none; }}
   #strings {{ position:absolute; inset:0; transform: translateZ(70px); pointer-events:none; }}
   .str {{ fill:none; stroke:#d7263d; stroke-width:6; stroke-linecap:round;
@@ -100,12 +220,13 @@ def build_html() -> str:
   .dust {{ position:absolute; width:5px; height:5px; border-radius:50%; background:rgba(255,240,200,.7);
            transform: translateZ(150px); }}
   #headline {{ position:absolute; left:120px; bottom:56px; transform: translateZ(200px); color:#f5efe2; }}
-  #headline .brand {{ font-family:Consolas,monospace; font-size:22px; letter-spacing:6px; color:#ff5a4e; }}
-  #headline h1 {{ font-family:'Arial Black',Arial; font-size:104px; letter-spacing:1px; line-height:.98;
+  #headline .brand {{ font-family:'Inter',Arial,sans-serif; font-weight:600; font-size:22px; letter-spacing:6px; color:#ff5a4e; }}
+  #headline h1 {{ font-family:'Archivo','Arial Black',Arial; font-weight:800;
+                  font-size:104px; letter-spacing:1px; line-height:.98;
                   text-shadow: 0 6px 18px rgba(0,0,0,.8); }}
   #headline h1 .w {{ display:inline-block; opacity:0; }}
   #thesis {{ position:absolute; right:140px; top:60px; width:640px; text-align:right;
-             font-family:Georgia,serif; font-style:italic; font-size:34px; color:#efe6d2;
+             font-family:'Instrument Serif',Georgia,serif; font-style:italic; font-size:38px; color:#efe6d2;
              transform: translateZ(200px); text-shadow:0 4px 12px rgba(0,0,0,.85); }}
   #thesis .w {{ opacity:0; }}
   .news-card {{ left:1020px; top:96px; width:520px; transform: rotate(-2deg); }}
@@ -114,8 +235,9 @@ def build_html() -> str:
   .news-card .cols {{ display:flex; gap:16px; }}
   .news-card .col {{ flex:1; }}
   .news-card .bar {{ height:9px; background:#9a917e; margin:7px 0; border-radius:2px; }}
-  .diag-card {{ left:900px; bottom:120px; width:600px; background:#101623; color:#d7e6f5; }}
-  .marker-label {{ font-family:Consolas,monospace; font-size:20px; fill:#cfe3ff; letter-spacing:2px; }}
+  .diag-card {{ left:900px; bottom:120px; width:600px; background-image:url({dark_uri});
+              background-size:cover; background-color:#101623; color:#d7e6f5; }}
+  .marker-label {{ font-family:'IBM Plex Mono',monospace; font-size:20px; fill:#cfe3ff; letter-spacing:2px; }}
   .route {{ fill:none; stroke:#59d7ff; stroke-width:5; stroke-linecap:round;
             filter: drop-shadow(0 0 8px rgba(89,215,255,.8)); }}
   .route2 {{ fill:none; stroke:#ff5a4e; stroke-width:4; stroke-dasharray:14 10; opacity:.9; }}
@@ -204,7 +326,7 @@ def build_html() -> str:
   <div id='thesis'><span class='w'>He </span><span class='w'>chose </span><span class='w'>doubt.</span></div>
   <div id='headline'><div class='brand'>DECLASSIFIED // EVIDENCE BOARD</div>
     <h1><span class='w'>SEPTEMBER</span> <span class='w'>26,</span> <span class='w'>1983</span></h1></div>
-</div></div>
+</div><img id='filmfx' src='{film_uri}' alt=''/><div id='vignette'></div></div>
 <script>
 (function(){{
   const svgPaths = ['route1','str1','str2','str3','str4','str5','str6'];
@@ -280,6 +402,7 @@ def build_html() -> str:
     document.querySelectorAll('#thesis .w').forEach((el,i)=>{{ el.style.opacity=seg(t,17.4+i*0.5,17.9+i*0.5); }});
     const sk=seg(t,9.0,15.0);
     $('spot').style.transform=`translate(${{lerp(-500,700,sk)}}px,${{lerp(-200,160,sk)}}px)`;
+    $('filmfx').style.opacity = 0.07+0.035*Math.sin(t*2.3)+0.02*Math.sin(t*7.1);
     document.querySelectorAll('.dust').forEach((d,i)=>{{
       const dx=(((i*137)%160)-80)*(t/21), dy=(((i*89)%120)-60)*(t/21);
       d.style.transform=`translate(${{dx}}px,${{dy}}px)`;
