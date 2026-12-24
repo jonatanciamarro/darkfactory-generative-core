@@ -20,7 +20,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
-from src.video.ffmpeg_processor import get_ffprobe_binary
+from src.video.ffmpeg_processor import get_ffprobe_binary, probe_duration_with_ffmpeg
 
 logger = logging.getLogger("darkfactory.video.pacing_analyzer")
 try:
@@ -147,18 +147,18 @@ class CinematicPacingAnalyzer:
             return []
 
     def _probe_duration(self, video_file: Path) -> float:
-        """Obtém a duração total em segundos via ffprobe."""
-        cmd = [
-            get_ffprobe_binary(),
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(video_file),
-        ]
+        """Obtém a duração total em segundos via ffprobe (fallback ffmpeg -i)."""
         try:
+            cmd = [
+                get_ffprobe_binary(),
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(video_file),
+            ]
             res = subprocess.run(
                 cmd,
                 capture_output=True,
@@ -169,7 +169,11 @@ class CinematicPacingAnalyzer:
             )
             return float(res.stdout.strip())
         except Exception:  # noqa: BLE001
-            return 10.0
+            try:
+                ffmpeg_duration = probe_duration_with_ffmpeg(video_file)
+            except Exception:  # noqa: BLE001
+                return 10.0
+            return ffmpeg_duration if ffmpeg_duration > 0 else 10.0
 
     def _fallback_shot_segmentation(
         self, video_file: Path, total_duration: float

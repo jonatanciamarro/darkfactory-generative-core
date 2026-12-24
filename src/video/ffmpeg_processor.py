@@ -9,12 +9,14 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from src.executable_resolver import resolve_executable
 
 # Reconfigure stdout/stderr to UTF-8 on Windows (ADR-01)
 if sys.platform.startswith("win"):
@@ -61,41 +63,92 @@ class VideoProperties:
 
 
 def get_ffmpeg_binary() -> str:
-    """Return the path to the ffmpeg executable."""
-    ffmpeg_path = shutil.which("ffmpeg")
+    """Return the path to the ffmpeg executable (IMP-0020 resolver)."""
+    ffmpeg_path = resolve_executable("ffmpeg")
     if ffmpeg_path:
         return ffmpeg_path
-    try:
-        import imageio_ffmpeg
-
-        exe = imageio_ffmpeg.get_ffmpeg_exe()
-        if exe and os.path.isfile(exe):
-            return exe
-    except Exception:  # noqa: BLE001, S110
-        pass
-    for candidate in [
-        r"C:\ffmpeg\bin\ffmpeg.exe",
-        r"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
-        os.path.expandvars(r"%LOCALAPPDATA%\ffmpeg\bin\ffmpeg.exe"),
-    ]:
-        if os.path.isfile(candidate):
-            return candidate
     raise FileNotFoundError("FFmpeg executable not found in system PATH.")
 
 
 def get_ffprobe_binary() -> str:
-    """Return the path to the ffprobe executable."""
-    ffprobe_path = shutil.which("ffprobe")
-    if not ffprobe_path:
-        for candidate in [
-            r"C:\ffmpeg\bin\ffprobe.exe",
-            r"C:\Program Files\ffmpeg\bin\ffprobe.exe",
-            os.path.expandvars(r"%LOCALAPPDATA%\ffmpeg\bin\ffprobe.exe"),
-        ]:
-            if os.path.isfile(candidate):
-                return candidate
-        raise FileNotFoundError("FFprobe executable not found in system PATH.")
-    return ffprobe_path
+    """Return the path to the ffprobe executable (IMP-0020 resolver)."""
+    ffprobe_path = resolve_executable("ffprobe")
+    if ffprobe_path:
+        return ffprobe_path
+    raise FileNotFoundError("FFprobe executable not found in system PATH.")
+
+
+def _aspect_ratio_for(width: int, height: int) -> str:
+    """Map dimensions to the canonical aspect-ratio label."""
+    if width <= 0 or height <= 0:
+        return "custom"
+    ratio = width / height
+    if abs(ratio - (16 / 9)) < 0.05:
+        return "16:9"
+    if abs(ratio - (9 / 16)) < 0.05:
+        return "9:16"
+    if abs(ratio - (4 / 3)) < 0.05:
+        return "4:3"
+    if abs(ratio - 1.0) < 0.05:
+        return "1:1"
+    return "custom"
+
+
+def _parse_ffmpeg_duration(text: str) -> float:
+    """Parse the ``Duration: HH:MM:SS.xx`` field from `ffmpeg -i` output."""
+    match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", text)
+    if not match:
+        return 0.0
+    return int(match.group(1)) * 3600 + int(match.group(2)) * 60 + float(match.group(3))
+
+
+def probe_duration_with_ffmpeg(path: Path | str) -> float:
+    """Return media duration via `ffmpeg -i` stderr; 0.0 when unparseable."""
+    proc = subprocess.run(
+        [get_ffmpeg_binary(), "-hide_banner", "-i", str(Path(path))],
+        capture_output=True,
+        text=True,
+        timeout=15.0,
+        check=False,
+    )
+    return _parse_ffmpeg_duration(proc.stderr or "")
+
+
+def _probe_video_with_ffmpeg(path: Path) -> VideoProperties:
+    """Fallback probe parsing `ffmpeg -i` stderr when ffprobe is unavailable."""
+    proc = subprocess.run(
+        [get_ffmpeg_binary(), "-hide_banner", "-i", str(path)],
+        capture_output=True,
+        text=True,
+        timeout=15.0,
+        check=False,
+    )
+    text = proc.stderr or ""
+    video_match = re.search(r"Video:\s*([A-Za-z0-9_]+).*?(\d{2,5})x(\d{2,5})", text)
+    if not video_match:
+        raise ValueError(f"No video stream found in {path}")
+    duration_sec = _parse_ffmpeg_duration(text)
+    fps = 30.0
+    fps_match = re.search(r"Video:.*?(\d+(?:\.\d+)?)\s*fps", text)
+    if fps_match:
+        fps = float(fps_match.group(1))
+    audio_match = re.search(r"Audio:\s*([A-Za-z0-9_]+)", text)
+    bitrate_match = re.search(r"bitrate:\s*(\d+)\s*kb/s", text)
+    width = int(video_match.group(2))
+    height = int(video_match.group(3))
+    return VideoProperties(
+        path=path,
+        width=width,
+        height=height,
+        duration_seconds=round(duration_sec, 2),
+        fps=round(fps, 2),
+        video_codec=video_match.group(1),
+        audio_codec=audio_match.group(1) if audio_match else None,
+        has_audio=audio_match is not None,
+        bitrate_kbps=int(bitrate_match.group(1)) if bitrate_match else 0,
+        filesize_bytes=path.stat().st_size,
+        aspect_ratio=_aspect_ratio_for(width, height),
+    )
 
 
 def probe_video(video_path: Path | str) -> VideoProperties:
@@ -104,8 +157,13 @@ def probe_video(video_path: Path | str) -> VideoProperties:
     if not path.is_file():
         raise FileNotFoundError(f"Video file not found: {path}")
 
+    try:
+        ffprobe_bin = get_ffprobe_binary()
+    except FileNotFoundError:
+        return _probe_video_with_ffmpeg(path)
+
     ffprobe_cmd = [
-        get_ffprobe_binary(),
+        ffprobe_bin,
         "-v",
         "quiet",
         "-print_format",
@@ -171,18 +229,7 @@ def probe_video(video_path: Path | str) -> VideoProperties:
     audio_codec = audio_stream.get("codec_name") if audio_stream else None
     has_audio = audio_stream is not None
 
-    # Calculate aspect ratio string
-    aspect_ratio = "custom"
-    if width > 0 and height > 0:
-        ratio = width / height
-        if abs(ratio - (16 / 9)) < 0.05:
-            aspect_ratio = "16:9"
-        elif abs(ratio - (9 / 16)) < 0.05:
-            aspect_ratio = "9:16"
-        elif abs(ratio - (4 / 3)) < 0.05:
-            aspect_ratio = "4:3"
-        elif abs(ratio - 1.0) < 0.05:
-            aspect_ratio = "1:1"
+    aspect_ratio = _aspect_ratio_for(width, height)
 
     return VideoProperties(
         path=path,
@@ -583,6 +630,13 @@ def probe_audio_duration(
                     return round(val, 3)
         except (OSError, subprocess.SubprocessError, ValueError) as exc:
             logger.warning("ffprobe audio duration failed for %s: %s", src.name, exc)
+
+    try:
+        ffmpeg_duration = probe_duration_with_ffmpeg(src)
+    except (OSError, subprocess.SubprocessError):
+        ffmpeg_duration = 0.0
+    if ffmpeg_duration > 0:
+        return round(ffmpeg_duration, 3)
 
     if fallback_word_count is not None:
         return max(1.0, round(fallback_word_count / 2.5, 2))
