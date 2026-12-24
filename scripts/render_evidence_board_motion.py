@@ -241,27 +241,27 @@ def build_html() -> str:
     transform: translateZ(0px);
   }}
   #vignette {{ position:absolute; inset:0; pointer-events:none;
-    background: radial-gradient(ellipse at 50% 46%, transparent 62%, rgba(8,5,2,.38) 100%); }}
+    background: radial-gradient(ellipse at 50% 46%, transparent 68%, rgba(8,5,2,.22) 100%); }}
   #filmfx {{ position:absolute; inset:0; width:1920px; height:1080px; pointer-events:none; opacity:.10; }}
   .frame {{ position:absolute; inset:0; border:26px solid #4a3421; border-radius:18px;
             box-shadow: inset 0 0 0 3px #2e1f13; transform: translateZ(10px); pointer-events:none; }}
   .card {{ position:absolute; background-color:#f2ead8; background-image:url({paper_uri});
-           background-size:cover; color:#26221b; padding:26px 20px 14px;
+           background-size:cover; color:#26221b; padding:34px 20px 14px;
            box-shadow: 0 2px 4px rgba(0,0,0,.55), 0 18px 34px rgba(0,0,0,.42),
                        inset 0 0 0 1px rgba(90,70,40,.18);
            transform-style:preserve-3d; }}
   .card .cap {{ font-family:'IBM Plex Mono',Consolas,monospace; font-size:19px; letter-spacing:2px; }}
-  .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-13px; left:50%;
+  .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-6px; left:50%;
           margin-left:-13px; transform: translateZ(46px);
           background: radial-gradient(circle at 35% 32%, #C9685F, #8F2620 55%, #4A130E);
           box-shadow: 0 6px 10px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.5); }}
-  .photo-card {{ right:150px; top:150px; width:520px; transform: rotate(2.2deg); }}
+  .photo-card {{ right:150px; top:170px; width:480px; transform: rotate(2.2deg); }}
   .photo-card img {{ width:100%; display:block; filter: sepia(.28) contrast(1.05); }}
   .map-card {{ left:200px; top:170px; width:760px; background-image:url({dark_uri});
              background-size:cover; background-color:#101618; color:#CFC9BC;
              border:10px solid #CFC9BC; }}
-  .doc-card {{ left:220px; bottom:150px; width:620px; transform: rotate(-1.6deg); }}
-  .radar-card {{ right:160px; bottom:110px; width:500px; background-image:url({dark_uri});
+  .doc-card {{ left:220px; bottom:230px; width:620px; transform: rotate(-1.6deg); }}
+  .radar-card {{ right:160px; bottom:36px; width:500px; background-image:url({dark_uri});
                background-size:cover; background-color:#101618; color:#9FC8B4;
                border:10px solid #CFC9BC; }}
   .tape {{ position:absolute; width:150px; height:42px; top:-20px; left:36px; opacity:.75;
@@ -286,17 +286,17 @@ def build_html() -> str:
            transform: translateZ(120px); }}
   .dust {{ position:absolute; width:5px; height:5px; border-radius:50%; background:rgba(255,240,200,.7);
            transform: translateZ(150px); }}
-  #headline {{ position:absolute; left:90px; bottom:96px; transform: translateZ(200px); color:#f5efe2; }}
+  #headline {{ position:absolute; left:70px; bottom:72px; transform: translateZ(200px); color:#f5efe2; }}
   #headline .brand {{ font-family:'Inter',Arial,sans-serif; font-weight:600; font-size:22px; letter-spacing:6px; color:#C99A4E; }}
   #headline h1 {{ font-family:'Archivo','Arial Black',Arial; font-weight:800;
-                  font-size:104px; letter-spacing:1px; line-height:.98;
+                  font-size:92px; letter-spacing:1px; line-height:.98;
                   text-shadow: 0 6px 18px rgba(0,0,0,.8); }}
   #headline h1 .w {{ display:inline-block; opacity:0; }}
-  #thesis {{ position:absolute; right:140px; top:60px; width:640px; text-align:right;
+  #thesis {{ position:absolute; right:60px; top:36px; width:640px; text-align:right;
              font-family:'Instrument Serif',Georgia,serif; font-style:italic; font-size:38px; color:#efe6d2;
-             transform: translateZ(200px); text-shadow:0 4px 12px rgba(0,0,0,.85); }}
+             text-shadow:0 4px 12px rgba(0,0,0,.85); }}
   #thesis .w {{ opacity:0; }}
-  .news-card {{ left:1150px; top:120px; width:500px; transform: rotate(-2deg);
+  .news-card {{ left:1150px; top:150px; width:500px; transform: rotate(-2deg);
                clip-path: polygon(0.6% 1.2%, 24% 0%, 61% 1.4%, 99% 0.4%, 100% 38%, 99.4% 97%, 62% 99.3%, 26% 98.4%, 0.4% 99.6%, 0% 52%); }}
   .news-card .headline {{ font-family:'Instrument Serif',Georgia,serif; font-weight:bold; font-size:34px;
                           border-bottom:3px double #26221b; padding-bottom:8px; margin-bottom:10px; }}
@@ -305,7 +305,7 @@ def build_html() -> str:
                      line-height:1.5; color:#3A352C; opacity:.88; text-align:justify; hyphens:auto; }}
   .news-card .hl {{ background-image:linear-gradient(rgba(201,138,46,.50),rgba(201,138,46,.50));
                     background-repeat:no-repeat; background-position:0 55%; background-size:0% 45%; }}
-  .diag-card {{ left:1020px; bottom:110px; width:580px; background-image:url({dark_uri});
+  .diag-card {{ left:1020px; bottom:170px; width:580px; background-image:url({dark_uri});
               background-size:cover; background-color:#101618; color:#CFC9BC;
               border:10px solid #CFC9BC; }}
   .map-card,.diag-card,.radar-card {{ padding-top:40px; }}
@@ -328,10 +328,10 @@ def build_html() -> str:
       <defs><pattern id='g' width='46' height='46' patternUnits='userSpaceOnUse'>
         <path d='M46 0H0V46' fill='none' stroke='rgba(111,158,143,.16)' stroke-width='1'/></pattern></defs>
       <rect width='740' height='430' fill='url(#g)'/>
-      <path class='route2' d='M70 330 Q 330 60 640 170'/>
-      <path id='route1' class='route' d='M70 340 Q 340 40 650 160'/>
-      <circle cx='70' cy='340' r='9' fill='#6F9E8F'/>
-      <text class='marker-label' x='98' y='336'>MALMSTROM AFB</text>
+      <path class='route2' d='M62 330 Q 330 60 640 170'/>
+      <path id='route1' class='route' d='M62 340 Q 340 40 650 160'/>
+      <circle cx='62' cy='340' r='9' fill='#6F9E8F'/>
+      <text class='marker-label' x='110' y='336'>MALMSTROM AFB</text>
       <g id='target'><circle cx='650' cy='160' r='13' fill='none' stroke='#C99A4E' stroke-width='4'/>
       <circle cx='650' cy='160' r='5' fill='#C99A4E'/></g>
       <text class='marker-label' x='428' y='114' fill='#C99A4E'>SERPUKHOV-15</text>
@@ -354,7 +354,7 @@ def build_html() -> str:
   </div>
 
   <div class='card radar-card' id='radarcard'>
-    <div class='pin' data-pin='radar' style='left:82%'></div>
+    <div class='pin' data-pin='radar' style='left:92%'></div>
     <div class='cap' style='text-align:center'>SATELLITE SWEEP · OKO-4</div>
     <div class='radar'><div id='sweep'></div></div>
     <div class='counter'>
@@ -390,10 +390,10 @@ def build_html() -> str:
   </div>
 
   <div class='spot' id='spot'></div>
-  <div id='thesis'><span class='w'>He </span><span class='w'>chose </span><span class='w'>doubt.</span></div>
   <div id='headline'><div class='brand'>DECLASSIFIED — EVIDENCE BOARD</div>
     <h1><span class='w'>SEPTEMBER</span> <span class='w'>26,</span> <span class='w'>1983</span></h1></div>
 </div>
+<div id='thesis'><span class='w'>He </span><span class='w'>chose </span><span class='w'>doubt.</span></div>
 <svg id='strings' width='1920' height='1080' viewBox='0 0 1920 1080'>
   <defs><filter id='roughen' x='-5%' y='-5%' width='110%' height='110%'><feTurbulence type='fractalNoise' baseFrequency='0.015' numOctaves='2' seed='7' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='1.6'/></filter></defs>
   <g filter='url(#roughen)'>
@@ -438,7 +438,7 @@ def build_html() -> str:
   const seg = (t,a,b) => smooth((t-a)/(b-a));
   const lerp = (a,b,k) => a+(b-a)*k;
   const stage = $('stage');
-  const CAM = [[0,.66,0,0,4,-3],[5.1,.92,390,190,1,2],[7.8,.90,323,-338,0,0],[11.6,.95,-451,165,-2,-4],[15.2,.68,0,0,1,1],[18.6,.95,-411,-279,-1,-2],[21,.68,0,0,0,-2]];
+  const CAM = [[0,.66,0,0,4,-3],[5.1,.92,390,190,1,2],[7.8,.90,323,-266,0,0],[11.6,.95,-490,165,-2,-4],[15.2,.68,0,0,1,1],[18.6,.95,-411,-350,-1,-2],[21,.68,0,0,0,-2]];
   function camAt(t) {{
     for (let i=0;i<CAM.length-1;i++) {{
       const a=CAM[i], b=CAM[i+1];
@@ -459,7 +459,8 @@ def build_html() -> str:
     const FOCUS={{mapcard:[0,5.1],doccard:[5.2,7.8],photocard:[8.2,11.6],newscard:[2.8,8.2],diagcard:[12.0,15.2],radarcard:[15.2,21]}};
     Object.entries(FOCUS).forEach(([id,w])=>{{
       const fw=(t>12.0&&t<15.2)?0.85:seg(t,w[0],w[0]+0.9)*(1-seg(t,w[1]-0.9,w[1]));
-      $(id).style.filter=`blur(${{((1-fw)*1.1).toFixed(2)}}px)`;
+      const mx=id==='newscard'?0.6:1.1;
+      $(id).style.filter=`blur(${{((1-fw)*mx).toFixed(2)}}px)`;
     }});
     const mk=seg(t,1.2,2.0), mc=$('mapcard');
     mc.style.opacity=mk; mc.style.transform=`translateZ(30px) translateY(${{(1-mk)*-90}}px) rotate(${{(1-mk)*-3}}deg)`;
@@ -484,7 +485,7 @@ def build_html() -> str:
     const radk=seg(t,13.6,14.3), rc=$('radarcard');
     rc.style.opacity=radk; rc.style.transform=`translateZ(70px) translateY(${{(1-radk)*120}}px) rotate(${{lerp(2,0,radk)}}deg)`;
     $('sweep').style.transform=`rotate(${{lerp(0,340,clamp01((t-13.8)/3.4))}}deg)`;
-    const ci=t<14.0?-1:Math.min(5,Math.floor((t-14.0)/0.5));
+    const ci=t<14.0?-1:Math.min(5,Math.floor((t-14.0)/0.35));
     for(let k=0;k<=5;k++) $('c'+k).style.display=(k===ci?'inline':'none');
     document.querySelectorAll('#thesis .w').forEach((el,i)=>{{ el.style.opacity=seg(t,17.4+i*0.5,17.9+i*0.5); }});
     const hl=$('hl'); if(hl) hl.style.backgroundSize=(seg(t,17.2,18.2)*100)+'% 45%';
@@ -501,7 +502,7 @@ def build_html() -> str:
     $('boardbg').style.filter = blur>0.05 ? `blur(${{blur.toFixed(2)}}px)` : '';
     updateThreads(t, {{map:mk, news:nk, photo:pk, doc:seg(t,4.6,5.0), diag:gk, radar:radk}});
   }}
-  const THREADS={{str1:['map','news',1,0,0,0.3],str2:['news','photo',1,0,0,0.3],str3:['doc','diag',1,0,-100],str4:['diag','radar',1,0,90],str5:['photo','radar',1,200,40]}};
+  const THREADS={{str1:['map','news',1,0,0,0.45],str2:['news','photo',1,0,0,0.45],str3:['doc','diag',1,0,-70],str4:['diag','radar',1,0,30],str5:['photo','radar',1,320,40]}};
   function pinPos(key) {{
     const el=document.querySelector(`[data-pin="${{key}}"]`);
     const r=el.getBoundingClientRect();
@@ -720,7 +721,7 @@ def main() -> None:
             "-i",
             str(graded),
             "-vf",
-            "eq=gamma=1.10,vignette=angle=0.85",
+            "eq=gamma=1.18,vignette=angle=0.95",
             "-c:v",
             "libx264",
             "-preset",
