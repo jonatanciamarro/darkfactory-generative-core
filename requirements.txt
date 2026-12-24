@@ -37,4 +37,6 @@ google-genai>=1.0.0
 # runtime relies on, so the 0.x series is pinned.
 onnxruntime>=1.18.0
 tokenizers>=0.19,<1.0
+# Kokoro-82M ONNX local TTS fallback (test/contingency; weights in data/models/kokoro/)
+kokoro-onnx>=0.6.0
 msvc-runtime>=14.40; sys_platform == "win32"
