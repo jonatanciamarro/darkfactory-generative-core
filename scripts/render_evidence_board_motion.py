@@ -13,6 +13,11 @@ Netflix Sans / restricted BBC Reith), IBM Plex Mono telemetry type, a
 film-damage overlay and vignette, then Kodak
 grading, synchronized Foley and the Kokoro narration mix at -14 LUFS.
 
+FACT-CHECK NOTE: log timestamps (00:14:26 etc.) are dramatized reconstruction
+for this test scene; before any production episode, verify times/designations
+against the adopted documentary source. Verified so far (Wikipedia, Petrov
+article): Oko/Molniya-orbit sun-glint cause, incident public only in 1998.
+
 Output: data/output/motion_test_board/evidence_board_final.mp4 (not versioned)
 """
 
@@ -89,9 +94,9 @@ def _texture_uri(
         draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
     if dark_grid:
         for gx in range(0, w, 46):
-            draw.line([(gx, 0), (gx, h)], fill=(110, 170, 240), width=1)
+            draw.line([(gx, 0), (gx, h)], fill=(38, 56, 52), width=1)
         for gy in range(0, h, 46):
-            draw.line([(0, gy), (w, gy)], fill=(110, 170, 240), width=1)
+            draw.line([(0, gy), (w, gy)], fill=(38, 56, 52), width=1)
     if stains:
         overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         od = ImageDraw.Draw(overlay)
@@ -157,6 +162,7 @@ def _plate_uri(
     max_w: int = 1600,
     brightness: float = 1.0,
     saturation: float = 1.0,
+    blur_radius: float = 0.0,
 ) -> str | None:
     """Encode a photographic plate (Pexels, data/broll/) as a data URI."""
     if not path.is_file():
@@ -166,6 +172,8 @@ def _plate_uri(
         img = ImageEnhance.Brightness(img).enhance(brightness)
     if saturation != 1.0:
         img = ImageEnhance.Color(img).enhance(saturation)
+    if blur_radius > 0:
+        img = img.filter(ImageFilter.GaussianBlur(blur_radius))
     if crop:
         w, h = img.size
         img = img.crop(
@@ -192,13 +200,13 @@ def build_html() -> str:
         brightness=0.40,
         saturation=0.62,
     )
-    desk_plate = _plate_uri(broll / "pexels_desk.jpg", max_w=1600)
+    desk_plate = _plate_uri(broll / "pexels_desk.jpg", max_w=1600, blur_radius=4.0)
     papers_plate = _plate_uri(broll / "pexels_papers.jpg", max_w=1200)
     plate_css = ""
     if desk_plate:
         plate_css += (
             "#viewport{background:"
-            f"linear-gradient(rgba(10,8,5,.80),rgba(10,8,5,.84)),url({desk_plate}) center/cover;}}"
+            f"linear-gradient(rgba(10,8,5,.88),rgba(10,8,5,.91)),url({desk_plate}) center/cover;}}"
         )
     if papers_plate:
         plate_css += (
@@ -211,7 +219,7 @@ def build_html() -> str:
     )
     paper_uri = _texture_uri(800, 600, (214, 206, 190), seed=11, speckle=500, stains=4)
     dark_uri = _texture_uri(
-        900, 600, (13, 18, 28), seed=23, speckle=300, dark_grid=True
+        900, 600, (16, 22, 24), seed=23, speckle=300, dark_grid=True
     )
     film_uri = _film_uri()
     font_css = _font_css()
@@ -238,22 +246,24 @@ def build_html() -> str:
   .frame {{ position:absolute; inset:0; border:26px solid #4a3421; border-radius:18px;
             box-shadow: inset 0 0 0 3px #2e1f13; transform: translateZ(10px); pointer-events:none; }}
   .card {{ position:absolute; background-color:#f2ead8; background-image:url({paper_uri});
-           background-size:cover; color:#26221b; padding:18px 20px 14px;
+           background-size:cover; color:#26221b; padding:26px 20px 14px;
            box-shadow: 0 2px 4px rgba(0,0,0,.55), 0 18px 34px rgba(0,0,0,.42),
                        inset 0 0 0 1px rgba(90,70,40,.18);
            transform-style:preserve-3d; }}
   .card .cap {{ font-family:'IBM Plex Mono',Consolas,monospace; font-size:19px; letter-spacing:2px; }}
-  .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-13px; left:50%;
+  .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-26px; left:50%;
           margin-left:-13px; transform: translateZ(46px);
           background: radial-gradient(circle at 35% 32%, #C9685F, #8F2620 55%, #4A130E);
           box-shadow: 0 6px 10px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.5); }}
-  .photo-card {{ right:150px; top:120px; width:560px; transform: rotate(2.2deg); }}
+  .photo-card {{ right:150px; top:150px; width:520px; transform: rotate(2.2deg); }}
   .photo-card img {{ width:100%; display:block; filter: sepia(.28) contrast(1.05); }}
-  .map-card {{ left:130px; top:150px; width:780px; background-image:url({dark_uri});
-             background-size:cover; background-color:#101623; color:#d7e6f5; }}
-  .doc-card {{ left:170px; bottom:150px; width:640px; transform: rotate(-1.6deg); }}
-  .radar-card {{ right:190px; bottom:140px; width:520px; background-image:url({dark_uri});
-               background-size:cover; background-color:#0b0f0c; color:#9FC8B4; }}
+  .map-card {{ left:200px; top:170px; width:760px; background-image:url({dark_uri});
+             background-size:cover; background-color:#101618; color:#CFC9BC;
+             border:10px solid #CFC9BC; }}
+  .doc-card {{ left:220px; bottom:150px; width:620px; transform: rotate(-1.6deg); }}
+  .radar-card {{ right:160px; bottom:110px; width:500px; background-image:url({dark_uri});
+               background-size:cover; background-color:#101618; color:#9FC8B4;
+               border:10px solid #CFC9BC; }}
   .tape {{ position:absolute; width:150px; height:42px; top:-20px; left:36px; opacity:.75;
            background:linear-gradient(100deg, rgba(238,225,180,.85), rgba(220,205,160,.65));
            transform: rotate(-4deg); box-shadow:0 3px 6px rgba(0,0,0,.3); }}
@@ -268,7 +278,7 @@ def build_html() -> str:
   .counter {{ font-family:'Archivo','Arial Black',Arial; font-weight:900;
               font-size:64px; text-align:center; color:#9FC8B4; }}
   .counter span {{ display:none; }}
-  #strings {{ position:absolute; inset:0; transform: translateZ(70px); pointer-events:none; }}
+  #strings {{ position:absolute; inset:0; pointer-events:none; }}
   .str {{ fill:none; stroke:#8F2620; stroke-width:5; stroke-linecap:round;
           filter: drop-shadow(3px 6px 3px rgba(0,0,0,.48)); }}
   .spot {{ position:absolute; width:1500px; height:1100px; pointer-events:none;
@@ -286,7 +296,7 @@ def build_html() -> str:
              font-family:'Instrument Serif',Georgia,serif; font-style:italic; font-size:38px; color:#efe6d2;
              transform: translateZ(200px); text-shadow:0 4px 12px rgba(0,0,0,.85); }}
   #thesis .w {{ opacity:0; }}
-  .news-card {{ left:1020px; top:96px; width:520px; transform: rotate(-2deg);
+  .news-card {{ left:1150px; top:120px; width:500px; transform: rotate(-2deg);
                clip-path: polygon(0.6% 1.2%, 24% 0%, 61% 1.4%, 99% 0.4%, 100% 38%, 99.4% 97%, 62% 99.3%, 26% 98.4%, 0.4% 99.6%, 0% 52%); }}
   .news-card .headline {{ font-family:'Instrument Serif',Georgia,serif; font-weight:bold; font-size:34px;
                           border-bottom:3px double #26221b; padding-bottom:8px; margin-bottom:10px; }}
@@ -295,8 +305,11 @@ def build_html() -> str:
                      line-height:1.5; color:#3A352C; opacity:.88; text-align:justify; hyphens:auto; }}
   .news-card .hl {{ background-image:linear-gradient(rgba(201,138,46,.50),rgba(201,138,46,.50));
                     background-repeat:no-repeat; background-position:0 55%; background-size:0% 45%; }}
-  .diag-card {{ left:900px; bottom:120px; width:600px; background-image:url({dark_uri});
-              background-size:cover; background-color:#101623; color:#d7e6f5; }}
+  .diag-card {{ left:1020px; bottom:110px; width:580px; background-image:url({dark_uri});
+              background-size:cover; background-color:#101618; color:#CFC9BC;
+              border:10px solid #CFC9BC; }}
+  .map-card,.diag-card,.radar-card {{ padding-top:34px; }}
+
   .marker-label {{ font-family:'IBM Plex Mono',monospace; font-size:20px; fill:#CFC9BC;
                    letter-spacing:2px; paint-order:stroke; stroke:#101618;
                    stroke-width:6px; stroke-linejoin:round; }}
@@ -310,8 +323,8 @@ def build_html() -> str:
 
   <div class='card map-card' id='mapcard'>
     <div class='pin' data-pin='map'></div>
-    <div class='cap' style='color:#6F9E8F'>OKO-4 · ORBITAL TRACK — 26 SET 1983 · 00:14:26</div>
-    <svg width='740' height='430' viewBox='0 0 740 430'>
+    <div class='cap' style='color:#CFC9BC;opacity:.9'>OKO-4 · ORBITAL TRACK — 26 SEP 1983 · 00:14:26</div>
+    <svg width='720' height='430' viewBox='0 0 740 430'>
       <defs><pattern id='g' width='46' height='46' patternUnits='userSpaceOnUse'>
         <path d='M46 0H0V46' fill='none' stroke='rgba(111,158,143,.16)' stroke-width='1'/></pattern></defs>
       <rect width='740' height='430' fill='url(#g)'/>
@@ -334,14 +347,14 @@ def build_html() -> str:
 
   <div class='card doc-card' id='doccard'>
     <div class='pin' data-pin='doc'></div>
-    <div class='cap' style='color:#8F2620'>EARLY WARNING LOG — 26 SET 1983</div>
+    <div class='cap' style='color:#8F2620'>EARLY WARNING LOG — 26 SEP 1983</div>
     <div class='tele' id='t1'>00:14:26  <b>LAUNCH DETECTED</b> ×5</div>
     <div class='tele' id='t2'>00:15:02  ASSESSMENT .......... <b>DOUBT</b></div>
     <div class='tele' id='t3'>00:20:00  REPORTED AS FALSE ALARM</div>
   </div>
 
   <div class='card radar-card' id='radarcard'>
-    <div class='pin' data-pin='radar'></div>
+    <div class='pin' data-pin='radar' style='left:82%'></div>
     <div class='cap' style='text-align:center'>SATELLITE SWEEP · OKO-4</div>
     <div class='radar'><div id='sweep'></div></div>
     <div class='counter'>
@@ -357,39 +370,47 @@ def build_html() -> str:
       <div class='col'>MOSCOW — The September 1983 alert came from the Soviet Union's Oko early-warning network. Its satellites reported five launches from the northern United States, yet ground radars showed nothing approaching.</div>
       <div class='col'>Years later, investigators attributed the signature to <span class='hl' id='hl'>sunlight reflected from high-altitude clouds</span> aligned with the satellites' Molniya orbits. The incident remained classified until 1998, when the duty officer's name was finally made public.</div>
     </div>
-    <div class='cap' style='margin-top:8px'>ARQUIVO DE IMPRENSA — RECONSTRUÇÃO EDITORIAL · 1998</div>
+    <div class='cap' style='margin-top:8px;font-size:12px;opacity:.65'>PRESS ARCHIVE — EDITORIAL RECONSTRUCTION · 1998</div>
   </div>
 
   <div class='card diag-card' id='diagcard'>
     <div class='pin' data-pin='diag'></div>
-    <div class='cap' style='color:#6F9E8F'>OKO-4 · SUN-GLINT GEOMETRY</div>
-    <svg width='560' height='250' viewBox='0 0 560 250'>
+    <div class='cap' style='color:#CFC9BC;opacity:.9'>OKO-4 · SUN-GLINT GEOMETRY</div>
+    <svg width='540' height='250' viewBox='0 0 560 250'>
       <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#6F9E8F' stroke-width='3'/>
       <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#C99A4E' stroke-width='2' stroke-dasharray='10 8' transform='rotate(-14 280 125)'/>
       <circle cx='280' cy='125' r='26' fill='#22354d' stroke='#8FB5A6' stroke-width='3'/>
       <text class='marker-label' x='268' y='170'>EARTH</text>
       <circle cx='468' cy='78' r='8' fill='#6F9E8F'/>
-      <text class='marker-label' x='330' y='42'>MOLNIYA ORBIT</text>
+      <text class='marker-label' x='342' y='30'>MOLNIYA ORBIT</text>
       <circle cx='96' cy='168' r='7' fill='#C99A4E'/>
       <text class='marker-label' x='30' y='200'>GLINT</text>
     </svg>
     <div class='cap'>REFLECTION → SERPUKHOV-15 SENSORS</div>
   </div>
 
-  <svg id='strings' width='{WORLD_W}' height='{WORLD_H}' viewBox='0 0 {WORLD_W} {WORLD_H}'>
+  <div class='spot' id='spot'></div>
+  <div id='thesis'><span class='w'>He </span><span class='w'>chose </span><span class='w'>doubt.</span></div>
+  <div id='headline'><div class='brand'>DECLASSIFIED — EVIDENCE BOARD</div>
+    <h1><span class='w'>SEPTEMBER</span> <span class='w'>26,</span> <span class='w'>1983</span></h1></div>
+</div>
+<svg id='strings' width='1920' height='1080' viewBox='0 0 1920 1080'>
+  <defs><filter id='roughen' x='-5%' y='-5%' width='110%' height='110%'><feTurbulence type='fractalNoise' baseFrequency='0.015' numOctaves='2' seed='7' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='1.6'/></filter></defs>
+  <g filter='url(#roughen)'>
     <path id='str1' class='str' d=''/>
     <path id='str2' class='str' d=''/>
     <path id='str3' class='str' d=''/>
     <path id='str4' class='str' d=''/>
     <path id='str5' class='str' d=''/>
-    <path id='str6' class='str' d=''/>
-  </svg>
-
-  <div class='spot' id='spot'></div>
-  <div id='thesis'><span class='w'>He </span><span class='w'>chose </span><span class='w'>doubt.</span></div>
-  <div id='headline'><div class='brand'>DECLASSIFIED — EVIDENCE BOARD</div>
-    <h1><span class='w'>SEPTEMBER</span> <span class='w'>26,</span> <span class='w'>1983</span></h1></div>
-</div><img id='filmfx' src='{film_uri}' alt=''/><div id='vignette'></div></div>
+  </g>
+  <g class='pindot' id='dot-map'><circle r='8' fill='#8F2620'/><circle cx='-2.5' cy='-2.5' r='3' fill='#C9685F'/></g>
+  <g class='pindot' id='dot-news'><circle r='8' fill='#8F2620'/><circle cx='-2.5' cy='-2.5' r='3' fill='#C9685F'/></g>
+  <g class='pindot' id='dot-photo'><circle r='8' fill='#8F2620'/><circle cx='-2.5' cy='-2.5' r='3' fill='#C9685F'/></g>
+  <g class='pindot' id='dot-doc'><circle r='8' fill='#8F2620'/><circle cx='-2.5' cy='-2.5' r='3' fill='#C9685F'/></g>
+  <g class='pindot' id='dot-diag'><circle r='8' fill='#8F2620'/><circle cx='-2.5' cy='-2.5' r='3' fill='#C9685F'/></g>
+  <g class='pindot' id='dot-radar'><circle r='8' fill='#8F2620'/><circle cx='-2.5' cy='-2.5' r='3' fill='#C9685F'/></g>
+</svg>
+<img id='filmfx' src='{film_uri}' alt=''/><div id='vignette'></div></div>
 <script>
 (function(){{
   const svgPaths = ['route1'];
@@ -417,7 +438,7 @@ def build_html() -> str:
   const seg = (t,a,b) => smooth((t-a)/(b-a));
   const lerp = (a,b,k) => a+(b-a)*k;
   const stage = $('stage');
-  const CAM = [[0,.74,80,40,4,-3],[5.1,1.06,-200,-100,1,2],[7.8,1.0,120,40,0,0],[11.6,1.28,-700,-60,-2,-4],[15.2,.88,60,30,1,1],[18.6,1.16,-280,-150,-1,-2],[21,1.24,-320,-170,0,-2]];
+  const CAM = [[0,.68,0,0,4,-3],[5.1,1.02,372,215,1,2],[7.8,1.0,390,-360,0,0],[11.6,1.08,-573,201,-2,-4],[15.2,.68,0,0,1,1],[18.6,1.02,-486,-281,-1,-2],[21,.70,0,0,0,-2]];
   function camAt(t) {{
     for (let i=0;i<CAM.length-1;i++) {{
       const a=CAM[i], b=CAM[i+1];
@@ -435,10 +456,10 @@ def build_html() -> str:
       const k=seg(t,0.4+i*0.35,0.9+i*0.35);
       el.style.opacity=k; el.style.transform=`translateY(${{(1-k)*44}}px)`;
     }});
-    const FOCUS={{mapcard:[0,5.1],doccard:[5.2,7.8],photocard:[8.2,11.6],newscard:[2.8,5.2],diagcard:[12.0,15.2],radarcard:[15.2,21]}};
+    const FOCUS={{mapcard:[0,5.1],doccard:[5.2,7.8],photocard:[8.2,11.6],newscard:[2.8,8.2],diagcard:[12.0,15.2],radarcard:[15.2,21]}};
     Object.entries(FOCUS).forEach(([id,w])=>{{
       const fw=(t>12.0&&t<15.2)?0.85:seg(t,w[0],w[0]+0.9)*(1-seg(t,w[1]-0.9,w[1]));
-      $(id).style.filter=`blur(${{((1-fw)*1.7).toFixed(2)}}px)`;
+      $(id).style.filter=`blur(${{((1-fw)*1.1).toFixed(2)}}px)`;
     }});
     const mk=seg(t,1.2,2.0), mc=$('mapcard');
     mc.style.opacity=mk; mc.style.transform=`translateZ(30px) translateY(${{(1-mk)*-90}}px) rotate(${{(1-mk)*-3}}deg)`;
@@ -459,9 +480,7 @@ def build_html() -> str:
     pc.style.opacity=pk; pc.style.transform=`scale(${{lerp(1.35,1,pk)}}) rotate(${{lerp(6,2.2,pk)+Math.sin(t*0.9)*0.5*pk}}deg) translateZ(90px)`;
     const gk=seg(t,10.8,11.7), gc=$('diagcard');
     gc.style.opacity=gk; gc.style.transform=`translateZ(60px) translateY(${{(1-gk)*90}}px) rotate(${{lerp(-3,0,gk)}}deg)`;
-    ['str1','str2','str3','str4','str5','str6'].forEach((id,idx)=>{{
-      const p=$(id); p.style.strokeDashoffset=p.dataset.len*(1-seg(t,10.2+idx*0.55,11.7+idx*0.55));
-    }});
+
     const radk=seg(t,13.6,14.3), rc=$('radarcard');
     rc.style.opacity=radk; rc.style.transform=`translateZ(70px) translateY(${{(1-radk)*120}}px) rotate(${{lerp(2,0,radk)}}deg)`;
     $('sweep').style.transform=`rotate(${{lerp(0,340,clamp01((t-13.8)/3.4))}}deg)`;
@@ -480,26 +499,34 @@ def build_html() -> str:
     let blur=0;
     TRANS.forEach(([a,b])=>{{ if(t>a&&t<b) blur=Math.max(blur, Math.sin(Math.PI*(t-a)/(b-a))*1.6); }});
     $('boardbg').style.filter = blur>0.05 ? `blur(${{blur.toFixed(2)}}px)` : '';
+    updateThreads(t, {{map:mk, news:nk, photo:pk, doc:seg(t,4.6,5.0), diag:gk, radar:radk}});
   }}
-  const THREADS={{str1:['map','news'],str2:['news','photo'],str3:['doc','diag'],str4:['diag','radar'],str5:['photo','radar'],str6:['map','photo']}};
+  const THREADS={{str1:['map','news',-1],str2:['news','photo',-1],str3:['doc','diag',1,0,-120],str4:['diag','radar',1,0,90],str5:['photo','radar',1,200,40]}};
   function pinPos(key) {{
     const el=document.querySelector(`[data-pin="${{key}}"]`);
-    const r=el.getBoundingClientRect(), sr=stage.getBoundingClientRect();
-    return {{ x:(r.left+r.width/2-sr.left)/(sr.width/{WORLD_W}), y:(r.top+r.height/2-sr.top)/(sr.height/{WORLD_H}) }};
+    const r=el.getBoundingClientRect();
+    return {{ x:r.left+r.width/2, y:r.top+r.height/2 }};
   }}
-  function buildThreads() {{
-    setTime(21);
-    Object.entries(THREADS).forEach(([id,[a,b]])=>{{
-      const pa=pinPos(a), pb=pinPos(b);
-      const dist=Math.hypot(pb.x-pa.x,pb.y-pa.y), sag=Math.min(64,dist*0.13);
-      const p=$(id);
-      p.setAttribute('d',`M ${{pa.x.toFixed(1)}} ${{pa.y.toFixed(1)}} Q ${{((pa.x+pb.x)/2).toFixed(1)}} ${{((pa.y+pb.y)/2+sag).toFixed(1)}} ${{pb.x.toFixed(1)}} ${{pb.y.toFixed(1)}}`);
-      const L=p.getTotalLength();
-      p.style.strokeDasharray=L; p.style.strokeDashoffset=L; p.dataset.len=L;
+  function updateThreads(t, opac) {{
+    const pts={{}};
+    ['map','news','photo','doc','diag','radar'].forEach(k=>{{ pts[k]=pinPos(k); }});
+    Object.entries(THREADS).forEach(([id,c],idx)=>{{
+      const pa=pts[c[0]], pb=pts[c[1]], sg=c.length>2?c[2]:1, lat=c.length>3?c[3]:0, dy=c.length>4?c[4]:0;
+      const dist=Math.hypot(pb.x-pa.x,pb.y-pa.y), sag=Math.min(46,dist*0.10)*sg+dy;
+      const d=`M ${{pa.x.toFixed(1)}} ${{pa.y.toFixed(1)}} Q ${{((pa.x+pb.x)/2+lat).toFixed(1)}} ${{((pa.y+pb.y)/2+sag).toFixed(1)}} ${{pb.x.toFixed(1)}} ${{pb.y.toFixed(1)}}`;
+      const k=seg(t,10.2+idx*0.55,11.7+idx*0.55);
+      [id].forEach(pid=>{{
+        const p=$(pid); p.setAttribute('d',d);
+        const L=p.getTotalLength();
+        p.style.strokeDasharray=L; p.style.strokeDashoffset=L*(1-k); p.dataset.len=L;
+      }});
     }});
-    setTime(0);
+    Object.entries(pts).forEach(([key,p])=>{{
+      const g=$('dot-'+key);
+      if(g) {{ g.style.transform=`translate(${{p.x}}px,${{p.y}}px)`; g.style.opacity=(opac&&opac[key]!==undefined)?opac[key]:1; }}
+    }});
   }}
-  window.__setTime=setTime; buildThreads();
+  window.__setTime=setTime; setTime(0);
 }})();
 </script>
 </body></html>"""
@@ -521,6 +548,7 @@ def render_board() -> Path:
         "// SUN-GLINT",
         "// OKO-4",
         "LOG //",
+        "26 SET",
     ):
         if banned in html:
             raise RuntimeError(
@@ -692,7 +720,7 @@ def main() -> None:
             "-i",
             str(graded),
             "-vf",
-            "vignette=angle=0.58",
+            "eq=gamma=1.10,vignette=angle=0.72",
             "-c:v",
             "libx264",
             "-preset",
