@@ -150,9 +150,55 @@ def _font_css() -> str:
     return "".join(out)
 
 
+def _plate_uri(
+    path: Path,
+    *,
+    crop: tuple[float, float, float, float] | None = None,
+    max_w: int = 1600,
+) -> str | None:
+    """Encode a photographic plate (Pexels, data/broll/) as a data URI."""
+    if not path.is_file():
+        return None
+    img = Image.open(path).convert("RGB")
+    if crop:
+        w, h = img.size
+        img = img.crop(
+            (int(w * crop[0]), int(h * crop[1]), int(w * crop[2]), int(h * crop[3]))
+        )
+    if img.width > max_w:
+        img = img.resize(
+            (max_w, int(img.height * max_w / img.width)), Image.Resampling.LANCZOS
+        )
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=85)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def build_html() -> str:
     photo_b64 = base64.b64encode(PHOTO.read_bytes()).decode("ascii")
-    cork_uri = _texture_uri(1200, 675, (122, 82, 48), seed=7, speckle=1600)
+    broll = PROJECT_ROOT / "data" / "broll"
+    # Pexels photographic plates (fetched via fetch_pexels.py; local, gitignored).
+    # Cork plate is cropped to the empty board interior (drops hand/frame/palms).
+    cork_plate = _plate_uri(
+        broll / "pexels_cork.jpg", crop=(0.315, 0.255, 0.775, 0.755), max_w=1600
+    )
+    desk_plate = _plate_uri(broll / "pexels_desk.jpg", max_w=1600)
+    papers_plate = _plate_uri(broll / "pexels_papers.jpg", max_w=1200)
+    plate_css = ""
+    if desk_plate:
+        plate_css += (
+            "#viewport{background:"
+            f"linear-gradient(rgba(10,8,5,.80),rgba(10,8,5,.84)),url({desk_plate}) center/cover;}}"
+        )
+    if papers_plate:
+        plate_css += (
+            ".news-card{background-image:"
+            "linear-gradient(rgba(243,236,220,.90),rgba(243,236,220,.94)),"
+            f"url({papers_plate});background-size:cover;}}"
+        )
+    cork_uri = cork_plate or _texture_uri(
+        1200, 675, (122, 82, 48), seed=7, speckle=1600
+    )
     paper_uri = _texture_uri(800, 600, (242, 234, 216), seed=11, speckle=500, stains=4)
     dark_uri = _texture_uri(
         900, 600, (13, 18, 28), seed=23, speckle=300, dark_grid=True
@@ -241,6 +287,7 @@ def build_html() -> str:
   .route {{ fill:none; stroke:#59d7ff; stroke-width:5; stroke-linecap:round;
             filter: drop-shadow(0 0 8px rgba(89,215,255,.8)); }}
   .route2 {{ fill:none; stroke:#ff5a4e; stroke-width:4; stroke-dasharray:14 10; opacity:.9; }}
+  {plate_css}
 </style></head><body>
 <div id='viewport'><div id='stage'>
   <div class='board' id='boardbg'></div><div class='frame'></div>
@@ -372,8 +419,13 @@ def build_html() -> str:
       const k=seg(t,0.4+i*0.35,0.9+i*0.35);
       el.style.opacity=k; el.style.transform=`translateY(${{(1-k)*44}}px)`;
     }});
+    const FOCUS={{mapcard:[0,5.1],doccard:[5.2,7.8],photocard:[8.2,11.6],newscard:[2.8,5.2],diagcard:[12.0,15.2],radarcard:[15.2,21]}};
+    Object.entries(FOCUS).forEach(([id,w])=>{{
+      const fw=(t>12.0&&t<15.2)?0.85:seg(t,w[0],w[0]+0.9)*(1-seg(t,w[1]-0.9,w[1]));
+      $(id).style.filter=`blur(${{((1-fw)*1.7).toFixed(2)}}px)`;
+    }});
     const mk=seg(t,1.2,2.0), mc=$('mapcard');
-    mc.style.opacity=mk; mc.style.transform=`translateY(${{(1-mk)*-90}}px) rotate(${{(1-mk)*-3}}deg)`;
+    mc.style.opacity=mk; mc.style.transform=`translateZ(30px) translateY(${{(1-mk)*-90}}px) rotate(${{(1-mk)*-3}}deg)`;
     const r1=$('route1'); r1.style.strokeDashoffset=r1.dataset.len*(1-seg(t,1.8,4.4));
     const pulseK=clamp01((t-4.2)/0.4)*(t<7?1:0);
     const pulse=1+0.25*Math.sin(Math.max(0,t-4.2)*10)*pulseK;
@@ -381,21 +433,21 @@ def build_html() -> str:
     const dk=clamp01((t-4.6)/0.7);
     const bounce=dk<1?Math.sin(dk*Math.PI*0.9)*(1-dk)*40:0;
     const dc=$('doccard'); dc.style.opacity=seg(t,4.6,5.0);
-    dc.style.transform=`translateY(${{(1-smooth(dk))*-160+bounce}}px) rotate(${{lerp(3,-1.6,smooth(dk))}}deg)`;
+    dc.style.transform=`translateZ(50px) translateY(${{(1-smooth(dk))*-160+bounce}}px) rotate(${{lerp(3,-1.6,smooth(dk))}}deg)`;
     $('t1').style.width=(seg(t,5.2,6.3)*100)+'%';
     $('t2').style.width=(seg(t,6.4,7.5)*100)+'%';
     $('t3').style.width=(seg(t,7.6,8.7)*100)+'%';
     const nk=seg(t,2.8,3.7), nc=$('newscard');
-    nc.style.opacity=nk; nc.style.transform=`translateY(${{(1-nk)*-70}}px) rotate(${{lerp(2.5,-2,nk)}}deg)`;
+    nc.style.opacity=nk; nc.style.transform=`translateZ(40px) translateY(${{(1-nk)*-70}}px) rotate(${{lerp(2.5,-2,nk)}}deg)`;
     const pk=seg(t,8.8,9.7), pc=$('photocard');
-    pc.style.opacity=pk; pc.style.transform=`scale(${{lerp(1.35,1,pk)}}) rotate(${{lerp(6,2.2,pk)+Math.sin(t*0.9)*0.5*pk}}deg)`;
+    pc.style.opacity=pk; pc.style.transform=`scale(${{lerp(1.35,1,pk)}}) rotate(${{lerp(6,2.2,pk)+Math.sin(t*0.9)*0.5*pk}}deg) translateZ(90px)`;
     const gk=seg(t,10.8,11.7), gc=$('diagcard');
-    gc.style.opacity=gk; gc.style.transform=`translateY(${{(1-gk)*90}}px) rotate(${{lerp(-3,0,gk)}}deg)`;
+    gc.style.opacity=gk; gc.style.transform=`translateZ(60px) translateY(${{(1-gk)*90}}px) rotate(${{lerp(-3,0,gk)}}deg)`;
     ['str1','str2','str3','str4','str5','str6'].forEach((id,idx)=>{{
       const p=$(id); p.style.strokeDashoffset=p.dataset.len*(1-seg(t,10.2+idx*0.55,11.7+idx*0.55));
     }});
     const radk=seg(t,13.6,14.3), rc=$('radarcard');
-    rc.style.opacity=radk; rc.style.transform=`translateY(${{(1-radk)*120}}px) rotate(${{lerp(2,0,radk)}}deg)`;
+    rc.style.opacity=radk; rc.style.transform=`translateZ(70px) translateY(${{(1-radk)*120}}px) rotate(${{lerp(2,0,radk)}}deg)`;
     $('sweep').style.transform=`rotate(${{lerp(0,340,clamp01((t-13.8)/3.4))}}deg)`;
     const ci=t<14.0?-1:Math.min(5,Math.floor((t-14.0)/0.5));
     for(let k=0;k<=5;k++) $('c'+k).style.display=(k===ci?'inline':'none');
