@@ -34,6 +34,18 @@ logger = logging.getLogger("MotionAssetGenerator")
 BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
+
+# Deferred until BASE_DIR is on sys.path: this file also runs as a script (Step 3.5).
+from src.video.render_progress import (
+    FrameProgressCallback,
+    RenderJobSpec,
+    RenderProgressTracker,
+    RenderTimingHistory,
+    estimate_render,
+    format_estimate,
+    make_render_job,
+)
+
 DATA_DIR = BASE_DIR / "data"
 SCRIPTS_DIR = DATA_DIR / "scripts"
 BROLL_DIR = DATA_DIR / "broll"
@@ -77,6 +89,7 @@ class MotionAssetPipeline:
         force: bool = False,
         enable_cinetic: bool = True,
         enable_argon: bool = True,
+        enable_render_progress: bool = True,
     ) -> None:
         self.output_dir = Path(output_dir).resolve() if output_dir else MOTION_DIR.resolve()
         self.broll_dir = Path(broll_dir).resolve() if broll_dir else BROLL_DIR.resolve()
@@ -84,6 +97,7 @@ class MotionAssetPipeline:
         self.force = force
         self.enable_cinetic = enable_cinetic
         self.enable_argon = enable_argon
+        self.enable_render_progress = enable_render_progress
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.broll_dir.mkdir(parents=True, exist_ok=True)
@@ -95,6 +109,7 @@ class MotionAssetPipeline:
         self,
         scene: dict[str, Any],
         duration_sec: float = 4.5,
+        on_frame: FrameProgressCallback | None = None,
     ) -> Path | None:
         """Renders an animated tactical vector map for a scene."""
         scene_id = scene.get("scene_id", 1)
@@ -130,6 +145,7 @@ class MotionAssetPipeline:
                 width=1920,
                 height=1080,
                 fps=24,
+                on_frame=on_frame,
             )
 
             if res.success and res.video_path and Path(res.video_path).is_file():
@@ -148,6 +164,7 @@ class MotionAssetPipeline:
         self,
         scene: dict[str, Any],
         duration_sec: float = 5.0,
+        on_frame: FrameProgressCallback | None = None,
     ) -> Path | None:
         """Renders an animated isometric CAD blueprint or declassified dossier."""
         scene_id = scene.get("scene_id", 1)
@@ -182,6 +199,7 @@ class MotionAssetPipeline:
                 fps=30,
                 force_procedural=True,  # Fast offline deterministic render
                 muted=True,
+                on_frame=on_frame,
             )
 
             if res.success and res.output_video_path and Path(res.output_video_path).is_file():
@@ -313,6 +331,93 @@ class MotionAssetPipeline:
 
         return None
 
+    def build_render_plan(
+        self, scenes: list[dict[str, Any]]
+    ) -> tuple[list[RenderJobSpec], int]:
+        """Plano pré-loop espelhando o dispatch de ``process_all_scenes``.
+
+        Retorna ``(jobs, skipped_cached)``: jobs já em cache (pulados em runtime)
+        não entram no plano nem na estimativa. Como o dispatch copia o clipe da
+        engine de estilo para ``broll/scene_<id>.mp4`` antes do bloco Cinetic,
+        esse arquivo é tratado como virtualmente existente — sem isso a
+        estimativa contaria trabalho que o runtime nem executa.
+        """
+        jobs: list[RenderJobSpec] = []
+        skipped = 0
+
+        def add(engine: str, s_id: int, duration: float, fps: int, w: int, h: int) -> None:
+            jobs.append(
+                make_render_job(
+                    job_id=f"scene{s_id}:{engine}",
+                    engine=engine,
+                    scene_id=s_id,
+                    duration_sec=duration,
+                    fps=fps,
+                    width=w,
+                    height=h,
+                )
+            )
+
+        for s in scenes:
+            s_id = int(s.get("scene_id", 0))
+            style = s.get("visual_style_type", "HERO_AI_DUAL_SHOT")
+            dur = float(s.get("estimated_duration_sec", 6.0))
+            creates_broll_mp4 = False
+
+            if style == "TACTICAL_MAP_MOTION":
+                creates_broll_mp4 = True
+                if self.force or self.dry_run or not (MAPS_DIR / f"tactical_map_scene_{s_id}.mp4").is_file():
+                    add("tactical_map", s_id, min(dur, 8.0), 24, 1920, 1080)
+                else:
+                    skipped += 1
+            elif style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER") or "blueprint" in style.lower():
+                creates_broll_mp4 = True
+                if style == "DECLASSIFIED_DOSSIER":
+                    template = "declassified_dossier"
+                elif "blueprint" in style.lower():
+                    template = "blueprint_notebook"
+                else:
+                    template = "anatomy_mechanical"
+                clip_out = self.output_dir / f"hyperframes_scene_{s_id}_{template}.mp4"
+                if self.force or self.dry_run or not clip_out.is_file():
+                    add("hyperframes", s_id, min(dur, 8.0), 30, 1920, 1080)
+                else:
+                    skipped += 1
+            elif style == "ARCHIVAL_KEN_BURNS" or "archival" in style.lower():
+                target_4k = IMAGES_4K_DIR / f"scene_{s_id}_archival_4k.jpg"
+                if self.force or self.dry_run or not target_4k.is_file():
+                    add("seedvr_4k_still", s_id, 1.0, 1, 3840, 2160)
+                else:
+                    skipped += 1
+
+            if s.get("overlay_recipe"):
+                out_png = self.output_dir / f"overlay_scene_{s_id}.png"
+                if self.force or self.dry_run or not out_png.is_file():
+                    add("tactical_overlay", s_id, 1.0, 1, 1920, 1080)
+                else:
+                    skipped += 1
+
+            if self.enable_cinetic:
+                target_broll = self.broll_dir / f"scene_{s_id}.mp4"
+                will_render = (
+                    self.force
+                    or self.dry_run
+                    or (not target_broll.is_file() and not creates_broll_mp4)
+                )
+                if will_render:
+                    add("netflix_investigative", s_id, dur, 30, 1920, 1080)
+                else:
+                    skipped += 1
+
+            if self.enable_argon:
+                target_argon = self.output_dir / f"argon_scene_{s_id}.mp4"
+                if self.force or self.dry_run or not target_argon.is_file():
+                    add("argon_documentary", s_id, dur, 30, 1920, 1080)
+                else:
+                    skipped += 1
+
+        return jobs, skipped
+
     def process_all_scenes(self, script_path: Path, limit: int = 0) -> dict[str, Any]:
         """Iterates through all scenes in screenplay manifest and synthesizes required assets."""
         with open(script_path, "r", encoding="utf-8") as f:
@@ -327,7 +432,7 @@ class MotionAssetPipeline:
             f"(script='{script_path.name}', dry_run={self.dry_run})"
         )
 
-        results = {
+        results: dict[str, Any] = {
             "maps_rendered": 0,
             "hyperframes_rendered": 0,
             "photos_4k_upscaled": 0,
@@ -336,6 +441,48 @@ class MotionAssetPipeline:
             "argon_rendered": 0,
             "scenes_processed": len(scenes),
         }
+
+        # Estimativa pré-render + barra honesta (IMP-0021): plano antes do loop,
+        # jobs em cache fora da conta, ETA recalibrado pelo tempo real.
+        planned_jobs, skipped_cached = self.build_render_plan(scenes)
+        history = RenderTimingHistory(self.output_dir / "render_timing_history.json")
+        estimate = estimate_render(planned_jobs, history=history, skipped_cached_jobs=skipped_cached)
+        results["render_jobs_planned"] = len(planned_jobs)
+        results["render_skipped_cached"] = skipped_cached
+        results["render_estimate_expected_sec"] = round(estimate.expected_sec, 2)
+        results["render_estimate_low_sec"] = round(estimate.low_sec, 2)
+        results["render_estimate_high_sec"] = round(estimate.high_sec, 2)
+        results["render_calibrated"] = estimate.calibrated
+
+        tracker: RenderProgressTracker | None = None
+        jobs_by_scene: dict[int, dict[str, RenderJobSpec]] = {}
+        if self.enable_render_progress:
+            logger.info("\n%s", format_estimate(estimate))
+            tracker = RenderProgressTracker(
+                planned_jobs,
+                estimate=estimate,
+                history=history,
+                snapshot_path=self.output_dir / "render_progress.json",
+                record_history=not self.dry_run,
+            )
+            for planned in planned_jobs:
+                jobs_by_scene.setdefault(planned.scene_id, {})[planned.engine] = planned
+            tracker.emit(force=True)
+
+        def _job_for(scene_id: Any, engine: str) -> RenderJobSpec | None:
+            return jobs_by_scene.get(int(scene_id), {}).get(engine)
+
+        def _start(job: RenderJobSpec | None) -> None:
+            if tracker is not None and job is not None:
+                tracker.start_job(job.job_id)
+
+        def _done(job: RenderJobSpec | None, ok: bool, error: str = "") -> None:
+            if tracker is None or job is None:
+                return
+            if ok:
+                tracker.complete_job(job.job_id)
+            else:
+                tracker.fail_job(job.job_id, error=error or "render retornou sem arquivo")
 
         for s in scenes:
             s_id = s.get("scene_id", 0)
@@ -356,11 +503,22 @@ class MotionAssetPipeline:
                     results["cinetic_rendered"] += 1
                 if self.enable_argon:
                     results["argon_rendered"] += 1
+                if tracker is not None:
+                    for planned in jobs_by_scene.get(int(s_id), {}).values():
+                        tracker.start_job(planned.job_id)
+                        tracker.complete_job(planned.job_id, elapsed_sec=0.0)
                 continue
 
             # 1. Maps
             if style == "TACTICAL_MAP_MOTION":
-                map_path = self.generate_tactical_map_for_scene(s, duration_sec=min(dur, 8.0))
+                map_job = _job_for(s_id, "tactical_map")
+                _start(map_job)
+                map_path = self.generate_tactical_map_for_scene(
+                    s,
+                    duration_sec=min(dur, 8.0),
+                    on_frame=tracker.frame_callback(map_job.job_id) if tracker is not None and map_job is not None else None,
+                )
+                _done(map_job, bool(map_path and map_path.is_file()))
                 if map_path and map_path.is_file():
                     results["maps_rendered"] += 1
                     # Ensure renderer finds it in broll
@@ -370,7 +528,14 @@ class MotionAssetPipeline:
 
             # 2. Isometric blueprints & declassified dossiers
             elif style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER") or "blueprint" in style.lower():
-                hf_path = self.generate_hyperframes_clip_for_scene(s, duration_sec=min(dur, 8.0))
+                hf_job = _job_for(s_id, "hyperframes")
+                _start(hf_job)
+                hf_path = self.generate_hyperframes_clip_for_scene(
+                    s,
+                    duration_sec=min(dur, 8.0),
+                    on_frame=tracker.frame_callback(hf_job.job_id) if tracker is not None and hf_job is not None else None,
+                )
+                _done(hf_job, bool(hf_path and hf_path.is_file()))
                 if hf_path and hf_path.is_file():
                     results["hyperframes_rendered"] += 1
                     target_broll = self.broll_dir / f"scene_{s_id}.mp4"
@@ -379,7 +544,10 @@ class MotionAssetPipeline:
 
             # 3. Archival Stills 4K Upscale
             elif style == "ARCHIVAL_KEN_BURNS" or "archival" in style.lower():
+                seedvr_job = _job_for(s_id, "seedvr_4k_still")
+                _start(seedvr_job)
                 img_path = self.generate_4k_archival_photo_for_scene(s)
+                _done(seedvr_job, bool(img_path and img_path.is_file()))
                 if img_path and img_path.is_file():
                     results["photos_4k_upscaled"] += 1
                     target_broll_img = self.broll_dir / f"scene_{s_id}.jpg"
@@ -388,7 +556,10 @@ class MotionAssetPipeline:
 
             # 4. Overlays (stamps, HUDs, lower-thirds)
             if s.get("overlay_recipe"):
+                overlay_job = _job_for(s_id, "tactical_overlay")
+                _start(overlay_job)
                 ol_path = self.generate_tactical_overlay_stamp_for_scene(s)
+                _done(overlay_job, bool(ol_path and ol_path.is_file()))
                 if ol_path and ol_path.is_file():
                     results["overlays_rendered"] += 1
 
@@ -396,6 +567,8 @@ class MotionAssetPipeline:
             if self.enable_cinetic:
                 target_broll = self.broll_dir / f"scene_{s_id}.mp4"
                 if not target_broll.exists() or self.force:
+                    netflix_job = _job_for(s_id, "netflix_investigative")
+                    _start(netflix_job)
                     try:
                         from src.video.netflix_investigative_motion import (
                             DossierConfig,
@@ -458,16 +631,23 @@ class MotionAssetPipeline:
                             ],
                             mirror_to_broll=True,
                         )
-                        c_path = inv_engine.render_scene_clip(dto)
+                        c_path = inv_engine.render_scene_clip(
+                            dto,
+                            on_frame=tracker.frame_callback(netflix_job.job_id) if tracker is not None and netflix_job is not None else None,
+                        )
+                        _done(netflix_job, bool(c_path and c_path.is_file()))
                         if c_path and c_path.is_file():
                             results["cinetic_rendered"] += 1
                     except Exception as exc:  # noqa: BLE001
+                        _done(netflix_job, False, str(exc))
                         logger.warning(f"Netflix investigative motion skipped for scene {s_id}: {exc}")
 
             # 6. Gemini 4 Argon Swiss-Telemetry Motion Engine - ALWAYS ON
             if self.enable_argon:
                 target_argon = self.output_dir / f"argon_scene_{s_id}.mp4"
                 if not target_argon.exists() or self.force:
+                    argon_job = _job_for(s_id, "argon_documentary")
+                    _start(argon_job)
                     try:
                         from src.video.argon_documentary_motion import (
                             ArgonDocumentaryConfig,
@@ -497,7 +677,13 @@ class MotionAssetPipeline:
                             duration_sec=dur,
                             fps=30,
                         )
-                        a_res = argon_engine.render_scene_video(argon_cfg, output_path=target_argon, preview_only=self.dry_run)
+                        a_res = argon_engine.render_scene_video(
+                            argon_cfg,
+                            output_path=target_argon,
+                            preview_only=self.dry_run,
+                            on_frame=tracker.frame_callback(argon_job.job_id) if tracker is not None and argon_job is not None else None,
+                        )
+                        _done(argon_job, bool(a_res.video_path.is_file()))
                         if a_res.video_path.is_file():
                             results["argon_rendered"] += 1
                             # Mirror to broll for video assembler
@@ -505,7 +691,11 @@ class MotionAssetPipeline:
                             if not broll_target.exists() or self.force:
                                 shutil.copy2(a_res.video_path, broll_target)
                     except Exception as exc:  # noqa: BLE001
+                        _done(argon_job, False, str(exc))
                         logger.warning(f"Argon motion skipped for scene {s_id}: {exc}")
+
+        if tracker is not None:
+            tracker.finish()
 
         logger.info(
             f"✅ Motion Asset Synthesis complete: "
@@ -528,6 +718,7 @@ def main() -> None:
     parser.add_argument("--force", action="store_true", help="Overwrite existing pre-rendered assets")
     parser.add_argument("--teaser", action="store_true", help="Only process the 3-scene teaser")
     parser.add_argument("--limit-scenes", type=int, default=0, help="Limit number of scenes (0 for all)")
+    parser.add_argument("--no-progress", action="store_true", help="Disable render estimate, progress bar and snapshot JSON")
     args = parser.parse_args()
 
     script_path = resolve_script_path(args.script)
@@ -538,6 +729,7 @@ def main() -> None:
         broll_dir=args.broll_dir or BROLL_DIR,
         dry_run=args.dry_run,
         force=args.force,
+        enable_render_progress=not args.no_progress,
     )
 
     t0 = time.time()
@@ -552,6 +744,12 @@ def main() -> None:
     print(f"   HyperFrames Blueprints: {results['hyperframes_rendered']}")
     print(f"   4K Archival Photos: {results['photos_4k_upscaled']}")
     print(f"   Tactical Overlays: {results['overlays_rendered']}")
+    print(
+        f"   Render Estimate: {results.get('render_jobs_planned', 0)} jobs, "
+        f"{results.get('render_estimate_expected_sec', 0.0):.1f}s expected "
+        f"({results.get('render_estimate_low_sec', 0.0):.1f}s-{results.get('render_estimate_high_sec', 0.0):.1f}s) "
+        f"[{results.get('render_skipped_cached', 0)} cached skipped]"
+    )
     print(f"   Elapsed Time: {elapsed:.2f}s")
     print("=" * 60 + "\n")
 

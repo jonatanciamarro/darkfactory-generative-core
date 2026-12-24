@@ -31,6 +31,7 @@ from src.video.ffmpeg_processor import (
     get_ffmpeg_binary,
     probe_video,
 )
+from src.video.render_progress import FrameProgressCallback
 
 logger = logging.getLogger("hyperframes_engine")
 
@@ -580,6 +581,7 @@ class HyperFramesMotionEngine:
         run_qa_gate: bool = False,
         vision_critique: bool = False,
         strict_qa: bool = False,
+        on_frame: FrameProgressCallback | None = None,
     ) -> MotionCompositionResult:
         """Render HTML/SVG contracts and encode the final MP4 motion clip."""
         if template not in MOTION_TEMPLATES:
@@ -661,6 +663,7 @@ class HyperFramesMotionEngine:
                 muted=muted,
                 seed=resolved_seed,
                 personality=personality_key,
+                on_frame=on_frame,
             )
             backend_used = "procedural_ffmpeg"
 
@@ -764,6 +767,7 @@ class HyperFramesMotionEngine:
         muted: bool,
         seed: int | None = None,
         personality: str | None = None,
+        on_frame: FrameProgressCallback | None = None,
     ) -> tuple[bool, str | None]:
         """Render crisp procedural frames in memory and pipe directly to FFmpeg H.264."""
         ffmpeg_bin = get_ffmpeg_binary()
@@ -837,6 +841,8 @@ class HyperFramesMotionEngine:
                     personality=personality_key,
                 )
                 proc.stdin.write(frame.tobytes())
+                if on_frame is not None:
+                    on_frame(idx + 1, total_frames)
             proc.stdin.close()
             stderr_bytes = proc.stderr.read() if proc.stderr else b""
             proc.wait(timeout=120)

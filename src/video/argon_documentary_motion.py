@@ -21,6 +21,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from src.video.ffmpeg_processor import get_ffmpeg_binary
+from src.video.render_progress import FrameProgressCallback
 
 logger = logging.getLogger("argon_documentary_motion")
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -255,6 +256,7 @@ class ArgonMotionEngine:
         config: ArgonDocumentaryConfig,
         output_path: Path | None = None,
         preview_only: bool = False,
+        on_frame: FrameProgressCallback | None = None,
     ) -> ArgonRenderResult:
         """Render the Argon scene composition using Playwright Headless Chromium and FFmpeg."""
         from playwright.sync_api import sync_playwright
@@ -368,6 +370,8 @@ class ArgonMotionEngine:
                     proc.stdin.write(frame_png)
                 except (BrokenPipeError, OSError):
                     break
+                if on_frame is not None:
+                    on_frame(frame_idx + 1, total_frames)
             if proc.stdin:
                 proc.stdin.close()
             proc.wait()
@@ -389,11 +393,17 @@ class ArgonMotionEngine:
         )
 
     def render_scene_clip(
-        self, config: ArgonDocumentaryConfig, output_path: Path | None = None
+        self,
+        config: ArgonDocumentaryConfig,
+        output_path: Path | None = None,
+        on_frame: FrameProgressCallback | None = None,
     ) -> Path:
         """Helper to render scene and mirror directly to data/broll/ for montage assembly."""
         res = self.render_scene_video(
-            config=config, output_path=output_path, preview_only=False
+            config=config,
+            output_path=output_path,
+            preview_only=False,
+            on_frame=on_frame,
         )
         mirror_path = self.broll_dir / f"scene_{config.scene_id}.mp4"
         try:
