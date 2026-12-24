@@ -1,0 +1,417 @@
+"""Evidence-board investigative motion test (Netflix/BBC reference style).
+
+Single continuous camera move across a 3D cork evidence board (2400x1350
+world in a 1920x1080 frame): cards pin in one by one, orbital routes draw
+themselves, a typed teletype document reveals line by line, a radar sweep
+rotates, red strings connect the evidence, and the camera pushes into the
+real archival portrait of Stanislav Petrov. All motion lives in one GSAP
+timeline scrubbed deterministically frame-by-frame through Playwright
+(mirroring the Argon engine), then Kodak grading, Foley sync and the Kokoro
+narration mix at -14 LUFS.
+
+Output: data/output/motion_test_board/evidence_board_final.mp4 (not versioned)
+"""
+
+from __future__ import annotations
+
+import base64
+import subprocess
+import sys
+from pathlib import Path
+
+import soundfile as sf
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.video.cinematic_color import CinematicColorGrader
+from src.video.ffmpeg_processor import (
+    get_ffmpeg_binary,
+    probe_duration_with_ffmpeg,
+    probe_video,
+)
+from src.video.foley_library import FoleyLibrary
+
+WORK_DIR = PROJECT_ROOT / "data" / "output" / "motion_test_board"
+PHOTO = PROJECT_ROOT / "data" / "broll" / "stanislav_petrov_2016_enhanced.jpg"
+NARRATION = (
+    PROJECT_ROOT / "data" / "output" / "motion_test_20s" / "narration_kokoro.wav"
+)
+FINAL_MP4 = WORK_DIR / "evidence_board_final.mp4"
+FPS = 24
+DURATION = 21.0
+WORLD_W, WORLD_H = 2400, 1350
+
+
+def build_html() -> str:
+    photo_b64 = base64.b64encode(PHOTO.read_bytes()).decode("ascii")
+    return f"""<!DOCTYPE html><html><head><meta charset='utf-8'>
+<style>
+  * {{ margin:0; padding:0; box-sizing:border-box; }}
+  html,body {{ width:1920px; height:1080px; overflow:hidden; background:#14100c; }}
+  #viewport {{ width:1920px; height:1080px; overflow:hidden; perspective:1400px; }}
+  #stage {{ width:{WORLD_W}px; height:{WORLD_H}px; position:absolute; left:0px; top:0px;
+            transform-origin:1200px 675px; transform-style:preserve-3d; }}
+  .board {{ position:absolute; inset:0; border-radius:18px;
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(255,214,150,.20), transparent 55%),
+      radial-gradient(ellipse at 78% 82%, rgba(0,0,0,.45), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 2px, transparent 2px 7px),
+      repeating-linear-gradient(90deg, rgba(255,235,200,.05) 0 3px, transparent 3px 9px),
+      repeating-linear-gradient(45deg, rgba(0,0,0,.10) 0 5px, transparent 5px 13px),
+      #7a5230;
+    box-shadow: inset 0 0 180px rgba(0,0,0,.75), inset 0 0 40px rgba(0,0,0,.6);
+    transform: translateZ(0px);
+  }}
+  .frame {{ position:absolute; inset:0; border:26px solid #4a3421; border-radius:18px;
+            box-shadow: inset 0 0 0 3px #2e1f13; transform: translateZ(10px); pointer-events:none; }}
+  .card {{ position:absolute; background:#f2ead8; color:#26221b; padding:18px 20px 14px;
+           box-shadow: 0 18px 34px rgba(0,0,0,.55); transform-style:preserve-3d; }}
+  .card .cap {{ font-family:Consolas,'Courier New',monospace; font-size:19px; letter-spacing:2px; }}
+  .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-13px; left:50%;
+          margin-left:-13px; transform: translateZ(46px);
+          background: radial-gradient(circle at 35% 32%, #ff8a7a, #c81e1e 55%, #5e0a0a);
+          box-shadow: 0 6px 10px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.5); }}
+  .photo-card {{ right:150px; top:120px; width:560px; transform: rotate(2.2deg); }}
+  .photo-card img {{ width:100%; display:block; filter: sepia(.28) contrast(1.05); }}
+  .map-card {{ left:130px; top:150px; width:780px; background:#101623; color:#d7e6f5; }}
+  .doc-card {{ left:170px; bottom:150px; width:640px; transform: rotate(-1.6deg); }}
+  .radar-card {{ right:190px; bottom:140px; width:520px; background:#0b0f0c; color:#b9f5c8; }}
+  .tape {{ position:absolute; width:150px; height:42px; top:-20px; left:36px; opacity:.75;
+           background:linear-gradient(100deg, rgba(238,225,180,.85), rgba(220,205,160,.65));
+           transform: rotate(-4deg); box-shadow:0 3px 6px rgba(0,0,0,.3); }}
+  .tele {{ overflow:hidden; white-space:nowrap; width:0; font-family:Consolas,'Courier New',monospace;
+           font-size:24px; line-height:1.55; letter-spacing:1px; }}
+  .tele b {{ color:#a31212; }}
+  .radar {{ position:relative; width:300px; height:300px; margin:10px auto 4px; border-radius:50%;
+            border:3px solid #2c5c38; overflow:hidden;
+            background: radial-gradient(circle, transparent 0 18%, rgba(70,255,140,.10) 19% 20%, transparent 21% 38%, rgba(70,255,140,.10) 39% 40%, transparent 41% 58%, rgba(70,255,140,.10) 59% 60%, transparent 61% 78%, rgba(70,255,140,.10) 79% 80%, transparent 81%); }}
+  #sweep {{ position:absolute; inset:0; border-radius:50%;
+            background: conic-gradient(from 0deg, rgba(90,255,150,.55), transparent 24%); }}
+  .counter {{ font-family:'Arial Black',Arial; font-size:64px; text-align:center; color:#8dffab; }}
+  .counter span {{ display:none; }}
+  #strings {{ position:absolute; inset:0; transform: translateZ(70px); pointer-events:none; }}
+  .str {{ fill:none; stroke:#d7263d; stroke-width:6; stroke-linecap:round;
+          filter: drop-shadow(0 4px 4px rgba(0,0,0,.55)); }}
+  .spot {{ position:absolute; width:1500px; height:1100px; pointer-events:none;
+           background: radial-gradient(ellipse, rgba(255,226,170,.16), transparent 65%);
+           transform: translateZ(120px); }}
+  .dust {{ position:absolute; width:5px; height:5px; border-radius:50%; background:rgba(255,240,200,.7);
+           transform: translateZ(150px); }}
+  #headline {{ position:absolute; left:120px; bottom:56px; transform: translateZ(200px); color:#f5efe2; }}
+  #headline .brand {{ font-family:Consolas,monospace; font-size:22px; letter-spacing:6px; color:#ff5a4e; }}
+  #headline h1 {{ font-family:'Arial Black',Arial; font-size:104px; letter-spacing:1px; line-height:.98;
+                  text-shadow: 0 6px 18px rgba(0,0,0,.8); }}
+  #headline h1 .w {{ display:inline-block; opacity:0; }}
+  #thesis {{ position:absolute; right:140px; top:60px; width:640px; text-align:right;
+             font-family:Georgia,serif; font-style:italic; font-size:34px; color:#efe6d2;
+             transform: translateZ(200px); text-shadow:0 4px 12px rgba(0,0,0,.85); }}
+  #thesis .w {{ opacity:0; }}
+  .marker-label {{ font-family:Consolas,monospace; font-size:20px; fill:#cfe3ff; letter-spacing:2px; }}
+  .route {{ fill:none; stroke:#59d7ff; stroke-width:5; stroke-linecap:round;
+            filter: drop-shadow(0 0 8px rgba(89,215,255,.8)); }}
+  .route2 {{ fill:none; stroke:#ff5a4e; stroke-width:4; stroke-dasharray:14 10; opacity:.9; }}
+</style></head><body>
+<div id='viewport'><div id='stage'>
+  <div class='board'></div><div class='frame'></div>
+
+  <div class='card map-card' id='mapcard'>
+    <div class='pin'></div>
+    <div class='cap' style='color:#9fd8ff'>OKO-4 // ORBITAL TRACK — 1983-09-26 00:14:26</div>
+    <svg width='740' height='430' viewBox='0 0 740 430'>
+      <defs><pattern id='g' width='46' height='46' patternUnits='userSpaceOnUse'>
+        <path d='M46 0H0V46' fill='none' stroke='rgba(120,180,255,.14)' stroke-width='1'/></pattern></defs>
+      <rect width='740' height='430' fill='url(#g)'/>
+      <path class='route2' d='M70 330 Q 330 60 640 170'/>
+      <path id='route1' class='route' d='M70 340 Q 340 40 650 160'/>
+      <circle cx='70' cy='340' r='9' fill='#59d7ff'/>
+      <text class='marker-label' x='88' y='336'>MALMSTROM AFB</text>
+      <g id='target'><circle cx='650' cy='160' r='13' fill='none' stroke='#ff5a4e' stroke-width='4'/>
+      <circle cx='650' cy='160' r='5' fill='#ff5a4e'/></g>
+      <text class='marker-label' x='470' y='140' fill='#ff5a4e'>SERPUKHOV-15</text>
+    </svg>
+    <div class='cap'>SUN-GLINT REFLECTION — FALSE ALARM</div>
+  </div>
+
+  <div class='card photo-card' id='photocard'>
+    <div class='pin'></div><div class='tape'></div>
+    <img src='data:image/jpeg;base64,{photo_b64}'/>
+    <div class='cap'>STANISLAV PETROV — DUTY OFFICER, SERPUKHOV-15</div>
+  </div>
+
+  <div class='card doc-card' id='doccard'>
+    <div class='pin'></div>
+    <div class='cap' style='color:#a31212'>EARLY WARNING LOG // 1983-09-26</div>
+    <div class='tele' id='t1'>00:14:26  <b>LAUNCH DETECTED</b> ×5</div>
+    <div class='tele' id='t2'>00:15:02  ASSESSMENT .......... <b>DOUBT</b></div>
+    <div class='tele' id='t3'>00:20:00  REPORTED AS FALSE ALARM</div>
+  </div>
+
+  <div class='card radar-card' id='radarcard'>
+    <div class='pin'></div>
+    <div class='cap' style='text-align:center'>SATELLITE SWEEP // OKO-4</div>
+    <div class='radar'><div id='sweep'></div></div>
+    <div class='counter'>
+      <span id='c0'>0</span><span id='c1'>1</span><span id='c2'>2</span><span id='c3'>3</span><span id='c4'>4</span><span id='c5'>5</span>
+    </div>
+    <div class='cap' style='text-align:center'>SIGNALS REPORTED</div>
+  </div>
+
+  <svg id='strings' width='{WORLD_W}' height='{WORLD_H}' viewBox='0 0 {WORLD_W} {WORLD_H}'>
+    <path id='str1' class='str' d='M1830 150 Q 1400 480 920 300'/>
+    <path id='str2' class='str' d='M520 760 Q 660 980 560 1080'/>
+    <path id='str3' class='str' d='M1080 1140 Q 1420 1080 1720 1020'/>
+    <path id='str4' class='str' d='M1980 700 Q 1960 880 1780 1010'/>
+  </svg>
+
+  <div class='spot' id='spot'></div>
+  <div id='thesis'><span class='w'>He </span><span class='w'>chose </span><span class='w'>doubt.</span></div>
+  <div id='headline'><div class='brand'>DECLASSIFIED // EVIDENCE BOARD</div>
+    <h1><span class='w'>SEPTEMBER</span> <span class='w'>26,</span> <span class='w'>1983</span></h1></div>
+</div></div>
+<script>
+(function(){{
+  const svgPaths = ['route1','str1','str2','str3','str4'];
+  svgPaths.forEach(id=>{{
+    const p = document.getElementById(id);
+    const L = p.getTotalLength();
+    p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
+    p.dataset.len = L;
+  }});
+  // deterministic dust field (seeded pseudo-random from index)
+  const stage = document.getElementById('stage');
+  for (let i=0;i<26;i++){{
+    const d = document.createElement('div'); d.className='dust';
+    const x = (i*373)%2300+40, y=(i*521)%1250+40, s=3+(i%4);
+    d.style.left=x+'px'; d.style.top=y+'px'; d.style.width=s+'px'; d.style.height=s+'px';
+    d.dataset.i=i; stage.appendChild(d);
+  }}
+}})();
+</script>
+<script>
+(function(){{
+  const $ = id => document.getElementById(id);
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const smooth = v => {{ v = clamp01(v); return v*v*(3-2*v); }};
+  const seg = (t,a,b) => smooth((t-a)/(b-a));
+  const lerp = (a,b,k) => a+(b-a)*k;
+  const stage = $('stage');
+  const CAM = [[0,.74,80,40,4,-3],[5.1,1.06,-200,-100,1,2],[7.8,1.0,120,40,0,0],[11.6,1.28,-700,-60,-2,-4],[15.2,.88,60,30,1,1],[18.6,1.16,-280,-150,-1,-2],[21,1.24,-320,-170,0,-2]];
+  function camAt(t) {{
+    for (let i=0;i<CAM.length-1;i++) {{
+      const a=CAM[i], b=CAM[i+1];
+      if (t<=b[0] || i===CAM.length-2) {{
+        const k=smooth((t-a[0])/(b[0]-a[0]));
+        return [lerp(a[1],b[1],k), lerp(a[2],b[2],k), lerp(a[3],b[3],k), lerp(a[4],b[4],k), lerp(a[5],b[5],k)];
+      }}
+    }}
+    const l=CAM[CAM.length-1]; return [l[1],l[2],l[3],l[4],l[5]];
+  }}
+  function setTime(t) {{
+    const c=camAt(t);
+    stage.style.transform = `translate(${{c[1]}}px,${{c[2]}}px) scale(${{c[0]}}) rotateX(${{c[3]}}deg) rotateY(${{c[4]}}deg)`;
+    document.querySelectorAll('#headline .w').forEach((el,i)=>{{
+      const k=seg(t,0.4+i*0.35,0.9+i*0.35);
+      el.style.opacity=k; el.style.transform=`translateY(${{(1-k)*44}}px)`;
+    }});
+    const mk=seg(t,1.2,2.0), mc=$('mapcard');
+    mc.style.opacity=mk; mc.style.transform=`translateY(${{(1-mk)*-90}}px) rotate(${{(1-mk)*-3}}deg)`;
+    const r1=$('route1'); r1.style.strokeDashoffset=r1.dataset.len*(1-seg(t,1.8,4.4));
+    const pulseK=clamp01((t-4.2)/0.4)*(t<7?1:0);
+    const pulse=1+0.25*Math.sin(Math.max(0,t-4.2)*10)*pulseK;
+    const tg=$('target'); tg.style.transform=`scale(${{pulse}})`; tg.style.transformOrigin='650px 160px';
+    const dk=clamp01((t-4.6)/0.7);
+    const bounce=dk<1?Math.sin(dk*Math.PI*0.9)*(1-dk)*40:0;
+    const dc=$('doccard'); dc.style.opacity=seg(t,4.6,5.0);
+    dc.style.transform=`translateY(${{(1-smooth(dk))*-160+bounce}}px) rotate(${{lerp(3,-1.6,smooth(dk))}}deg)`;
+    $('t1').style.width=(seg(t,5.2,6.3)*100)+'%';
+    $('t2').style.width=(seg(t,6.4,7.5)*100)+'%';
+    $('t3').style.width=(seg(t,7.6,8.7)*100)+'%';
+    const pk=seg(t,8.8,9.7), pc=$('photocard');
+    pc.style.opacity=pk; pc.style.transform=`scale(${{lerp(1.35,1,pk)}}) rotate(${{lerp(6,2.2,pk)}}deg)`;
+    ['str1','str2','str3','str4'].forEach((id,idx)=>{{
+      const p=$(id); p.style.strokeDashoffset=p.dataset.len*(1-seg(t,10.2+idx*0.9,11.7+idx*0.9));
+    }});
+    const radk=seg(t,13.6,14.3), rc=$('radarcard');
+    rc.style.opacity=radk; rc.style.transform=`translateY(${{(1-radk)*120}}px) rotate(${{lerp(2,0,radk)}}deg)`;
+    $('sweep').style.transform=`rotate(${{lerp(0,340,clamp01((t-13.8)/3.4))}}deg)`;
+    const ci=t<14.0?-1:Math.min(5,Math.floor((t-14.0)/0.5));
+    for(let k=0;k<=5;k++) $('c'+k).style.display=(k===ci?'inline':'none');
+    document.querySelectorAll('#thesis .w').forEach((el,i)=>{{ el.style.opacity=seg(t,17.4+i*0.5,17.9+i*0.5); }});
+    const sk=seg(t,9.0,15.0);
+    $('spot').style.transform=`translate(${{lerp(-500,700,sk)}}px,${{lerp(-200,160,sk)}}px)`;
+    document.querySelectorAll('.dust').forEach((d,i)=>{{
+      const dx=(((i*137)%160)-80)*(t/21), dy=(((i*89)%120)-60)*(t/21);
+      d.style.transform=`translate(${{dx}}px,${{dy}}px)`;
+    }});
+  }}
+  window.__setTime=setTime; setTime(0);
+}})();
+</script>
+</body></html>"""
+
+
+def render_board() -> Path:
+    from playwright.sync_api import sync_playwright
+
+    html = build_html()
+    html_path = WORK_DIR / "evidence_board.html"
+    html_path.write_text(html, encoding="utf-8")
+    out_mp4 = WORK_DIR / "evidence_board_silent.mp4"
+    ffmpeg = get_ffmpeg_binary()
+    total_frames = int(DURATION * FPS)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1920, "height": 1080})
+        page.set_default_timeout(30000)
+        page.set_content(html, wait_until="domcontentloaded", timeout=60000)
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-f",
+            "image2pipe",
+            "-vcodec",
+            "png",
+            "-r",
+            str(FPS),
+            "-i",
+            "-",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "fast",
+            "-crf",
+            "17",
+            "-pix_fmt",
+            "yuv420p",
+            str(out_mp4),
+        ]
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        assert proc.stdin is not None
+        for frame in range(total_frames):
+            t = frame / FPS
+            page.evaluate(
+                "(t)=>{window.__setTime(t); return new Promise(r=>"
+                "requestAnimationFrame(()=>requestAnimationFrame(r)));}",
+                t,
+            )
+            png = page.screenshot(type="png")
+            try:
+                proc.stdin.write(png)
+            except (BrokenPipeError, OSError):
+                break
+        proc.stdin.close()
+        proc.wait()
+        browser.close()
+    return out_mp4
+
+
+def make_foley() -> dict[str, Path]:
+    library = FoleyLibrary()
+    stems: dict[str, Path] = {}
+    for name in ("stamp_slam", "whoosh_subtle", "radar_ping", "paper_rustle"):
+        pcm = library.synthesize_sfx(name)
+        if len(pcm):
+            path = WORK_DIR / f"foley_{name}.wav"
+            sf.write(str(path), pcm, 44100)
+            stems[name] = path
+    return stems
+
+
+def final_mix(ffmpeg: str, graded: Path, stems: dict[str, Path]) -> Path:
+    events: list[tuple[str, float, float]] = []
+    for name, delay, gain in [
+        ("paper_rustle", 4.7, 0.35),
+        ("whoosh_subtle", 0.7, 0.30),
+        ("whoosh_subtle", 8.3, 0.30),
+        ("stamp_slam", 9.6, 0.85),
+        ("whoosh_subtle", 12.1, 0.25),
+        ("radar_ping", 13.9, 0.55),
+        ("radar_ping", 16.4, 0.45),
+    ]:
+        if name in stems:
+            events.append((name, delay, gain))
+    cmd = [ffmpeg, "-y", "-i", str(graded), "-i", str(NARRATION)]
+    for name, _d, _g in events:
+        cmd += ["-i", str(stems[name])]
+    delays = "".join(
+        f"[{i + 2}:a]adelay={int(d * 1000)}|{int(d * 1000)},volume={g}[s{i}];"
+        for i, (_n, d, g) in enumerate(events)
+    )
+    graph = (
+        "[1:a]adelay=300|300[narr];"
+        + delays
+        + f"[narr]{''.join(f'[s{i}]' for i in range(len(events)))}"
+        + f"amix=inputs={1 + len(events)}:normalize=0:dropout_transition=0,"
+        "loudnorm=I=-14:TP=-1.0:LRA=11,alimiter=limit=0.89,apad[a]"
+    )
+    cmd += [
+        "-filter_complex",
+        graph,
+        "-map",
+        "0:v",
+        "-map",
+        "[a]",
+        "-t",
+        "21",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        str(FINAL_MP4),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(f"final mix failed:\n{proc.stderr[-2000:]}")
+    return FINAL_MP4
+
+
+def main() -> None:
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    ffmpeg = get_ffmpeg_binary()
+    silent = render_board()
+    print(f"[1/4] board rendered: {silent}")
+    grader = CinematicColorGrader(ffmpeg)
+    graded = WORK_DIR / "graded_silent.mp4"
+    ok = grader.apply_grade(silent, graded)
+    print(f"[2/4] kodak grade+grain ok={ok}")
+    stems = make_foley()
+    print(f"[3/4] foley stems: {sorted(stems)}")
+    final = final_mix(ffmpeg, graded, stems)
+    props = probe_video(final)
+    print(f"[4/4] FINAL {final}")
+    print(
+        f"SPECS {props.width}x{props.height} @{props.fps}fps {props.duration_seconds}s "
+        f"{props.video_codec}+{props.audio_codec} {props.filesize_bytes / 1048576:.2f}MB "
+        f"narr={probe_duration_with_ffmpeg(NARRATION):.2f}s"
+    )
+    for t in (2, 6, 11, 16, 20):
+        subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-ss",
+                str(t),
+                "-i",
+                str(final),
+                "-frames:v",
+                "1",
+                str(WORK_DIR / f"frame_{t}s.jpg"),
+            ],
+            timeout=120,
+            check=False,
+        )
+
+
+if __name__ == "__main__":
+    main()
