@@ -229,7 +229,7 @@ def build_html() -> str:
   * {{ margin:0; padding:0; box-sizing:border-box; }}
   html,body {{ width:1920px; height:1080px; overflow:hidden; background:#14100c; }}
   #viewport {{ width:1920px; height:1080px; overflow:hidden; perspective:1400px; }}
-  #stage {{ width:{WORLD_W}px; height:{WORLD_H}px; position:absolute; left:0px; top:0px;
+  #stage {{ width:{WORLD_W}px; height:{WORLD_H}px; position:absolute; left:-240px; top:-135px;
             transform-origin:1200px 675px; transform-style:preserve-3d; }}
   .board {{ position:absolute; inset:0; border-radius:18px;
     background:
@@ -438,7 +438,7 @@ def build_html() -> str:
   const seg = (t,a,b) => smooth((t-a)/(b-a));
   const lerp = (a,b,k) => a+(b-a)*k;
   const stage = $('stage');
-  const CAM = [[0,.66,0,0,4,-3],[5.1,.92,390,190,1,2],[7.8,.90,323,-266,0,0],[11.6,.95,-490,165,-2,-4],[15.2,.68,0,0,1,1],[18.6,.95,-411,-350,-1,-2],[21,.68,0,0,0,-2]];
+  const CAM = [[0,.66,0,0,1,-1],[5.1,.92,390,190,1,2],[7.8,.90,323,-266,0,0],[11.6,.95,-490,165,-2,-4],[15.2,.68,0,0,1,1],[18.6,.95,-411,-350,-1,-2],[21,.68,0,0,0,0]];
   function camAt(t) {{
     for (let i=0;i<CAM.length-1;i++) {{
       const a=CAM[i], b=CAM[i+1];
