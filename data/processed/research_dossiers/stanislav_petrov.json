@@ -10,36 +10,50 @@
   ],
   "media_assets": [
     {
-      "title": "File:2023 Warszawa Ogród Sprawiedliwych, Stanisław Jewgrafowicz Pietrow.jpg",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8e/2023_Warszawa_Ogr%C3%B3d_Sprawiedliwych%2C_Stanis%C5%82aw_Jewgrafowicz_Pietrow.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
-      "license_name": "CC0",
-      "source": "wikimedia_commons",
-      "local_path": null
-    },
-    {
-      "title": "File:Father Stanislav Petrov.png",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Father_Stanislav_Petrov.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
-      "license_name": "Public domain",
-      "source": "wikimedia_commons",
-      "local_path": null
-    },
-    {
-      "title": "File:Stanislav Petrov memorial stone.jpg",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Stanislav_Petrov_memorial_stone.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
-      "license_name": "Public domain",
-      "source": "wikimedia_commons",
-      "local_path": null
-    },
-    {
-      "title": "РИК \"Россия 24\" : RUSSIA24 : January 22, 2023 11:30am-12:01pm MSK",
-      "url": "https://archive.org/details/RUSSIA24_20230122_083000_RIK_Rossiya_24",
+      "title": "РИК \"Россия 24\" : RUSSIA24 : March 29, 2026 12:00pm-12:31pm MSK",
+      "url": "https://archive.org/details/RUSSIA24_20260329_090000_RIK_Rossiya_24",
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
     },
     {
-      "title": "NoticieroTelemundo 48 Primera Edicion : KSTS : March 29, 2016 6:00am-7:01am PDT",
-      "url": "https://archive.org/details/KSTS_20160329_130000_NoticieroTelemundo_48_Primera_Edicion",
+      "title": "Early HD videos",
+      "url": "https://archive.org/details/draculas-haunted-castle-1996-1080i-hd-60-fps-hdvs-cg-showscan-ride-video-bx-xjrcurtm",
+      "license_name": "publicdomain",
+      "source": "internet_archive",
+      "local_path": null
+    },
+    {
+      "title": "Radio War Nerd EP102Russian Civil War + Remembering Stanislav Petrov",
+      "url": "https://archive.org/details/147_exiledonline.com45wn84klrzmediarwn_ep_102_v31",
+      "license_name": "publicdomain",
+      "source": "internet_archive",
+      "local_path": null
+    },
+    {
+      "title": "ZVEZDA : April 10, 2026 8:00pm-8:30pm MSK",
+      "url": "https://archive.org/details/ZVEZDA_20260410_170000",
+      "license_name": "publicdomain",
+      "source": "internet_archive",
+      "local_path": null
+    },
+    {
+      "title": "What The Prisoner's Dilemma Reveals About Life, The Universe, and Everything",
+      "url": "https://archive.org/details/youtube-mScpHTIi-kM",
+      "license_name": "publicdomain",
+      "source": "internet_archive",
+      "local_path": null
+    },
+    {
+      "title": "60 Minutes : WUSA : November 1, 2015 7:30pm-8:31pm EST",
+      "url": "https://archive.org/details/WUSA_20151102_003000_60_Minutes",
+      "license_name": "publicdomain",
+      "source": "internet_archive",
+      "local_path": null
+    },
+    {
+      "title": "The Price is Right (September 26, 1983)",
+      "url": "https://archive.org/details/tpir-5011d",
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
@@ -50,43 +64,14 @@
       "license_name": "publicdomain",
       "source": "internet_archive",
       "local_path": null
-    },
-    {
-      "title": "KTVU Mornings Weekend Edition : KTVU : July 30, 2016 7:00am-10:01am PDT",
-      "url": "https://archive.org/details/KTVU_20160730_140000_KTVU_Mornings_Weekend_Edition",
-      "license_name": "publicdomain",
-      "source": "internet_archive",
-      "local_path": null
-    },
-    {
-      "title": "Alameda Sheriff's Deputies Lied in Reports About Beating of Stanislav Petrov",
-      "url": "https://archive.org/details/AlamedaSheriffsbeating2015Nov",
-      "license_name": "publicdomain",
-      "source": "internet_archive",
-      "local_path": null
-    },
-    {
-      "title": "ABC7 News 4:00PM : KGO : November 26, 2015 4:00pm-5:01pm PST",
-      "url": "https://archive.org/details/KGO_20151127_000000_ABC7_News_400PM",
-      "license_name": "publicdomain",
-      "source": "internet_archive",
-      "local_path": null
-    },
-    {
-      "title": "Churches And Monasteries Religious Tourism In Veliko Tarnovo",
-      "url": "https://archive.org/details/churches-and-monasteries-religious-tourism-in-veliko-tarnovo",
-      "license_name": "publicdomain",
-      "source": "internet_archive",
-      "local_path": null
     }
   ],
   "cache_files": [
-    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_wikipedia.json",
-    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_wikimedia.json",
-    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_internet_archive.json",
-    "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/raw/research_cache/stanislav_petrov_nasa.json"
+    "C:/Users/WDAGUtilityAccount/Downloads/Nova pasta (2)/darkfactory-generative-core/data/raw/research_cache/stanislav_petrov_wikipedia.json",
+    "C:/Users/WDAGUtilityAccount/Downloads/Nova pasta (2)/darkfactory-generative-core/data/raw/research_cache/stanislav_petrov_wikimedia.json",
+    "C:/Users/WDAGUtilityAccount/Downloads/Nova pasta (2)/darkfactory-generative-core/data/raw/research_cache/stanislav_petrov_internet_archive.json"
   ],
-  "output_file": "C:/Users/WDAGUtilityAccount/Downloads/dark/darkfactory-generative-core-main/data/processed/research_dossiers/stanislav_petrov.json",
+  "output_file": "C:/Users/WDAGUtilityAccount/Downloads/Nova pasta (2)/darkfactory-generative-core/data/processed/research_dossiers/stanislav_petrov.json",
   "used_local_fallback": false,
-  "generated_at": "2026-12-20T04:41:44.330025+00:00"
+  "generated_at": "2026-12-24T04:03:28.116017+00:00"
 }
