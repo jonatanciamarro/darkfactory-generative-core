@@ -92,6 +92,7 @@ class KokoroNarrator:
     ) -> None:
         if model_path is None:
             candidates = [
+                PROJECT_ROOT / "data" / "models" / "kokoro" / "kokoro-v1.0.onnx",
                 PROJECT_ROOT / "data" / "models" / "kokoro" / "kokoro-v0_19.onnx",
                 PROJECT_ROOT.parent
                 / "data"
@@ -108,6 +109,7 @@ class KokoroNarrator:
                     break
         if voices_path is None:
             candidates = [
+                PROJECT_ROOT / "data" / "models" / "kokoro" / "voices-v1.0.bin",
                 PROJECT_ROOT / "data" / "models" / "kokoro" / "voices.bin",
                 PROJECT_ROOT.parent / "data" / "models" / "kokoro" / "voices.bin",
                 Path(
@@ -121,7 +123,7 @@ class KokoroNarrator:
         self.model_path = model_path
         self.voices_path = voices_path
         self.default_voice = voice or DEFAULT_VOICE
-        self.kokoro_instance = None
+        self.kokoro_instance: Any = None
         self._init_kokoro()
 
     def _init_kokoro(self) -> None:
@@ -159,9 +161,7 @@ class KokoroNarrator:
         best_match = None
         max_matches = 0
         for profile in INSTRUCT_PROFILE_MAP:
-            matched_count = sum(
-                1 for kw in profile["keywords"] if kw in instruct_lower
-            )
+            matched_count = sum(1 for kw in profile["keywords"] if kw in instruct_lower)
             if matched_count > max_matches:
                 max_matches = matched_count
                 best_match = profile
