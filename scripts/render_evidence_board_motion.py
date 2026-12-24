@@ -241,7 +241,7 @@ def build_html() -> str:
     transform: translateZ(0px);
   }}
   #vignette {{ position:absolute; inset:0; pointer-events:none;
-    background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(8,5,2,.62) 100%); }}
+    background: radial-gradient(ellipse at 50% 46%, transparent 62%, rgba(8,5,2,.38) 100%); }}
   #filmfx {{ position:absolute; inset:0; width:1920px; height:1080px; pointer-events:none; opacity:.10; }}
   .frame {{ position:absolute; inset:0; border:26px solid #4a3421; border-radius:18px;
             box-shadow: inset 0 0 0 3px #2e1f13; transform: translateZ(10px); pointer-events:none; }}
@@ -251,7 +251,7 @@ def build_html() -> str:
                        inset 0 0 0 1px rgba(90,70,40,.18);
            transform-style:preserve-3d; }}
   .card .cap {{ font-family:'IBM Plex Mono',Consolas,monospace; font-size:19px; letter-spacing:2px; }}
-  .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-26px; left:50%;
+  .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-13px; left:50%;
           margin-left:-13px; transform: translateZ(46px);
           background: radial-gradient(circle at 35% 32%, #C9685F, #8F2620 55%, #4A130E);
           box-shadow: 0 6px 10px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.5); }}
@@ -282,11 +282,11 @@ def build_html() -> str:
   .str {{ fill:none; stroke:#8F2620; stroke-width:5; stroke-linecap:round;
           filter: drop-shadow(3px 6px 3px rgba(0,0,0,.48)); }}
   .spot {{ position:absolute; width:1500px; height:1100px; pointer-events:none;
-           background: radial-gradient(ellipse, rgba(255,226,170,.16), transparent 65%);
+           background: radial-gradient(ellipse, rgba(255,226,170,.22), transparent 65%);
            transform: translateZ(120px); }}
   .dust {{ position:absolute; width:5px; height:5px; border-radius:50%; background:rgba(255,240,200,.7);
            transform: translateZ(150px); }}
-  #headline {{ position:absolute; left:120px; bottom:56px; transform: translateZ(200px); color:#f5efe2; }}
+  #headline {{ position:absolute; left:90px; bottom:96px; transform: translateZ(200px); color:#f5efe2; }}
   #headline .brand {{ font-family:'Inter',Arial,sans-serif; font-weight:600; font-size:22px; letter-spacing:6px; color:#C99A4E; }}
   #headline h1 {{ font-family:'Archivo','Arial Black',Arial; font-weight:800;
                   font-size:104px; letter-spacing:1px; line-height:.98;
@@ -308,7 +308,7 @@ def build_html() -> str:
   .diag-card {{ left:1020px; bottom:110px; width:580px; background-image:url({dark_uri});
               background-size:cover; background-color:#101618; color:#CFC9BC;
               border:10px solid #CFC9BC; }}
-  .map-card,.diag-card,.radar-card {{ padding-top:34px; }}
+  .map-card,.diag-card,.radar-card {{ padding-top:40px; }}
 
   .marker-label {{ font-family:'IBM Plex Mono',monospace; font-size:20px; fill:#CFC9BC;
                    letter-spacing:2px; paint-order:stroke; stroke:#101618;
@@ -331,7 +331,7 @@ def build_html() -> str:
       <path class='route2' d='M70 330 Q 330 60 640 170'/>
       <path id='route1' class='route' d='M70 340 Q 340 40 650 160'/>
       <circle cx='70' cy='340' r='9' fill='#6F9E8F'/>
-      <text class='marker-label' x='88' y='336'>MALMSTROM AFB</text>
+      <text class='marker-label' x='98' y='336'>MALMSTROM AFB</text>
       <g id='target'><circle cx='650' cy='160' r='13' fill='none' stroke='#C99A4E' stroke-width='4'/>
       <circle cx='650' cy='160' r='5' fill='#C99A4E'/></g>
       <text class='marker-label' x='428' y='114' fill='#C99A4E'>SERPUKHOV-15</text>
@@ -438,7 +438,7 @@ def build_html() -> str:
   const seg = (t,a,b) => smooth((t-a)/(b-a));
   const lerp = (a,b,k) => a+(b-a)*k;
   const stage = $('stage');
-  const CAM = [[0,.68,0,0,4,-3],[5.1,1.02,372,215,1,2],[7.8,1.0,390,-360,0,0],[11.6,1.08,-573,201,-2,-4],[15.2,.68,0,0,1,1],[18.6,1.02,-486,-281,-1,-2],[21,.70,0,0,0,-2]];
+  const CAM = [[0,.66,0,0,4,-3],[5.1,.92,390,190,1,2],[7.8,.90,323,-338,0,0],[11.6,.95,-451,165,-2,-4],[15.2,.68,0,0,1,1],[18.6,.95,-411,-279,-1,-2],[21,.68,0,0,0,-2]];
   function camAt(t) {{
     for (let i=0;i<CAM.length-1;i++) {{
       const a=CAM[i], b=CAM[i+1];
@@ -501,7 +501,7 @@ def build_html() -> str:
     $('boardbg').style.filter = blur>0.05 ? `blur(${{blur.toFixed(2)}}px)` : '';
     updateThreads(t, {{map:mk, news:nk, photo:pk, doc:seg(t,4.6,5.0), diag:gk, radar:radk}});
   }}
-  const THREADS={{str1:['map','news',-1],str2:['news','photo',-1],str3:['doc','diag',1,0,-120],str4:['diag','radar',1,0,90],str5:['photo','radar',1,200,40]}};
+  const THREADS={{str1:['map','news',1,0,0,0.3],str2:['news','photo',1,0,0,0.3],str3:['doc','diag',1,0,-100],str4:['diag','radar',1,0,90],str5:['photo','radar',1,200,40]}};
   function pinPos(key) {{
     const el=document.querySelector(`[data-pin="${{key}}"]`);
     const r=el.getBoundingClientRect();
@@ -512,7 +512,7 @@ def build_html() -> str:
     ['map','news','photo','doc','diag','radar'].forEach(k=>{{ pts[k]=pinPos(k); }});
     Object.entries(THREADS).forEach(([id,c],idx)=>{{
       const pa=pts[c[0]], pb=pts[c[1]], sg=c.length>2?c[2]:1, lat=c.length>3?c[3]:0, dy=c.length>4?c[4]:0;
-      const dist=Math.hypot(pb.x-pa.x,pb.y-pa.y), sag=Math.min(46,dist*0.10)*sg+dy;
+      const dist=Math.hypot(pb.x-pa.x,pb.y-pa.y), sag=Math.min(46,dist*0.10)*sg*(c.length>5?c[5]:1)+dy;
       const d=`M ${{pa.x.toFixed(1)}} ${{pa.y.toFixed(1)}} Q ${{((pa.x+pb.x)/2+lat).toFixed(1)}} ${{((pa.y+pb.y)/2+sag).toFixed(1)}} ${{pb.x.toFixed(1)}} ${{pb.y.toFixed(1)}}`;
       const k=seg(t,10.2+idx*0.55,11.7+idx*0.55);
       [id].forEach(pid=>{{
@@ -720,7 +720,7 @@ def main() -> None:
             "-i",
             str(graded),
             "-vf",
-            "eq=gamma=1.10,vignette=angle=0.72",
+            "eq=gamma=1.10,vignette=angle=0.85",
             "-c:v",
             "libx264",
             "-preset",
