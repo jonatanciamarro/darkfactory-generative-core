@@ -108,13 +108,20 @@ def build_html() -> str:
              font-family:Georgia,serif; font-style:italic; font-size:34px; color:#efe6d2;
              transform: translateZ(200px); text-shadow:0 4px 12px rgba(0,0,0,.85); }}
   #thesis .w {{ opacity:0; }}
+  .news-card {{ left:1020px; top:96px; width:520px; transform: rotate(-2deg); }}
+  .news-card .headline {{ font-family:Georgia,serif; font-weight:bold; font-size:34px;
+                          border-bottom:3px double #26221b; padding-bottom:8px; margin-bottom:10px; }}
+  .news-card .cols {{ display:flex; gap:16px; }}
+  .news-card .col {{ flex:1; }}
+  .news-card .bar {{ height:9px; background:#9a917e; margin:7px 0; border-radius:2px; }}
+  .diag-card {{ left:900px; bottom:120px; width:600px; background:#101623; color:#d7e6f5; }}
   .marker-label {{ font-family:Consolas,monospace; font-size:20px; fill:#cfe3ff; letter-spacing:2px; }}
   .route {{ fill:none; stroke:#59d7ff; stroke-width:5; stroke-linecap:round;
             filter: drop-shadow(0 0 8px rgba(89,215,255,.8)); }}
   .route2 {{ fill:none; stroke:#ff5a4e; stroke-width:4; stroke-dasharray:14 10; opacity:.9; }}
 </style></head><body>
 <div id='viewport'><div id='stage'>
-  <div class='board'></div><div class='frame'></div>
+  <div class='board' id='boardbg'></div><div class='frame'></div>
 
   <div class='card map-card' id='mapcard'>
     <div class='pin'></div>
@@ -158,11 +165,39 @@ def build_html() -> str:
     <div class='cap' style='text-align:center'>SIGNALS REPORTED</div>
   </div>
 
+  <div class='card news-card' id='newscard'>
+    <div class='pin'></div>
+    <div class='headline'>SATELLITE FALSE ALARM?</div>
+    <div class='cols'>
+      <div class='col'><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div></div>
+      <div class='col'><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div></div>
+    </div>
+    <div class='cap' style='margin-top:8px'>WESTERN PRESS // 1983-09-27</div>
+  </div>
+
+  <div class='card diag-card' id='diagcard'>
+    <div class='pin'></div>
+    <div class='cap' style='color:#9fd8ff'>OKO-4 // SUN-GLINT GEOMETRY</div>
+    <svg width='560' height='250' viewBox='0 0 560 250'>
+      <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#59d7ff' stroke-width='3'/>
+      <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#ff5a4e' stroke-width='2' stroke-dasharray='10 8' transform='rotate(-14 280 125)'/>
+      <circle cx='280' cy='125' r='26' fill='#22354d' stroke='#9fd8ff' stroke-width='3'/>
+      <text class='marker-label' x='292' y='118'>EARTH</text>
+      <circle cx='468' cy='78' r='8' fill='#59d7ff'/>
+      <text class='marker-label' x='360' y='62'>COSMOS-1374</text>
+      <circle cx='96' cy='168' r='7' fill='#ff5a4e'/>
+      <text class='marker-label' x='30' y='200'>GLINT</text>
+    </svg>
+    <div class='cap'>REFLECTION → SERPUKHOV-15 SENSORS</div>
+  </div>
+
   <svg id='strings' width='{WORLD_W}' height='{WORLD_H}' viewBox='0 0 {WORLD_W} {WORLD_H}'>
     <path id='str1' class='str' d='M1830 150 Q 1400 480 920 300'/>
     <path id='str2' class='str' d='M520 760 Q 660 980 560 1080'/>
     <path id='str3' class='str' d='M1080 1140 Q 1420 1080 1720 1020'/>
     <path id='str4' class='str' d='M1980 700 Q 1960 880 1780 1010'/>
+    <path id='str5' class='str' d='M830 240 Q 1040 300 1260 180'/>
+    <path id='str6' class='str' d='M1540 300 Q 1700 340 1830 300'/>
   </svg>
 
   <div class='spot' id='spot'></div>
@@ -172,7 +207,7 @@ def build_html() -> str:
 </div></div>
 <script>
 (function(){{
-  const svgPaths = ['route1','str1','str2','str3','str4'];
+  const svgPaths = ['route1','str1','str2','str3','str4','str5','str6'];
   svgPaths.forEach(id=>{{
     const p = document.getElementById(id);
     const L = p.getTotalLength();
@@ -228,10 +263,14 @@ def build_html() -> str:
     $('t1').style.width=(seg(t,5.2,6.3)*100)+'%';
     $('t2').style.width=(seg(t,6.4,7.5)*100)+'%';
     $('t3').style.width=(seg(t,7.6,8.7)*100)+'%';
+    const nk=seg(t,2.8,3.7), nc=$('newscard');
+    nc.style.opacity=nk; nc.style.transform=`translateY(${{(1-nk)*-70}}px) rotate(${{lerp(2.5,-2,nk)}}deg)`;
     const pk=seg(t,8.8,9.7), pc=$('photocard');
-    pc.style.opacity=pk; pc.style.transform=`scale(${{lerp(1.35,1,pk)}}) rotate(${{lerp(6,2.2,pk)}}deg)`;
-    ['str1','str2','str3','str4'].forEach((id,idx)=>{{
-      const p=$(id); p.style.strokeDashoffset=p.dataset.len*(1-seg(t,10.2+idx*0.9,11.7+idx*0.9));
+    pc.style.opacity=pk; pc.style.transform=`scale(${{lerp(1.35,1,pk)}}) rotate(${{lerp(6,2.2,pk)+Math.sin(t*0.9)*0.5*pk}}deg)`;
+    const gk=seg(t,10.8,11.7), gc=$('diagcard');
+    gc.style.opacity=gk; gc.style.transform=`translateY(${{(1-gk)*90}}px) rotate(${{lerp(-3,0,gk)}}deg)`;
+    ['str1','str2','str3','str4','str5','str6'].forEach((id,idx)=>{{
+      const p=$(id); p.style.strokeDashoffset=p.dataset.len*(1-seg(t,10.2+idx*0.55,11.7+idx*0.55));
     }});
     const radk=seg(t,13.6,14.3), rc=$('radarcard');
     rc.style.opacity=radk; rc.style.transform=`translateY(${{(1-radk)*120}}px) rotate(${{lerp(2,0,radk)}}deg)`;
@@ -245,6 +284,10 @@ def build_html() -> str:
       const dx=(((i*137)%160)-80)*(t/21), dy=(((i*89)%120)-60)*(t/21);
       d.style.transform=`translate(${{dx}}px,${{dy}}px)`;
     }});
+    const TRANS=[[0.6,5.1],[5.2,7.8],[8.2,11.6],[12.0,15.2],[15.2,18.6]];
+    let blur=0;
+    TRANS.forEach(([a,b])=>{{ if(t>a&&t<b) blur=Math.max(blur, Math.sin(Math.PI*(t-a)/(b-a))*1.6); }});
+    $('boardbg').style.filter = blur>0.05 ? `blur(${{blur.toFixed(2)}}px)` : '';
   }}
   window.__setTime=setTime; setTime(0);
 }})();
@@ -312,6 +355,28 @@ def render_board() -> Path:
     return out_mp4
 
 
+def pick_catalog_sfx(query: str, preferred: str) -> Path | None:
+    """Resolve a real cataloged SFX file by query + preferred name fragment."""
+    try:
+        from src.video.sfx_manager import SFXManager
+
+        items = SFXManager().search(query, limit=20)
+    except Exception:  # noqa: BLE001
+        return None
+    for item in items:
+        if preferred.lower() in item.name.lower() and item.absolute_path:
+            path = Path(item.absolute_path)
+            if path.is_file():
+                return path
+    for item in items:
+        if not item.absolute_path:
+            continue
+        path = Path(item.absolute_path)
+        if path.is_file():
+            return path
+    return None
+
+
 def make_foley() -> dict[str, Path]:
     library = FoleyLibrary()
     stems: dict[str, Path] = {}
@@ -325,24 +390,30 @@ def make_foley() -> dict[str, Path]:
 
 
 def final_mix(ffmpeg: str, graded: Path, stems: dict[str, Path]) -> Path:
-    events: list[tuple[str, float, float]] = []
-    for name, delay, gain in [
-        ("paper_rustle", 4.7, 0.35),
-        ("whoosh_subtle", 0.7, 0.30),
-        ("whoosh_subtle", 8.3, 0.30),
-        ("stamp_slam", 9.6, 0.85),
-        ("whoosh_subtle", 12.1, 0.25),
-        ("radar_ping", 13.9, 0.55),
-        ("radar_ping", 16.4, 0.45),
-    ]:
-        if name in stems:
-            events.append((name, delay, gain))
+    # (source, delay_s, gain, trim_end_s or 0) — real catalog files first,
+    # synthesized stems as fallback for beats with no suitable real file.
+    raw_events: list[tuple[Path | None, float, float, float]] = [
+        (pick_catalog_sfx("paper", "Paper_1"), 4.7, 0.50, 1.2),
+        (pick_catalog_sfx("swoosh", "High fast swoosh"), 0.7, 0.35, 0.6),
+        (pick_catalog_sfx("swoosh", "High fast swoosh"), 8.3, 0.30, 0.6),
+        (pick_catalog_sfx("shutter", "camera-shutter-hard-click"), 9.4, 0.50, 0.6),
+        (stems.get("stamp_slam"), 10.3, 0.80, 0.0),
+        (pick_catalog_sfx("ping", "notification-ping"), 14.3, 0.50, 0.8),
+        (pick_catalog_sfx("ping", "notification-ping"), 16.0, 0.40, 0.8),
+        (stems.get("whoosh_subtle"), 15.2, 0.22, 0.0),
+    ]
+    events = [e for e in raw_events if e[0] is not None]
     cmd = [ffmpeg, "-y", "-i", str(graded), "-i", str(NARRATION)]
-    for name, _d, _g in events:
-        cmd += ["-i", str(stems[name])]
+    for path, _d, _g, _t in events:
+        cmd += ["-i", str(path)]
     delays = "".join(
-        f"[{i + 2}:a]adelay={int(d * 1000)}|{int(d * 1000)},volume={g}[s{i}];"
-        for i, (_n, d, g) in enumerate(events)
+        (
+            f"[{i + 2}:a]atrim=end={trim:.2f},asetpts=PTS-STARTPTS,"
+            f"adelay={int(d * 1000)}|{int(d * 1000)},volume={g}[s{i}];"
+            if trim > 0
+            else f"[{i + 2}:a]adelay={int(d * 1000)}|{int(d * 1000)},volume={g}[s{i}];"
+        )
+        for i, (_p, d, g, trim) in enumerate(events)
     )
     graph = (
         "[1:a]adelay=300|300[narr];"
