@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -155,11 +155,17 @@ def _plate_uri(
     *,
     crop: tuple[float, float, float, float] | None = None,
     max_w: int = 1600,
+    brightness: float = 1.0,
+    saturation: float = 1.0,
 ) -> str | None:
     """Encode a photographic plate (Pexels, data/broll/) as a data URI."""
     if not path.is_file():
         return None
     img = Image.open(path).convert("RGB")
+    if brightness != 1.0:
+        img = ImageEnhance.Brightness(img).enhance(brightness)
+    if saturation != 1.0:
+        img = ImageEnhance.Color(img).enhance(saturation)
     if crop:
         w, h = img.size
         img = img.crop(
@@ -180,7 +186,11 @@ def build_html() -> str:
     # Pexels photographic plates (fetched via fetch_pexels.py; local, gitignored).
     # Cork plate is cropped to the empty board interior (drops hand/frame/palms).
     cork_plate = _plate_uri(
-        broll / "pexels_cork.jpg", crop=(0.315, 0.255, 0.775, 0.755), max_w=1600
+        broll / "pexels_cork.jpg",
+        crop=(0.315, 0.255, 0.775, 0.755),
+        max_w=1600,
+        brightness=0.40,
+        saturation=0.62,
     )
     desk_plate = _plate_uri(broll / "pexels_desk.jpg", max_w=1600)
     papers_plate = _plate_uri(broll / "pexels_papers.jpg", max_w=1200)
@@ -199,7 +209,7 @@ def build_html() -> str:
     cork_uri = cork_plate or _texture_uri(
         1200, 675, (122, 82, 48), seed=7, speckle=1600
     )
-    paper_uri = _texture_uri(800, 600, (242, 234, 216), seed=11, speckle=500, stains=4)
+    paper_uri = _texture_uri(800, 600, (214, 206, 190), seed=11, speckle=500, stains=4)
     dark_uri = _texture_uri(
         900, 600, (13, 18, 28), seed=23, speckle=300, dark_grid=True
     )
@@ -229,12 +239,13 @@ def build_html() -> str:
             box-shadow: inset 0 0 0 3px #2e1f13; transform: translateZ(10px); pointer-events:none; }}
   .card {{ position:absolute; background-color:#f2ead8; background-image:url({paper_uri});
            background-size:cover; color:#26221b; padding:18px 20px 14px;
-           box-shadow: 0 18px 34px rgba(0,0,0,.55), inset 0 0 0 1px rgba(90,70,40,.18);
+           box-shadow: 0 2px 4px rgba(0,0,0,.55), 0 18px 34px rgba(0,0,0,.42),
+                       inset 0 0 0 1px rgba(90,70,40,.18);
            transform-style:preserve-3d; }}
   .card .cap {{ font-family:'IBM Plex Mono',Consolas,monospace; font-size:19px; letter-spacing:2px; }}
   .pin {{ position:absolute; width:26px; height:26px; border-radius:50%; top:-13px; left:50%;
           margin-left:-13px; transform: translateZ(46px);
-          background: radial-gradient(circle at 35% 32%, #ff8a7a, #c81e1e 55%, #5e0a0a);
+          background: radial-gradient(circle at 35% 32%, #C9685F, #8F2620 55%, #4A130E);
           box-shadow: 0 6px 10px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.5); }}
   .photo-card {{ right:150px; top:120px; width:560px; transform: rotate(2.2deg); }}
   .photo-card img {{ width:100%; display:block; filter: sepia(.28) contrast(1.05); }}
@@ -242,7 +253,7 @@ def build_html() -> str:
              background-size:cover; background-color:#101623; color:#d7e6f5; }}
   .doc-card {{ left:170px; bottom:150px; width:640px; transform: rotate(-1.6deg); }}
   .radar-card {{ right:190px; bottom:140px; width:520px; background-image:url({dark_uri});
-               background-size:cover; background-color:#0b0f0c; color:#b9f5c8; }}
+               background-size:cover; background-color:#0b0f0c; color:#9FC8B4; }}
   .tape {{ position:absolute; width:150px; height:42px; top:-20px; left:36px; opacity:.75;
            background:linear-gradient(100deg, rgba(238,225,180,.85), rgba(220,205,160,.65));
            transform: rotate(-4deg); box-shadow:0 3px 6px rgba(0,0,0,.3); }}
@@ -253,20 +264,20 @@ def build_html() -> str:
             border:3px solid #2c5c38; overflow:hidden;
             background: radial-gradient(circle, transparent 0 18%, rgba(70,255,140,.10) 19% 20%, transparent 21% 38%, rgba(70,255,140,.10) 39% 40%, transparent 41% 58%, rgba(70,255,140,.10) 59% 60%, transparent 61% 78%, rgba(70,255,140,.10) 79% 80%, transparent 81%); }}
   #sweep {{ position:absolute; inset:0; border-radius:50%;
-            background: conic-gradient(from 0deg, rgba(90,255,150,.55), transparent 24%); }}
+            background: conic-gradient(from 0deg, rgba(111,158,143,.55), transparent 24%); }}
   .counter {{ font-family:'Archivo','Arial Black',Arial; font-weight:900;
-              font-size:64px; text-align:center; color:#8dffab; }}
+              font-size:64px; text-align:center; color:#9FC8B4; }}
   .counter span {{ display:none; }}
   #strings {{ position:absolute; inset:0; transform: translateZ(70px); pointer-events:none; }}
-  .str {{ fill:none; stroke:#d7263d; stroke-width:6; stroke-linecap:round;
-          filter: drop-shadow(0 4px 4px rgba(0,0,0,.55)); }}
+  .str {{ fill:none; stroke:#8F2620; stroke-width:5; stroke-linecap:round;
+          filter: drop-shadow(3px 6px 3px rgba(0,0,0,.48)); }}
   .spot {{ position:absolute; width:1500px; height:1100px; pointer-events:none;
            background: radial-gradient(ellipse, rgba(255,226,170,.16), transparent 65%);
            transform: translateZ(120px); }}
   .dust {{ position:absolute; width:5px; height:5px; border-radius:50%; background:rgba(255,240,200,.7);
            transform: translateZ(150px); }}
   #headline {{ position:absolute; left:120px; bottom:56px; transform: translateZ(200px); color:#f5efe2; }}
-  #headline .brand {{ font-family:'Inter',Arial,sans-serif; font-weight:600; font-size:22px; letter-spacing:6px; color:#ff5a4e; }}
+  #headline .brand {{ font-family:'Inter',Arial,sans-serif; font-weight:600; font-size:22px; letter-spacing:6px; color:#C99A4E; }}
   #headline h1 {{ font-family:'Archivo','Arial Black',Arial; font-weight:800;
                   font-size:104px; letter-spacing:1px; line-height:.98;
                   text-shadow: 0 6px 18px rgba(0,0,0,.8); }}
@@ -275,58 +286,63 @@ def build_html() -> str:
              font-family:'Instrument Serif',Georgia,serif; font-style:italic; font-size:38px; color:#efe6d2;
              transform: translateZ(200px); text-shadow:0 4px 12px rgba(0,0,0,.85); }}
   #thesis .w {{ opacity:0; }}
-  .news-card {{ left:1020px; top:96px; width:520px; transform: rotate(-2deg); }}
-  .news-card .headline {{ font-family:Georgia,serif; font-weight:bold; font-size:34px;
+  .news-card {{ left:1020px; top:96px; width:520px; transform: rotate(-2deg);
+               clip-path: polygon(0.6% 1.2%, 24% 0%, 61% 1.4%, 99% 0.4%, 100% 38%, 99.4% 97%, 62% 99.3%, 26% 98.4%, 0.4% 99.6%, 0% 52%); }}
+  .news-card .headline {{ font-family:'Instrument Serif',Georgia,serif; font-weight:bold; font-size:34px;
                           border-bottom:3px double #26221b; padding-bottom:8px; margin-bottom:10px; }}
   .news-card .cols {{ display:flex; gap:16px; }}
-  .news-card .col {{ flex:1; }}
-  .news-card .bar {{ height:9px; background:#9a917e; margin:7px 0; border-radius:2px; }}
+  .news-card .col {{ flex:1; font-family:'Instrument Serif',Georgia,serif; font-size:15.5px;
+                     line-height:1.5; color:#3A352C; opacity:.88; text-align:justify; hyphens:auto; }}
+  .news-card .hl {{ background-image:linear-gradient(rgba(201,138,46,.50),rgba(201,138,46,.50));
+                    background-repeat:no-repeat; background-position:0 55%; background-size:0% 45%; }}
   .diag-card {{ left:900px; bottom:120px; width:600px; background-image:url({dark_uri});
               background-size:cover; background-color:#101623; color:#d7e6f5; }}
-  .marker-label {{ font-family:'IBM Plex Mono',monospace; font-size:20px; fill:#cfe3ff; letter-spacing:2px; }}
-  .route {{ fill:none; stroke:#59d7ff; stroke-width:5; stroke-linecap:round;
-            filter: drop-shadow(0 0 8px rgba(89,215,255,.8)); }}
-  .route2 {{ fill:none; stroke:#ff5a4e; stroke-width:4; stroke-dasharray:14 10; opacity:.9; }}
+  .marker-label {{ font-family:'IBM Plex Mono',monospace; font-size:20px; fill:#CFC9BC;
+                   letter-spacing:2px; paint-order:stroke; stroke:#101618;
+                   stroke-width:6px; stroke-linejoin:round; }}
+  .route {{ fill:none; stroke:#6F9E8F; stroke-width:5; stroke-linecap:round;
+            filter: drop-shadow(0 0 8px rgba(111,158,143,.8)); }}
+  .route2 {{ fill:none; stroke:#C99A4E; stroke-width:4; stroke-dasharray:14 10; opacity:.9; }}
   {plate_css}
 </style></head><body>
 <div id='viewport'><div id='stage'>
   <div class='board' id='boardbg'></div><div class='frame'></div>
 
   <div class='card map-card' id='mapcard'>
-    <div class='pin'></div>
-    <div class='cap' style='color:#9fd8ff'>OKO-4 // ORBITAL TRACK — 1983-09-26 00:14:26</div>
+    <div class='pin' data-pin='map'></div>
+    <div class='cap' style='color:#6F9E8F'>OKO-4 · ORBITAL TRACK — 26 SET 1983 · 00:14:26</div>
     <svg width='740' height='430' viewBox='0 0 740 430'>
       <defs><pattern id='g' width='46' height='46' patternUnits='userSpaceOnUse'>
-        <path d='M46 0H0V46' fill='none' stroke='rgba(120,180,255,.14)' stroke-width='1'/></pattern></defs>
+        <path d='M46 0H0V46' fill='none' stroke='rgba(111,158,143,.16)' stroke-width='1'/></pattern></defs>
       <rect width='740' height='430' fill='url(#g)'/>
       <path class='route2' d='M70 330 Q 330 60 640 170'/>
       <path id='route1' class='route' d='M70 340 Q 340 40 650 160'/>
-      <circle cx='70' cy='340' r='9' fill='#59d7ff'/>
+      <circle cx='70' cy='340' r='9' fill='#6F9E8F'/>
       <text class='marker-label' x='88' y='336'>MALMSTROM AFB</text>
-      <g id='target'><circle cx='650' cy='160' r='13' fill='none' stroke='#ff5a4e' stroke-width='4'/>
-      <circle cx='650' cy='160' r='5' fill='#ff5a4e'/></g>
-      <text class='marker-label' x='470' y='140' fill='#ff5a4e'>SERPUKHOV-15</text>
+      <g id='target'><circle cx='650' cy='160' r='13' fill='none' stroke='#C99A4E' stroke-width='4'/>
+      <circle cx='650' cy='160' r='5' fill='#C99A4E'/></g>
+      <text class='marker-label' x='428' y='114' fill='#C99A4E'>SERPUKHOV-15</text>
     </svg>
     <div class='cap'>SUN-GLINT REFLECTION — FALSE ALARM</div>
   </div>
 
   <div class='card photo-card' id='photocard'>
-    <div class='pin'></div><div class='tape'></div>
+    <div class='pin' data-pin='photo'></div><div class='tape'></div>
     <img src='data:image/jpeg;base64,{photo_b64}'/>
     <div class='cap'>STANISLAV PETROV — DUTY OFFICER, SERPUKHOV-15</div>
   </div>
 
   <div class='card doc-card' id='doccard'>
-    <div class='pin'></div>
-    <div class='cap' style='color:#a31212'>EARLY WARNING LOG // 1983-09-26</div>
+    <div class='pin' data-pin='doc'></div>
+    <div class='cap' style='color:#8F2620'>EARLY WARNING LOG — 26 SET 1983</div>
     <div class='tele' id='t1'>00:14:26  <b>LAUNCH DETECTED</b> ×5</div>
     <div class='tele' id='t2'>00:15:02  ASSESSMENT .......... <b>DOUBT</b></div>
     <div class='tele' id='t3'>00:20:00  REPORTED AS FALSE ALARM</div>
   </div>
 
   <div class='card radar-card' id='radarcard'>
-    <div class='pin'></div>
-    <div class='cap' style='text-align:center'>SATELLITE SWEEP // OKO-4</div>
+    <div class='pin' data-pin='radar'></div>
+    <div class='cap' style='text-align:center'>SATELLITE SWEEP · OKO-4</div>
     <div class='radar'><div id='sweep'></div></div>
     <div class='counter'>
       <span id='c0'>0</span><span id='c1'>1</span><span id='c2'>2</span><span id='c3'>3</span><span id='c4'>4</span><span id='c5'>5</span>
@@ -335,48 +351,48 @@ def build_html() -> str:
   </div>
 
   <div class='card news-card' id='newscard'>
-    <div class='pin'></div>
+    <div class='pin' data-pin='news'></div>
     <div class='headline'>SATELLITE FALSE ALARM?</div>
     <div class='cols'>
-      <div class='col'><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div></div>
-      <div class='col'><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div><div class='bar'></div></div>
+      <div class='col'>MOSCOW — The September 1983 alert came from the Soviet Union's Oko early-warning network. Its satellites reported five launches from the northern United States, yet ground radars showed nothing approaching.</div>
+      <div class='col'>Years later, investigators attributed the signature to <span class='hl' id='hl'>sunlight reflected from high-altitude clouds</span> aligned with the satellites' Molniya orbits. The incident remained classified until 1998, when the duty officer's name was finally made public.</div>
     </div>
-    <div class='cap' style='margin-top:8px'>WESTERN PRESS // 1983-09-27</div>
+    <div class='cap' style='margin-top:8px'>ARQUIVO DE IMPRENSA — RECONSTRUÇÃO EDITORIAL · 1998</div>
   </div>
 
   <div class='card diag-card' id='diagcard'>
-    <div class='pin'></div>
-    <div class='cap' style='color:#9fd8ff'>OKO-4 // SUN-GLINT GEOMETRY</div>
+    <div class='pin' data-pin='diag'></div>
+    <div class='cap' style='color:#6F9E8F'>OKO-4 · SUN-GLINT GEOMETRY</div>
     <svg width='560' height='250' viewBox='0 0 560 250'>
-      <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#59d7ff' stroke-width='3'/>
-      <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#ff5a4e' stroke-width='2' stroke-dasharray='10 8' transform='rotate(-14 280 125)'/>
-      <circle cx='280' cy='125' r='26' fill='#22354d' stroke='#9fd8ff' stroke-width='3'/>
-      <text class='marker-label' x='292' y='118'>EARTH</text>
-      <circle cx='468' cy='78' r='8' fill='#59d7ff'/>
-      <text class='marker-label' x='360' y='62'>COSMOS-1374</text>
-      <circle cx='96' cy='168' r='7' fill='#ff5a4e'/>
+      <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#6F9E8F' stroke-width='3'/>
+      <ellipse cx='280' cy='125' rx='230' ry='86' fill='none' stroke='#C99A4E' stroke-width='2' stroke-dasharray='10 8' transform='rotate(-14 280 125)'/>
+      <circle cx='280' cy='125' r='26' fill='#22354d' stroke='#8FB5A6' stroke-width='3'/>
+      <text class='marker-label' x='268' y='170'>EARTH</text>
+      <circle cx='468' cy='78' r='8' fill='#6F9E8F'/>
+      <text class='marker-label' x='330' y='42'>MOLNIYA ORBIT</text>
+      <circle cx='96' cy='168' r='7' fill='#C99A4E'/>
       <text class='marker-label' x='30' y='200'>GLINT</text>
     </svg>
     <div class='cap'>REFLECTION → SERPUKHOV-15 SENSORS</div>
   </div>
 
   <svg id='strings' width='{WORLD_W}' height='{WORLD_H}' viewBox='0 0 {WORLD_W} {WORLD_H}'>
-    <path id='str1' class='str' d='M1830 150 Q 1400 480 920 300'/>
-    <path id='str2' class='str' d='M520 760 Q 660 980 560 1080'/>
-    <path id='str3' class='str' d='M1080 1140 Q 1420 1080 1720 1020'/>
-    <path id='str4' class='str' d='M1980 700 Q 1960 880 1780 1010'/>
-    <path id='str5' class='str' d='M830 240 Q 1040 300 1260 180'/>
-    <path id='str6' class='str' d='M1540 300 Q 1700 340 1830 300'/>
+    <path id='str1' class='str' d=''/>
+    <path id='str2' class='str' d=''/>
+    <path id='str3' class='str' d=''/>
+    <path id='str4' class='str' d=''/>
+    <path id='str5' class='str' d=''/>
+    <path id='str6' class='str' d=''/>
   </svg>
 
   <div class='spot' id='spot'></div>
   <div id='thesis'><span class='w'>He </span><span class='w'>chose </span><span class='w'>doubt.</span></div>
-  <div id='headline'><div class='brand'>DECLASSIFIED // EVIDENCE BOARD</div>
+  <div id='headline'><div class='brand'>DECLASSIFIED — EVIDENCE BOARD</div>
     <h1><span class='w'>SEPTEMBER</span> <span class='w'>26,</span> <span class='w'>1983</span></h1></div>
 </div><img id='filmfx' src='{film_uri}' alt=''/><div id='vignette'></div></div>
 <script>
 (function(){{
-  const svgPaths = ['route1','str1','str2','str3','str4','str5','str6'];
+  const svgPaths = ['route1'];
   svgPaths.forEach(id=>{{
     const p = document.getElementById(id);
     const L = p.getTotalLength();
@@ -452,6 +468,7 @@ def build_html() -> str:
     const ci=t<14.0?-1:Math.min(5,Math.floor((t-14.0)/0.5));
     for(let k=0;k<=5;k++) $('c'+k).style.display=(k===ci?'inline':'none');
     document.querySelectorAll('#thesis .w').forEach((el,i)=>{{ el.style.opacity=seg(t,17.4+i*0.5,17.9+i*0.5); }});
+    const hl=$('hl'); if(hl) hl.style.backgroundSize=(seg(t,17.2,18.2)*100)+'% 45%';
     const sk=seg(t,9.0,15.0);
     $('spot').style.transform=`translate(${{lerp(-500,700,sk)}}px,${{lerp(-200,160,sk)}}px)`;
     $('filmfx').style.opacity = 0.07+0.035*Math.sin(t*2.3)+0.02*Math.sin(t*7.1);
@@ -464,7 +481,25 @@ def build_html() -> str:
     TRANS.forEach(([a,b])=>{{ if(t>a&&t<b) blur=Math.max(blur, Math.sin(Math.PI*(t-a)/(b-a))*1.6); }});
     $('boardbg').style.filter = blur>0.05 ? `blur(${{blur.toFixed(2)}}px)` : '';
   }}
-  window.__setTime=setTime; setTime(0);
+  const THREADS={{str1:['map','news'],str2:['news','photo'],str3:['doc','diag'],str4:['diag','radar'],str5:['photo','radar'],str6:['map','photo']}};
+  function pinPos(key) {{
+    const el=document.querySelector(`[data-pin="${{key}}"]`);
+    const r=el.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+    return {{ x:(r.left+r.width/2-sr.left)/(sr.width/{WORLD_W}), y:(r.top+r.height/2-sr.top)/(sr.height/{WORLD_H}) }};
+  }}
+  function buildThreads() {{
+    setTime(21);
+    Object.entries(THREADS).forEach(([id,[a,b]])=>{{
+      const pa=pinPos(a), pb=pinPos(b);
+      const dist=Math.hypot(pb.x-pa.x,pb.y-pa.y), sag=Math.min(64,dist*0.13);
+      const p=$(id);
+      p.setAttribute('d',`M ${{pa.x.toFixed(1)}} ${{pa.y.toFixed(1)}} Q ${{((pa.x+pb.x)/2).toFixed(1)}} ${{((pa.y+pb.y)/2+sag).toFixed(1)}} ${{pb.x.toFixed(1)}} ${{pb.y.toFixed(1)}}`);
+      const L=p.getTotalLength();
+      p.style.strokeDasharray=L; p.style.strokeDashoffset=L; p.dataset.len=L;
+    }});
+    setTime(0);
+  }}
+  window.__setTime=setTime; buildThreads();
 }})();
 </script>
 </body></html>"""
@@ -474,6 +509,26 @@ def render_board() -> Path:
     from playwright.sync_api import sync_playwright
 
     html = build_html()
+    # Shift-left asserts (Dark Evidence Board spec): no skeleton bars, no
+    # generic press label, no unverified orbit designation, no "//" headers,
+    # and every thread endpoint pin must exist in the markup.
+    for banned in (
+        "WESTERN PRESS",
+        "COSMOS-1374",
+        "class='bar'",
+        "// ORBITAL",
+        "// EVIDENCE",
+        "// SUN-GLINT",
+        "// OKO-4",
+        "LOG //",
+    ):
+        if banned in html:
+            raise RuntimeError(
+                f"board validation failed: banned content present: {banned}"
+            )
+    for pin_key in ("map", "news", "photo", "doc", "diag", "radar"):
+        if f"data-pin='{pin_key}'" not in html:
+            raise RuntimeError(f"board validation failed: missing pin {pin_key}")
     html_path = WORK_DIR / "evidence_board.html"
     html_path.write_text(html, encoding="utf-8")
     out_mp4 = WORK_DIR / "evidence_board_silent.mp4"
@@ -629,9 +684,30 @@ def main() -> None:
     graded = WORK_DIR / "graded_silent.mp4"
     ok = grader.apply_grade(silent, graded)
     print(f"[2/4] kodak grade+grain ok={ok}")
+    vignetted = WORK_DIR / "graded_vignette.mp4"
+    subprocess.run(
+        [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(graded),
+            "-vf",
+            "vignette=angle=0.58",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "fast",
+            "-crf",
+            "17",
+            str(vignetted),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=600,
+    )
     stems = make_foley()
     print(f"[3/4] foley stems: {sorted(stems)}")
-    final = final_mix(ffmpeg, graded, stems)
+    final = final_mix(ffmpeg, vignetted, stems)
     props = probe_video(final)
     print(f"[4/4] FINAL {final}")
     print(
