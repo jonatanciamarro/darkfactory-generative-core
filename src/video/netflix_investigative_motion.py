@@ -56,6 +56,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.video.ffmpeg_processor import get_ffmpeg_binary
+from src.video.render_progress import FrameProgressCallback
 
 logger = logging.getLogger("NetflixInvestigativeMotion")
 
@@ -1026,7 +1027,11 @@ class NetflixInvestigativeMotionEngine:
         else:
             raise ValueError(f"Unknown archetype: {dto.archetype}")
 
-    def render_scene_clip(self, dto: NetflixInvestigativeSceneDTO) -> Path:
+    def render_scene_clip(
+        self,
+        dto: NetflixInvestigativeSceneDTO,
+        on_frame: FrameProgressCallback | None = None,
+    ) -> Path:
         """Renders complete 1080p MP4 clip with synchronized SFX and mirrors to broll."""
         out_mp4 = (
             Path(dto.output_mp4_path)
@@ -1077,6 +1082,8 @@ class NetflixInvestigativeMotionEngine:
             prog = f_idx / max(1, total_frames - 1)
             frame = self.render_frame_for_scene(dto, progress=prog)
             proc.stdin.write(frame.tobytes())
+            if on_frame is not None:
+                on_frame(f_idx + 1, total_frames)
 
         proc.stdin.close()
         proc.wait()

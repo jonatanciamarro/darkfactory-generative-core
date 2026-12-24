@@ -23,6 +23,7 @@ import cv2
 import numpy as np
 
 from src.video.ffmpeg_processor import get_ffmpeg_binary, probe_video
+from src.video.render_progress import FrameProgressCallback
 
 # Reconfigure stdout/stderr to UTF-8 on Windows consoles (ADR-01)
 if sys.platform.startswith("win"):
@@ -371,6 +372,7 @@ class MapAnimator:
         fps: int = 24,
         editorial_12fps: bool = True,
         output_path: Path | str | None = None,
+        on_frame: FrameProgressCallback | None = None,
     ) -> MapAnimationResult:
         """Render deterministic vector map SVG, seekable HTML, and playable muted MP4."""
         resolved_theater = theater if theater in THEATER_PRESETS else "europe_cold_war"
@@ -414,6 +416,7 @@ class MapAnimator:
             height=h,
             fps=target_fps,
             editorial_12fps=editorial_12fps,
+            on_frame=on_frame,
         )
         if ok and out_video.is_file():
             probe_video(out_video)
@@ -446,6 +449,7 @@ class MapAnimator:
         height: int,
         fps: int,
         editorial_12fps: bool,
+        on_frame: FrameProgressCallback | None = None,
     ) -> tuple[bool, str | None]:
         bounds = spec["bounds"]
         bg_bgr = _hex_to_bgr(spec["bg_hex"])
@@ -577,6 +581,8 @@ class MapAnimator:
                 cv2.putText(frame, subtitle[:46], (36, 70), cv2.FONT_HERSHEY_SIMPLEX, 0.44, accent_bgr, 1, cv2.LINE_AA)
 
                 proc.stdin.write(frame.tobytes())
+                if on_frame is not None:
+                    on_frame(idx + 1, total_frames)
 
             proc.stdin.close()
             proc.stdin = None

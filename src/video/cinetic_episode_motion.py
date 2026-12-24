@@ -42,6 +42,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.video.ffmpeg_processor import get_ffmpeg_binary
+from src.video.render_progress import FrameProgressCallback
 
 logger = logging.getLogger("CineticEpisodeMotion")
 
@@ -528,6 +529,7 @@ class CineticEpisodeMotionEngine:
         self,
         cfg: CineticSceneConfig,
         mirror_to_broll: bool = True,
+        on_frame: FrameProgressCallback | None = None,
     ) -> Path:
         """Renders complete motion scene clip into 1080p MP4 with synchronized SFX."""
         out_mp4 = self.output_dir / f"cinetic_motion_scene_{cfg.scene_id}.mp4"
@@ -575,6 +577,8 @@ class CineticEpisodeMotionEngine:
             prog = f_idx / max(1, total_frames - 1)
             frame = self.render_motion_frame(cfg, progress=prog)
             proc.stdin.write(frame.tobytes())
+            if on_frame is not None:
+                on_frame(f_idx + 1, total_frames)
 
         proc.stdin.close()
         proc.wait()
