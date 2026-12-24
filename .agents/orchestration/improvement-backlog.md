@@ -45,6 +45,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0017` | Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático | `QUALITY` | Baixa (S) | `IMPLEMENTED` (PR #35) | `2026-12-21` |
 | `IMP-0018` | Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real) | `INTEGRATION` | Média (M) | `IMPLEMENTED` (config OpenRouter; 2/2 AGENT_EXECUTED) | `2026-12-21` |
 | `IMP-0019` | Launcher MCP portátil sem Node (venv Python relativo ao workspace) | `PORTABILITY` | Baixa (S) | `IMPLEMENTED` (PR #41 antecedente: caminho absoluto do Node) | `2026-12-23` |
+| `IMP-0020` | Resolvedor central de executáveis (PATH-independente) + probe via `ffmpeg -i` | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-23` |
 
 ---
 
@@ -142,7 +143,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0014: Redução da Complexidade Ciclomática e Modularização de `StoryValidator`
 - **Categoria**: `ARCHITECTURE` | `MAINTAINABILITY`
-- **Status**: `PROPOSED`
+- **Status**: `IMPLEMENTED` (helpers por estágio; C901/PLR0912/PLR0915 zerados)
 - **Data de Descoberta**: 2026-11-20
 - **Problema / Limitação Atual**: O módulo `story_validator.py` acumula auditorias dos 27 livros canônicos em funções extensas com aninhamento excessivo.
 - **Solução Proposta**: Decompor as regras em validadores modulares baseados no padrão Chain of Responsibility.
@@ -154,7 +155,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0015: Integração do DAG Orchestrator com Checkpoints de Recuperação no `run_pilot_pipeline.py`
 - **Categoria**: `RELIABILITY` | `AUTOMATION`
-- **Status**: `PROPOSED`
+- **Status**: `IMPLEMENTED` (`--resume`/`--fresh` + checkpoint store)
 - **Data de Descoberta**: 2026-11-20
 - **Problema / Limitação Atual**: O pipeline sequencial de 12 etapas do piloto documental reinicia fases anteriores se houver queda de rede em APIs externas.
 - **Solução Proposta**: Persistir checkpoints granulares de estado por nó do DAG com reexecução idempotente.
@@ -182,7 +183,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0017: Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático
 - **Categoria**: `QUALITY` | `RELIABILITY`
-- **Status**: `SAVED_NOT_APPROVED`
+- **Status**: `IMPLEMENTED` (PR #35)
 - **Data de Descoberta**: 2026-12-21
 - **Problema / Limitação Atual**: O baseline `ruff --select F821` acusa 3 nomes indefinidos, todos latentes em runtime:
   - `src/generate_pilot_audio.py:71` → `logger` não definido.
@@ -217,3 +218,16 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Componentes Afetados**: `.opencode/opencode.json`, `tests/test_corporate_engineer_integration.py` (contrato IMP-0019: comando relativo, sem Node, launcher executável ponta a ponta).
 - **Complexidade**: Baixa (S).
 - **Critérios de Aceite**: Teste RED→GREEN; log `mcp connected ... tools=27` neste workspace; tool MCP respondendo ao vivo.
+
+---
+
+### 🔹 IMP-0020: Resolvedor central de executáveis (PATH-independente) + probe via `ffmpeg -i`
+- **Categoria**: `PORTABILITY` | `RELIABILITY`
+- **Status**: `IMPLEMENTED` (2026-12-23)
+- **Data de Descoberta**: 2026-12-23
+- **Problema / Limitação Atual**: Sem `ffprobe` no PATH (o `ffmpeg` vem via imageio-ffmpeg, que não distribui ffprobe), `probe_video` e vários call sites (`resolve_ffmpeg_env`, `measure_audio_duration`, pacing, voice) falhavam com `FFprobe executable not found in system PATH`, derrubando 25 testes locais (sprint7/sprint8/svg) embora o CI (Ubuntu) fosse verde. Mesma classe do problema do `node` ausente do PATH (IMP-0019).
+- **Solução Implementada**: `src/executable_resolver.py` (`resolve_executable`/`require_executable`): override `DARKFACTORY_<NAME>_BINARY` → PATH → fallback imageio-ffmpeg → ffprobe irmão do ffmpeg → diretórios conhecidos (Program Files `nodejs`/`GitHub CLI`/`ffmpeg`, WinGet, nvm). `ffmpeg_processor` passou a usar o resolvedor e ganhou `probe_duration_with_ffmpeg` + fallback `_probe_video_with_ffmpeg` (parse de `ffmpeg -i`) usados por probe de vídeo/áudio, pacing e voice; `hyperframes_engine` resolve `hyperframes`/`npx` pelo resolvedor e `resolve_ffmpeg_env` tolera ffprobe ausente; `cinetic_teaser_assembler` não exige ffprobe na construção.
+- **Benefícios Esperados**: Suíte local verde sem depender do PATH do serviço/shell; degradação graciosa em máquinas só com imageio-ffmpeg.
+- **Componentes Afetados**: `src/executable_resolver.py` (novo), `src/video/ffmpeg_processor.py`, `src/video/hyperframes_engine.py`, `src/video/pacing_analyzer.py`, `src/video/voice_engine.py`, `src/video/cinetic_teaser_assembler.py`, `tests/test_executable_resolver.py`.
+- **Complexidade**: Média (M).
+- **Critérios de Aceite**: RED→GREEN nos testes do resolvedor e do fallback de probe; arquivos sprint7/sprint8/svg verdes localmente; ruff/mypy limpos nos alterados.
