@@ -29,10 +29,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.executable_resolver import resolve_executable
 from src.video.cinematic_color import CinematicColorGrader
 from src.video.ffmpeg_processor import (
     get_ffmpeg_binary,
-    get_ffprobe_binary,
     probe_video,
 )
 
@@ -152,13 +152,13 @@ class CineticTeaserAssembler:
         output_path: Path | str = PROJECT_ROOT / "data" / "final" / "cinetic_documentary_teaser_40s.mp4",
         expected_scenes: int = 5,
         target_duration: float = 40.0,
-    ):
+    ) -> None:
         self.teaser_dir = Path(teaser_dir)
         self.output_path = Path(output_path)
         self.expected_scenes = expected_scenes
         self.target_duration = target_duration
         self.ffmpeg_bin = get_ffmpeg_binary()
-        self.ffprobe_bin = get_ffprobe_binary()
+        self.ffprobe_bin = resolve_executable("ffprobe") or ""
         self.grader = CinematicColorGrader(self.ffmpeg_bin)
 
     def verify_inputs(self) -> tuple[list[Path], Path]:

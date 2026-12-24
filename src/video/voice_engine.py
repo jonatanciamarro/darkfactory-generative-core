@@ -296,6 +296,14 @@ class DeepgramVoiceEngine:
                 return float(res.stdout.strip())
         except Exception:  # noqa: BLE001, S110
             pass
+        try:
+            from src.video.ffmpeg_processor import probe_duration_with_ffmpeg
+
+            ffmpeg_duration = probe_duration_with_ffmpeg(audio_file)
+            if ffmpeg_duration > 0:
+                return round(ffmpeg_duration, 2)
+        except Exception:  # noqa: BLE001, S110
+            pass
         # Human speech average: ~150 words per minute = 2.5 words/sec
         return max(1.0, round(word_count / 2.5, 2))
 

@@ -15,7 +15,6 @@ import math
 import os
 import random
 import re
-import shutil
 import subprocess
 import uuid
 import zlib
@@ -27,9 +26,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from src.executable_resolver import resolve_executable
 from src.video.ffmpeg_processor import (
     get_ffmpeg_binary,
-    get_ffprobe_binary,
     probe_video,
 )
 
@@ -324,25 +323,27 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 class HyperFramesMotionEngine:
     """Deterministic motion overlay & isometric diagram generator."""
 
-    def __init__(self, output_dir: Path | None = None):
+    def __init__(self, output_dir: Path | None = None) -> None:
         self.output_dir = Path(output_dir) if output_dir else DEFAULT_MOTION_OUTPUT_DIR
 
     def resolve_ffmpeg_env(self) -> dict[str, str]:
         """Return subprocess environment with FFmpeg/FFprobe directory injected into PATH."""
         env = dict(os.environ)
         ffmpeg_bin = get_ffmpeg_binary()
-        ffprobe_bin = get_ffprobe_binary()
-        ffmpeg_dir = str(Path(ffmpeg_bin).parent)
-        ffprobe_dir = str(Path(ffprobe_bin).parent)
+        ffprobe_bin = resolve_executable("ffprobe")
+        extra_dirs = [str(Path(ffmpeg_bin).parent)]
+        if ffprobe_bin:
+            extra_dirs.append(str(Path(ffprobe_bin).parent))
 
         sep = os.pathsep
         existing_parts = [p for p in env.get("PATH", "").split(sep) if p]
-        for extra_dir in (ffprobe_dir, ffmpeg_dir):
+        for extra_dir in extra_dirs:
             if extra_dir and extra_dir not in existing_parts:
                 existing_parts.insert(0, extra_dir)
         env["PATH"] = sep.join(existing_parts)
         env["FFMPEG_PATH"] = ffmpeg_bin
-        env["FFPROBE_PATH"] = ffprobe_bin
+        if ffprobe_bin:
+            env["FFPROBE_PATH"] = ffprobe_bin
         return env
 
     def build_anatomy_isometric_svg(
@@ -717,12 +718,12 @@ class HyperFramesMotionEngine:
 
     def _try_hyperframes_cli(self, html_path: Path, output_video: Path) -> bool:
         """Attempt rendering via local HyperFrames CLI if installed."""
-        hf_bin = shutil.which("hyperframes")
+        hf_bin = resolve_executable("hyperframes")
         cmd: list[str] | None = None
         if hf_bin:
             cmd = [hf_bin, "render", html_path.as_posix(), "--output", output_video.as_posix()]
         else:
-            npx_bin = shutil.which("npx")
+            npx_bin = resolve_executable("npx")
             if npx_bin:
                 cmd = [
                     npx_bin,
