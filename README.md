@@ -6,9 +6,9 @@
 
 > **Fábrica Autônoma Industrial de Cinema Documental, Engenharia Reversa Histórica e Monetização de Alta Retenção para Canais Dark no YouTube. Arquitetura Não-Linear Christopher Nolan, Geração Visual Dual-Shot T2V 4K IMAX (Google Veo 3.1, Gemini Omni Flash 1.2 & MiniMax H3), Roteamento Vocal Dinâmico (`bm_george` BBC / Kokoro-82M / CosyVoice 3), Sound Design Procedural de 4 Stems (-14 LUFS EBU R128), Auditoria Algorítmica EDSA & STEPPS (27 Livros Canônicos) e Dashboard Web SPA iOS 27 Liquid Glass (:8502).**
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/Pytest-541_Passed-22c55e?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![Tests](https://img.shields.io/badge/Pytest-557_Passed_1_Flaky-F59E0B?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
 [![Google Flow](https://img.shields.io/badge/Google_Flow-Veo_3.1_%26_Omni_Flash_1.2-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
 [![MiniMax Hailuo](https://img.shields.io/badge/MiniMax-Hailuo_H3_T2V-FF6F00?style=for-the-badge)](https://minimaxi.com/)
 [![Voice Routing](https://img.shields.io/badge/Voice-Kokoro--82M_bm__george_%26_CosyVoice_3-0EA5E9?style=for-the-badge)](https://github.com/thewh1teagle/kokoro-onnx)
@@ -344,8 +344,8 @@ python -m src.daemon_darkfactory --interval 60 --once --dry-run
 ## <img src="docs/icons/tool.svg" width="20" height="20" /> Instalação, Configuração & Execução CLI
 
 ### 1. Pré-Requisitos
-- Python 3.11+ de 64 bits.
-- FFmpeg 6.0+ instalado no PATH global.
+- Python 3.12 de 64 bits (versão do CI e do `venv` do projeto).
+- FFmpeg **não** precisa estar no PATH: o resolvedor central ([`src/executable_resolver.py`](src/executable_resolver.py), IMP-0020) encontra o binário via PATH, `imageio-ffmpeg` (bundled no `venv`) ou diretórios conhecidos, e o `ffprobe` é opcional — sem ele, o probe degrada para parsing de `ffmpeg -i`. Para forçar um executável específico: `DARKFACTORY_<NAME>_BINARY` (ex.: `DARKFACTORY_FFMPEG_BINARY`).
 - Conexão com a Internet para Google Flow e YouTube API.
 
 ### 2. Instalação do Ambiente Virtual
@@ -405,8 +405,9 @@ darkfactory/
 │   ├── youtube_algorithm_booster.py    # Fase 5: SEO 6 idiomas, capítulos, JSON-LD & A/B thumbnails
 │   ├── youtube_publisher.py            # Fase 5: Upload YouTube Data API v3
 │   ├── daemon_darkfactory.py           # Supervisor autônomo 24/7 com heartbeat atômico
+│   ├── executable_resolver.py          # IMP-0020: resolução PATH-independente de node/ffmpeg/ffprobe/gh
 │   └── dashboard/                      # FastAPI + SPA iOS 27 Liquid Glass (:8502)
-└── tests/                              # 67 suítes automatizadas (541 testes unitários e API, 3 skipped)
+└── tests/                              # 70 suítes automatizadas (562 testes coletados)
 ```
 
 ### 5. Guia Rápido de Comandos CLI
@@ -423,7 +424,19 @@ darkfactory/
 | `python -m src.shorts_generator --input ... --duration 55` | Gera corte vertical 9:16 com legendas para YouTube Shorts / Reels. |
 | `python -m src.youtube_publisher --video ... --title "..." --dry-run` | Simula ou realiza o upload no YouTube Studio (`unlisted`, `public`, `private`). |
 | `python -m src.daemon_darkfactory --once --dry-run` | Executa um ciclo completo do supervisor autônomo 24/7 e encerra. |
-| `pytest tests` | Executa a suíte completa de **541 testes automatizados (3 skipped, 100% verde)**. |
+| `python run_pilot_pipeline.py --dry-run` | Dry-run da esteira completa sem disparar APIs/browser (`--step all-local` usa o TTS local). |
+| `venv\Scripts\corporate-engineer sysinit` | Wake-up corp-pipeline: reconcilia `state.md`/Git, doctor, ONNX NLI e handshake MCP. |
+| `venv\Scripts\corporate-engineer doctor` | Auditoria de ambiente (venv, ONNX runtime/artefatos, MCP wrapper, hooks) — meta: 5/5 PASS. |
+| `pytest -m "not slow"` | Suíte completa (mesmo recorte do CI). Última execução local: **557 passed, 4 skipped, 1 flaky pré-existente** (`test_chaos_baseline_cancellation`, também flaky na `main` limpa — ver Governança). |
+
+### 6. Governança Corporativa, CI/CD & Corporate Engineer (MCP)
+
+O desenvolvimento segue o **Corp-Pipeline de 5 fases** (Gate 1 de contratos → Shift-Left TDD RED→GREEN → implementação cirúrgica → pre-flight → Gate 2 com branch dedicada, nunca direto na `main`). Registro vivo em [`state.md`](state.md) e backlog de melhorias em [`.agents/orchestration/improvement-backlog.md`](.agents/orchestration/improvement-backlog.md).
+
+- **CI (GitHub Actions, ADR-023):** push na `main` e PRs rodam `pytest -m "not slow"`, secret scan e o ratchet ruff/mypy sobre os arquivos do diff (baseline full-repo apenas advisory). Veredito mais recente na `main`: ✅ verde.
+- **MCP `corporate-engineer` no OpenCode (IMP-0019):** o servidor é lançado por [`.opencode/opencode.json`](.opencode/opencode.json) via Python do `venv` + `launch_mcp.py` (caminho relativo ao workspace) — **sem depender de Node nem de PATH**. `venv\Scripts\corporate-engineer sysinit` confirma `27/27` tools.
+- **Ambiente Windows:** crie uma junction `.venv → venv` (`mklink /J .venv venv`, gitignored) para o doctor reconhecer o virtualenv; artefatos ONNX do System-One (`models/model_int8.onnx` + `models/tokenizer.json`, gitignored) vêm do repo irmão `corporate-engineer/models/`. Com ambos, `doctor` fica **5/5 PASS**.
+- **Flaky conhecida:** `test_chaos_baseline_cancellation` (ResourceWarning de subprocesso em `test_ai_engine_suite.py`) falha de forma intermitente também na `main` limpa — pré-existente, alheia ao IMP-0020; rerodar o teste isolado costuma passar.
 
 ---
 
