@@ -42,6 +42,11 @@ Aplicada com `gh api -X PUT .../branches/main/protection`:
   o fluxo normal continua barrado para pushes diretos e merges com CI vermelho/pendente.
 - `required_approving_review_count: 0`: PR é obrigatório, mas o autor (solo dev)
   não precisa de aprovação de terceiros para mergear o próprio PR.
+- **Settings do repo** (`PATCH /repos/...`): `allow_auto_merge: true` e
+  `delete_branch_on_merge: true`. Descoberta no PR #59: sem `allow_auto_merge`,
+  `gh pr merge --auto` retorna `enablePullRequestAutoMerge` e nem enfileira —
+  ou seja, o merge do PR #58 não passou pelo auto-merge de verdade. A deleção
+  automática da branch pós-merge evita branches órfãs (padrão já feito à mão).
 
 ### 2. Ratchet por diff robusto (`.github/workflows/ci.yml`)
 - Diff calculado de **`$BASE_SHA` do evento**
