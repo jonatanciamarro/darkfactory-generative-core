@@ -87,64 +87,23 @@ class DarkFactoryDaemon:
             json.dump(state, f, indent=2, ensure_ascii=False)
         tmp_target.replace(self.state_file)
 
-    def execute_pipeline_cycle(self, topic: str) -> bool:
-        """Executes a full episode production cycle for a chosen historical topic."""
-        logger.info(f"🚀 Starting autonomous production cycle on topic: '{topic}'")
-        state = self.load_state()
-        state["status"] = "producing"
-        state["current_topic"] = topic
-        self.save_state(state)
+    def _run_step(self, cmd: list[str], failure_message: str, *, critical: bool) -> bool:
+        """Runs one pipeline step.
 
-        # 0. Pre-Flight Auth & Session Gate Verification
-        cmd_auth = [PYTHON_EXE, str(SRC_DIR / "auth_gate.py"), "--check"]
-        if self.dry_run:
-            cmd_auth.append("--dry-run")
-        res = subprocess.run(cmd_auth, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Auth gate step failed.")
+        Returns False only when a critical step failed and the caller must
+        abort the cycle. Optional-step failures log a warning and return
+        True so the cycle continues (IMP-0024 semantics, IMP-0025 split).
+        """
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode == 0:
+            return True
+        if critical:
+            logger.error(failure_message)
             return False
+        logger.warning(failure_message)
+        return True
 
-        # 1. Nolan Director Screenplay Synthesis
-        cmd_direct = [PYTHON_EXE, str(SRC_DIR / "nolan_director.py"), "--topic", topic]
-        res = subprocess.run(cmd_direct, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Director step failed.")
-            return False
-
-        # 2. Historical Research Engine
-        cmd_research = [PYTHON_EXE, str(SRC_DIR / "research_engine.py"), "--topic", topic]
-        res = subprocess.run(cmd_research, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Research step failed.")
-            return False
-
-        # 3. Audio Narration Ingestion & Broadcast Mastering
-        cmd_tts = [PYTHON_EXE, str(SRC_DIR / "generate_pilot_audio.py")]
-        res = subprocess.run(cmd_tts, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Audio narration step failed.")
-            return False
-
-        cmd_master = [PYTHON_EXE, str(SRC_DIR / "cosyvoice_master.py")]
-        res = subprocess.run(cmd_master, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Broadcast mastering step failed.")
-            return False
-
-        # 4. Sound Design 4-Stem Audio Mastering (Mixer Master)
-        cmd_sound = [PYTHON_EXE, str(SRC_DIR / "audio_mixer_master.py")]
-        res = subprocess.run(cmd_sound, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Sound mastering step failed.")
-            return False
-
-        # 5. Google Flow RPA Dispatch (with fallback)
-        cmd_flow = [PYTHON_EXE, str(SRC_DIR / "google_flow_bot.py"), "--dry-run" if self.dry_run else ""]
-        cmd_flow = [c for c in cmd_flow if c]
-        res = subprocess.run(cmd_flow, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.warning("Google Flow dispatch step failed (continuing with fallback assets).")
-
+    def _run_motion_step(self) -> None:
         # 5.5 Motion Assets Pre-Synthesis (Maps, Blueprints, 4K Stills, Overlays)
         cmd_motion = [PYTHON_EXE, str(SRC_DIR / "generate_motion_assets.py"), "--dry-run" if self.dry_run else ""]
         cmd_motion = [c for c in cmd_motion if c]
@@ -152,31 +111,68 @@ class DarkFactoryDaemon:
         if res_motion.returncode != 0:
             logger.warning(f"Motion assets pre-synthesis notice: {res_motion.stderr.strip() if res_motion.stderr else 'code ' + str(res_motion.returncode)}")
 
+    def _run_prepare_steps(self, topic: str) -> bool:
+        # 0. Pre-Flight Auth & Session Gate Verification
+        cmd_auth = [PYTHON_EXE, str(SRC_DIR / "auth_gate.py"), "--check"]
+        if self.dry_run:
+            cmd_auth.append("--dry-run")
+        if not self._run_step(cmd_auth, "Auth gate step failed.", critical=True):
+            return False
+
+        # 1. Nolan Director Screenplay Synthesis
+        cmd_direct = [PYTHON_EXE, str(SRC_DIR / "nolan_director.py"), "--topic", topic]
+        if not self._run_step(cmd_direct, "Director step failed.", critical=True):
+            return False
+
+        # 2. Historical Research Engine
+        cmd_research = [PYTHON_EXE, str(SRC_DIR / "research_engine.py"), "--topic", topic]
+        return self._run_step(cmd_research, "Research step failed.", critical=True)
+
+    def _run_audio_steps(self) -> bool:
+        # 3. Audio Narration Ingestion & Broadcast Mastering
+        cmd_tts = [PYTHON_EXE, str(SRC_DIR / "generate_pilot_audio.py")]
+        if not self._run_step(cmd_tts, "Audio narration step failed.", critical=True):
+            return False
+
+        cmd_master = [PYTHON_EXE, str(SRC_DIR / "cosyvoice_master.py")]
+        if not self._run_step(cmd_master, "Broadcast mastering step failed.", critical=True):
+            return False
+
+        # 4. Sound Design 4-Stem Audio Mastering (Mixer Master)
+        cmd_sound = [PYTHON_EXE, str(SRC_DIR / "audio_mixer_master.py")]
+        return self._run_step(cmd_sound, "Sound mastering step failed.", critical=True)
+
+    def _run_visual_steps(self) -> bool:
+        # 5. Google Flow RPA Dispatch (with fallback)
+        cmd_flow = [PYTHON_EXE, str(SRC_DIR / "google_flow_bot.py"), "--dry-run" if self.dry_run else ""]
+        cmd_flow = [c for c in cmd_flow if c]
+        self._run_step(
+            cmd_flow,
+            "Google Flow dispatch step failed (continuing with fallback assets).",
+            critical=False,
+        )
+
+        self._run_motion_step()
+
         # 6. Master Video Assembly
         cmd_video = [PYTHON_EXE, str(SRC_DIR / "render_pilot_video.py"), "--dry-run" if self.dry_run else ""]
         cmd_video = [c for c in cmd_video if c]
-        res = subprocess.run(cmd_video, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Video assembly step failed.")
+        if not self._run_step(cmd_video, "Video assembly step failed.", critical=True):
             return False
 
         # 5. 9:16 Vertical Short Extraction (Multi-slice funnel)
         cmd_short = [PYTHON_EXE, str(SRC_DIR / "shorts_generator.py"), "--duration", "55.0"]
-        res = subprocess.run(cmd_short, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.warning("Shorts extraction step failed (continuing).")
+        self._run_step(cmd_short, "Shorts extraction step failed (continuing).", critical=False)
+        return True
 
-        master_video = DATA_DIR / "output" / "the_1983_soviet_glitch_final_1080p.mp4"
-
+    def _run_publish_steps(self, master_video: Path) -> bool:
         # 6. YouTube Algorithm Booster (Multi-Language SEO, Dubbing, Chapters, Official Series, Seamless Outro)
         cmd_booster = [
             PYTHON_EXE, str(SRC_DIR / "youtube_algorithm_booster.py"),
             "--title", "The 1983 Soviet Glitch: 20 Minutes to Armageddon",
             "--duration", "600.0",
         ]
-        res = subprocess.run(cmd_booster, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.warning("Algorithm booster step failed (continuing).")
+        self._run_step(cmd_booster, "Algorithm booster step failed (continuing).", critical=False)
 
         # 7. YouTube Compliance & Safety QC Hard Gate (Self-Certification & EDSA Scorecard)
         cmd_qc = [
@@ -184,9 +180,7 @@ class DarkFactoryDaemon:
             "--video", str(master_video),
             "--title", "The 1983 Soviet Glitch: 20 Minutes to Armageddon",
         ]
-        res = subprocess.run(cmd_qc, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("Compliance QC hard gate failed.")
+        if not self._run_step(cmd_qc, "Compliance QC hard gate failed.", critical=True):
             return False
 
         # 8. YouTube Upload (Unlisted 48h Pre-Transcoding Window with Scheduled Release)
@@ -198,11 +192,9 @@ class DarkFactoryDaemon:
             "--dry-run" if self.dry_run else "",
         ]
         cmd_pub = [c for c in cmd_pub if c]
-        res = subprocess.run(cmd_pub, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
-        if res.returncode != 0:
-            logger.error("YouTube upload step failed.")
-            return False
+        return self._run_step(cmd_pub, "YouTube upload step failed.", critical=True)
 
+    def _record_completed_episode(self, topic: str, master_video: Path) -> None:
         # Update state with pending approval
         state = self.load_state()
         state["status"] = "awaiting_approval"
@@ -223,6 +215,27 @@ class DarkFactoryDaemon:
         self.save_state(state)
 
         logger.info("🎉 Production cycle completed! Video ready for 1-click approval in Dashboard.")
+
+    def execute_pipeline_cycle(self, topic: str) -> bool:
+        """Executes a full episode production cycle for a chosen historical topic."""
+        logger.info(f"🚀 Starting autonomous production cycle on topic: '{topic}'")
+        state = self.load_state()
+        state["status"] = "producing"
+        state["current_topic"] = topic
+        self.save_state(state)
+
+        if not self._run_prepare_steps(topic):
+            return False
+        if not self._run_audio_steps():
+            return False
+        if not self._run_visual_steps():
+            return False
+
+        master_video = DATA_DIR / "output" / "the_1983_soviet_glitch_final_1080p.mp4"
+        if not self._run_publish_steps(master_video):
+            return False
+
+        self._record_completed_episode(topic, master_video)
         return True
 
     def run_single_step(self) -> None:
