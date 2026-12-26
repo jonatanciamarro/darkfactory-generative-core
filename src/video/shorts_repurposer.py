@@ -22,12 +22,13 @@ import cv2
 import numpy as np
 
 from src.video.ffmpeg_processor import (
+    VideoProperties,
     get_ffmpeg_binary,
     probe_audio_duration,
     probe_video,
 )
 from src.video.hyperframes_engine import HyperFramesMotionEngine
-from src.video.kinetic_captions import KineticCaptionEngine
+from src.video.kinetic_captions import KineticCaptionEngine, KineticCaptionResult
 from src.video.motion_qa import PLATFORM_SAFE_ZONES
 from src.video.voice_aligner import VoiceAligner
 
@@ -87,10 +88,31 @@ class ShortsRepurposeResult:
         return asdict(self)
 
 
+@dataclass
+class _RepurposePreparation:
+    """Resolved inputs/window for one repurpose run (IMP-0025 slice 5)."""
+
+    title: str
+    style_key: str
+    safe_zone_profile: str
+    out_root: Path
+    slug: str
+    src_video: Path | None
+    audio_file: Path | None
+    win_start: float
+    win_end: float
+    win_dur: float
+    shifted_timings: list[dict[str, Any]]
+    width: int
+    height: int
+    fps: int
+    export_clean_broll: bool
+
+
 class ShortsRepurposerEngine:
     """Repurposes 16:9 episodes or generates vertical 9:16 Shorts + clean muted B-roll."""
 
-    def __init__(self, output_dir: str | Path | None = None):
+    def __init__(self, output_dir: str | Path | None = None) -> None:
         self.output_dir = Path(output_dir) if output_dir else DEFAULT_SHORTS_DIR
         self.caption_engine = KineticCaptionEngine()
 
@@ -276,92 +298,80 @@ class ShortsRepurposerEngine:
             return False, err
         return True, None
 
-    def repurpose_to_vertical_short(
-        self,
-        title: str,
-        script: str = "",
-        source_video_path: str | Path | None = None,
-        audio_path: str | Path | None = None,
-        output_dir: str | Path | None = None,
-        style: str = "editorial_karaoke",
-        safe_zone_profile: str = "youtube_shorts",
-        target_duration_sec: float = 15.0,
-        width: int = 1080,
-        height: int = 1920,
-        fps: int = 24,
-        word_timings: list[dict[str, Any]] | None = None,
-        word_triggers: list[dict[str, Any]] | None = None,
-        export_clean_broll: bool = True,
-    ) -> ShortsRepurposeResult:
-        """Produce a 9:16 kinetic-captioned Short plus optional clean (-an) vertical B-roll."""
+    def _validate_repurpose_inputs(
+        self, title: str, style: str, safe_zone_profile: str, output_dir_value: str | Path | None
+    ) -> tuple[str, str, Path, str]:
         if not title or not title.strip():
             raise ValueError("Short title cannot be empty.")
-
         style_key = self.caption_engine._validate_style(style)
         zone_key = (safe_zone_profile or "youtube_shorts").strip().lower()
         if zone_key not in PLATFORM_SAFE_ZONES:
             raise ValueError(
                 f"Unknown safe_zone_profile '{safe_zone_profile}'. Valid: {sorted(PLATFORM_SAFE_ZONES)}"
             )
-        safe_zone_profile = zone_key
-        out_root = Path(output_dir) if output_dir else self.output_dir
+        out_root = Path(output_dir_value) if output_dir_value else self.output_dir
         out_root.mkdir(parents=True, exist_ok=True)
-        slug = _slugify(title)
+        return style_key, zone_key, out_root, _slugify(title)
 
-        src_video = Path(source_video_path) if source_video_path else None
+    @staticmethod
+    def _missing_input_result(
+        title: str, style_key: str, zone_key: str, src_video: Path | None, audio_file: Path | None
+    ) -> ShortsRepurposeResult | None:
         if src_video is not None and not src_video.is_file():
             return ShortsRepurposeResult(
-                success=False,
-                title=title,
-                style=style_key,
-                safe_zone_profile=safe_zone_profile,
+                success=False, title=title, style=style_key, safe_zone_profile=zone_key,
                 error=f"Source video not found: {src_video}",
             )
-
-        audio_file = Path(audio_path) if audio_path else None
         if audio_file is not None and not audio_file.is_file():
             return ShortsRepurposeResult(
-                success=False,
-                title=title,
-                style=style_key,
-                safe_zone_profile=safe_zone_profile,
+                success=False, title=title, style=style_key, safe_zone_profile=zone_key,
                 error=f"Audio file not found: {audio_file}",
             )
+        return None
 
+    @staticmethod
+    def _resolve_master_duration(
+        src_video: Path | None, audio_file: Path | None, script: str, target_duration_sec: float
+    ) -> float:
         if src_video is not None:
-            master_props = probe_video(src_video)
-            master_dur = max(0.5, float(master_props.duration_seconds))
-        elif audio_file is not None:
-            master_dur = max(1.0, probe_audio_duration(audio_file, fallback_word_count=len(script.split())))
-        else:
-            master_dur = max(2.0, float(target_duration_sec))
+            return max(0.5, float(probe_video(src_video).duration_seconds))
+        if audio_file is not None:
+            return max(1.0, probe_audio_duration(audio_file, fallback_word_count=len(script.split())))
+        return max(2.0, float(target_duration_sec))
 
+    @staticmethod
+    def _align_word_timings(
+        audio_file: Path, script: str, resolved_triggers: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        aligned = VoiceAligner().align_transcript(audio_path=audio_file, transcript=script, save_srt=False)
+        timings = [wt.to_dict() for wt in aligned.word_timings]
+        if resolved_triggers:
+            return timings, resolved_triggers
+        return timings, [tr.to_dict() for tr in aligned.word_triggers]
+
+    def _resolve_word_timings(
+        self, script: str, title: str, audio_file: Path | None, master_dur: float,
+        word_timings: list[dict[str, Any]] | None, word_triggers: list[dict[str, Any]] | None,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         resolved_timings: list[dict[str, Any]] = list(word_timings or [])
         resolved_triggers: list[dict[str, Any]] = list(word_triggers or [])
         if not resolved_timings:
             if audio_file is not None and script.strip():
-                aligned = VoiceAligner().align_transcript(
-                    audio_path=audio_file,
-                    transcript=script,
-                    save_srt=False,
+                return self._align_word_timings(audio_file, script, resolved_triggers)
+            if script.strip():
+                resolved_timings = self.caption_engine.timings_from_script(
+                    script, total_duration_sec=master_dur
                 )
-                resolved_timings = [wt.to_dict() for wt in aligned.word_timings]
-                if not resolved_triggers:
-                    resolved_triggers = [tr.to_dict() for tr in aligned.word_triggers]
-            elif script.strip():
-                resolved_timings = self.caption_engine.timings_from_script(script, total_duration_sec=master_dur)
             else:
-                resolved_timings = self.caption_engine.timings_from_script(title, total_duration_sec=master_dur)
+                resolved_timings = self.caption_engine.timings_from_script(
+                    title, total_duration_sec=master_dur
+                )
+        return resolved_timings, resolved_triggers
 
-        win_start, win_end = self.select_peak_window(
-            word_timings=resolved_timings,
-            word_triggers=resolved_triggers,
-            total_duration_sec=master_dur,
-            target_duration_sec=target_duration_sec,
-        )
-        win_dur = max(0.5, round(win_end - win_start, 3))
-
-        # Shift word timings to window-relative clock [0 .. win_dur]
+    def _shift_timings_to_window(
+        self, resolved_timings: list[dict[str, Any]], win_start: float, win_end: float,
+        win_dur: float, fallback_text: str,
+    ) -> list[dict[str, Any]]:
         shifted_timings: list[dict[str, Any]] = []
         for wt in resolved_timings:
             ws = float(wt.get("start_sec", 0.0))
@@ -375,162 +385,189 @@ class ShortsRepurposerEngine:
                     }
                 )
         if not shifted_timings:
-            shifted_timings = self.caption_engine.timings_from_script(script or title, total_duration_sec=win_dur)
+            return self.caption_engine.timings_from_script(fallback_text, total_duration_sec=win_dur)
+        return shifted_timings
 
-        clean_broll_path: Path | None = None
-        base_vertical_path = out_root / f"{slug}_vertical_base.mp4"
-        salient_x = 0.5
+    def _prepare_repurpose(
+        self, title: str, script: str, source_video_path: str | Path | None, audio_path: str | Path | None,
+        output_dir: str | Path | None, style: str, safe_zone_profile: str, target_duration_sec: float,
+        width: int, height: int, fps: int, word_timings: list[dict[str, Any]] | None,
+        word_triggers: list[dict[str, Any]] | None, export_clean_broll: bool,
+    ) -> _RepurposePreparation | ShortsRepurposeResult:
+        """Validate inputs, resolve timings, and select the peak window."""
+        style_key, zone_key, out_root, slug = self._validate_repurpose_inputs(
+            title, style, safe_zone_profile, output_dir
+        )
+        src_video = Path(source_video_path) if source_video_path else None
+        audio_file = Path(audio_path) if audio_path else None
+        missing = self._missing_input_result(title, style_key, zone_key, src_video, audio_file)
+        if missing is not None:
+            return missing
+        master_dur = self._resolve_master_duration(src_video, audio_file, script, target_duration_sec)
+        resolved_timings, resolved_triggers = self._resolve_word_timings(
+            script, title, audio_file, master_dur, word_timings, word_triggers
+        )
+        win_start, win_end = self.select_peak_window(
+            word_timings=resolved_timings, word_triggers=resolved_triggers,
+            total_duration_sec=master_dur, target_duration_sec=target_duration_sec,
+        )
+        win_dur = max(0.5, round(win_end - win_start, 3))
+        shifted_timings = self._shift_timings_to_window(
+            resolved_timings, win_start, win_end, win_dur, script or title
+        )
+        return _RepurposePreparation(
+            title=title, style_key=style_key, safe_zone_profile=zone_key, out_root=out_root, slug=slug,
+            src_video=src_video, audio_file=audio_file, win_start=win_start, win_end=win_end, win_dur=win_dur,
+            shifted_timings=shifted_timings, width=width, height=height, fps=fps,
+            export_clean_broll=export_clean_broll,
+        )
 
-        if src_video is not None:
-            salient_x = self.detect_salient_center_x(src_video, start_sec=win_start, window_sec=win_dur)
-            if export_clean_broll:
-                clean_broll_path = out_root / f"{slug}_clean_broll_9x16.mp4"
-                ok_crop, crop_err = self._crop_9x16_to_mp4(
-                    source_video=src_video,
-                    output_video=clean_broll_path,
-                    start_sec=win_start,
-                    duration_sec=win_dur,
-                    center_x_norm=salient_x,
-                    target_w=width,
-                    target_h=height,
-                    strip_audio=True,
-                )
-                if not ok_crop:
-                    return ShortsRepurposeResult(
-                        success=False,
-                        title=title,
-                        style=style_key,
-                        safe_zone_profile=safe_zone_profile,
-                        salient_center_x=salient_x,
-                        error=f"9:16 B-roll crop failed: {crop_err}",
-                    )
-                base_vertical_path = clean_broll_path
-            else:
-                ok_crop, crop_err = self._crop_9x16_to_mp4(
-                    source_video=src_video,
-                    output_video=base_vertical_path,
-                    start_sec=win_start,
-                    duration_sec=win_dur,
-                    center_x_norm=salient_x,
-                    target_w=width,
-                    target_h=height,
-                    strip_audio=True,
-                )
-                if not ok_crop:
-                    return ShortsRepurposeResult(
-                        success=False,
-                        title=title,
-                        style=style_key,
-                        safe_zone_profile=safe_zone_profile,
-                        salient_center_x=salient_x,
-                        error=f"9:16 crop failed: {crop_err}",
-                    )
-        else:
-            hf = HyperFramesMotionEngine(output_dir=out_root)
-            clean_title = re.sub(r"[^A-Za-z0-9\s\-:]", " ", title).strip() or "Signal Dossier"
-            base_target = out_root / (f"{slug}_clean_broll_9x16.mp4" if export_clean_broll else f"{slug}_vertical_base.mp4")
-            comp = hf.render_motion_clip(
-                template="vertical_dossier_short",
-                title=clean_title.upper()[:32],
-                subtitle="SIGNAL DOSSIER BRIEF",
-                output_path=base_target,
-                duration_sec=win_dur,
-                width=width,
-                height=height,
-                fps=fps,
-                force_procedural=True,
-                muted=True,
+    def _crop_base_vertical(
+        self, prep: _RepurposePreparation
+    ) -> tuple[Path, Path | None, float] | ShortsRepurposeResult:
+        src_video = prep.src_video
+        assert src_video is not None
+        salient_x = self.detect_salient_center_x(src_video, start_sec=prep.win_start, window_sec=prep.win_dur)
+        clean_broll_path = prep.out_root / f"{prep.slug}_clean_broll_9x16.mp4" if prep.export_clean_broll else None
+        base_vertical_path = prep.out_root / f"{prep.slug}_vertical_base.mp4"
+        target_path = clean_broll_path if clean_broll_path is not None else base_vertical_path
+        ok_crop, crop_err = self._crop_9x16_to_mp4(
+            source_video=src_video, output_video=target_path, start_sec=prep.win_start, duration_sec=prep.win_dur,
+            center_x_norm=salient_x, target_w=prep.width, target_h=prep.height, strip_audio=True,
+        )
+        if not ok_crop:
+            error_prefix = "9:16 B-roll crop failed: " if prep.export_clean_broll else "9:16 crop failed: "
+            return ShortsRepurposeResult(
+                success=False, title=prep.title, style=prep.style_key, safe_zone_profile=prep.safe_zone_profile,
+                salient_center_x=salient_x, error=f"{error_prefix}{crop_err}",
             )
-            if not comp.success or not comp.output_video_path:
-                return ShortsRepurposeResult(
-                    success=False,
-                    title=title,
-                    style=style_key,
-                    safe_zone_profile=safe_zone_profile,
-                    error=comp.error or "Procedural 9:16 render failed",
-                )
-            base_vertical_path = comp.output_video_path
-            if export_clean_broll:
-                clean_broll_path = comp.output_video_path
+        return target_path, clean_broll_path, salient_x
 
-        # Extract trimmed audio slice synced to [win_start .. win_end] so social Short keeps speech/SFX
+    def _render_procedural_base(
+        self, prep: _RepurposePreparation
+    ) -> tuple[Path, Path | None, float] | ShortsRepurposeResult:
+        hf = HyperFramesMotionEngine(output_dir=prep.out_root)
+        clean_title = re.sub(r"[^A-Za-z0-9\s\-:]", " ", prep.title).strip() or "Signal Dossier"
+        base_target = prep.out_root / (
+            f"{prep.slug}_clean_broll_9x16.mp4" if prep.export_clean_broll else f"{prep.slug}_vertical_base.mp4"
+        )
+        comp = hf.render_motion_clip(
+            template="vertical_dossier_short", title=clean_title.upper()[:32], subtitle="SIGNAL DOSSIER BRIEF",
+            output_path=base_target, duration_sec=prep.win_dur, width=prep.width, height=prep.height, fps=prep.fps,
+            force_procedural=True, muted=True,
+        )
+        if not comp.success or not comp.output_video_path:
+            return ShortsRepurposeResult(
+                success=False, title=prep.title, style=prep.style_key, safe_zone_profile=prep.safe_zone_profile,
+                error=comp.error or "Procedural 9:16 render failed",
+            )
+        clean_broll_path = comp.output_video_path if prep.export_clean_broll else None
+        return comp.output_video_path, clean_broll_path, 0.5
+
+    def _build_base_vertical(
+        self, prep: _RepurposePreparation
+    ) -> tuple[Path, Path | None, float] | ShortsRepurposeResult:
+        if prep.src_video is not None:
+            return self._crop_base_vertical(prep)
+        return self._render_procedural_base(prep)
+
+    @staticmethod
+    def _audio_extract_source(prep: _RepurposePreparation) -> Path | None:
+        if prep.audio_file is not None and prep.win_start > 0.01:
+            return prep.audio_file
+        if prep.audio_file is None and prep.src_video is not None and probe_video(prep.src_video).has_audio:
+            return prep.src_video
+        return None
+
+    def _extract_window_audio(
+        self, prep: _RepurposePreparation
+    ) -> tuple[Path | None, Path | None]:
+        """Extract the windowed audio slice; falls back to the original audio on failure."""
+        effective_audio: Path | None = prep.audio_file
         trimmed_audio_tmp: Path | None = None
-        effective_audio: Path | None = audio_file
+        audio_extract_src = self._audio_extract_source(prep)
+        if audio_extract_src is not None:
+            trimmed_audio_tmp = prep.out_root / f"{prep.slug}_win_audio_{uuid.uuid4().hex[:6]}.m4a"
+            extract_cmd = [
+                get_ffmpeg_binary(), "-y", "-v", "error", "-nostats", "-ss", f"{prep.win_start:.3f}",
+                "-t", f"{prep.win_dur:.3f}", "-i", audio_extract_src.as_posix(), "-vn", "-c:a", "aac",
+                "-b:a", "160k", trimmed_audio_tmp.as_posix(),
+            ]
+            try:
+                aproc = subprocess.run(extract_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)  # noqa: PLW1510
+                if aproc.returncode == 0 and trimmed_audio_tmp.is_file() and trimmed_audio_tmp.stat().st_size > 0:
+                    effective_audio = trimmed_audio_tmp
+            except (subprocess.SubprocessError, OSError) as exc:
+                logger.warning("Audio slice extraction skipped (%s)", exc)
+        return effective_audio, trimmed_audio_tmp
+
+    def _render_captioned_with_cleanup(
+        self, prep: _RepurposePreparation, base_vertical_path: Path, final_short_path: Path,
+        effective_audio: Path | None, trimmed_audio_tmp: Path | None,
+    ) -> KineticCaptionResult:
         try:
-            audio_extract_src: Path | None = None
-            if audio_file is not None and win_start > 0.01:
-                audio_extract_src = audio_file
-            elif audio_file is None and src_video is not None and probe_video(src_video).has_audio:
-                audio_extract_src = src_video
-
-            if audio_extract_src is not None:
-                trimmed_audio_tmp = out_root / f"{slug}_win_audio_{uuid.uuid4().hex[:6]}.m4a"
-                extract_cmd = [
-                    get_ffmpeg_binary(),
-                    "-y",
-                    "-v",
-                    "error",
-                    "-nostats",
-                    "-ss",
-                    f"{win_start:.3f}",
-                    "-t",
-                    f"{win_dur:.3f}",
-                    "-i",
-                    audio_extract_src.as_posix(),
-                    "-vn",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "160k",
-                    trimmed_audio_tmp.as_posix(),
-                ]
-                try:
-                    aproc = subprocess.run(extract_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)  # noqa: PLW1510
-                    if aproc.returncode == 0 and trimmed_audio_tmp.is_file() and trimmed_audio_tmp.stat().st_size > 0:
-                        effective_audio = trimmed_audio_tmp
-                except (subprocess.SubprocessError, OSError) as exc:
-                    logger.warning("Audio slice extraction skipped (%s)", exc)
-
-            final_short_path = out_root / f"{slug}_short_9x16.mp4"
-            caption_res = self.caption_engine.render_captioned_video(
-                input_video_path=base_vertical_path,
-                output_video_path=final_short_path,
-                word_timings=shifted_timings,
-                style=style_key,
-                safe_zone_profile=safe_zone_profile,
-                audio_path=effective_audio,
+            return self.caption_engine.render_captioned_video(
+                input_video_path=base_vertical_path, output_video_path=final_short_path,
+                word_timings=prep.shifted_timings, style=prep.style_key,
+                safe_zone_profile=prep.safe_zone_profile, audio_path=effective_audio,
             )
         finally:
             if trimmed_audio_tmp is not None:
                 trimmed_audio_tmp.unlink(missing_ok=True)
-            if not export_clean_broll and base_vertical_path.is_file():
+            if not prep.export_clean_broll and base_vertical_path.is_file():
                 base_vertical_path.unlink(missing_ok=True)
 
+    @staticmethod
+    def _final_short_props(final_short_path: Path, caption_success: bool) -> VideoProperties | None:
+        if caption_success and final_short_path.is_file():
+            return probe_video(final_short_path)
+        return None
+
+    def _finalize_result(
+        self, prep: _RepurposePreparation, final_short_path: Path, caption_res: KineticCaptionResult,
+        clean_broll_path: Path | None, salient_x: float,
+    ) -> ShortsRepurposeResult:
         broll_muted = True
         if clean_broll_path and clean_broll_path.is_file():
             broll_muted = not probe_video(clean_broll_path).has_audio
-
-        out_props = probe_video(final_short_path) if caption_res.success and final_short_path.is_file() else None
-        manifest_path = out_root / f"{slug}_short_manifest.json"
+        out_props = self._final_short_props(final_short_path, caption_res.success)
+        manifest_path = prep.out_root / f"{prep.slug}_short_manifest.json"
         result = ShortsRepurposeResult(
-            success=caption_res.success,
-            title=title,
-            style=style_key,
-            safe_zone_profile=safe_zone_profile,
-            short_video_path=caption_res.video_path,
+            success=caption_res.success, title=prep.title, style=prep.style_key,
+            safe_zone_profile=prep.safe_zone_profile, short_video_path=caption_res.video_path,
             ass_path=caption_res.ass_path,
             clean_broll_path=clean_broll_path.as_posix() if clean_broll_path else None,
-            clean_broll_muted=broll_muted,
-            manifest_path=manifest_path.as_posix(),
-            width=out_props.width if out_props else width,
-            height=out_props.height if out_props else height,
-            duration_sec=out_props.duration_seconds if out_props else win_dur,
-            window_start_sec=win_start,
-            window_end_sec=win_end,
-            salient_center_x=salient_x,
+            clean_broll_muted=broll_muted, manifest_path=manifest_path.as_posix(),
+            width=out_props.width if out_props else prep.width, height=out_props.height if out_props else prep.height,
+            duration_sec=out_props.duration_seconds if out_props else prep.win_dur,
+            window_start_sec=prep.win_start, window_end_sec=prep.win_end, salient_center_x=salient_x,
             safe_zone_passed=bool(caption_res.overlap_audit.get("passed", False)),
-            overlap_audit=caption_res.overlap_audit,
-            error=caption_res.error,
+            overlap_audit=caption_res.overlap_audit, error=caption_res.error,
         )
         _atomic_write_json(manifest_path, result.to_dict())
         return result
+
+    def repurpose_to_vertical_short(
+        self, title: str, script: str = "", source_video_path: str | Path | None = None,
+        audio_path: str | Path | None = None, output_dir: str | Path | None = None, style: str = "editorial_karaoke",
+        safe_zone_profile: str = "youtube_shorts", target_duration_sec: float = 15.0, width: int = 1080,
+        height: int = 1920, fps: int = 24, word_timings: list[dict[str, Any]] | None = None,
+        word_triggers: list[dict[str, Any]] | None = None, export_clean_broll: bool = True,
+    ) -> ShortsRepurposeResult:
+        """Produce a 9:16 kinetic-captioned Short plus optional clean (-an) vertical B-roll."""
+        prepared = self._prepare_repurpose(
+            title, script, source_video_path, audio_path, output_dir, style, safe_zone_profile,
+            target_duration_sec, width, height, fps, word_timings, word_triggers, export_clean_broll,
+        )
+        if isinstance(prepared, ShortsRepurposeResult):
+            return prepared
+        base = self._build_base_vertical(prepared)
+        if isinstance(base, ShortsRepurposeResult):
+            return base
+        base_vertical_path, clean_broll_path, salient_x = base
+        effective_audio, trimmed_audio_tmp = self._extract_window_audio(prepared)
+        final_short_path = prepared.out_root / f"{prepared.slug}_short_9x16.mp4"
+        caption_res = self._render_captioned_with_cleanup(
+            prepared, base_vertical_path, final_short_path, effective_audio, trimmed_audio_tmp
+        )
+        return self._finalize_result(prepared, final_short_path, caption_res, clean_broll_path, salient_x)
