@@ -167,17 +167,21 @@ def test_distill_all_and_save_writes_valid_master_index(tmp_path: Path):
 
 
 def test_chaos_baseline_cancellation(tmp_path: Path):
-    # Flush garbage from earlier tests so their ResourceWarnings are not
-    # attributed to this run (IMP-0022, same CHAOS-001 pattern).
+    # Freeze pre-existing objects so only resources allocated by this run can
+    # warn inside the capture window (IMP-0022 pattern, hardened in IMP-0024).
     gc.collect()
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", ResourceWarning)
-        distiller = MasterKnowledgeDistiller(
-            books_dir=tmp_path / "missing_books", output_dir=tmp_path / "chaos"
-        )
-        distiller.distill_all_and_save()
-        del distiller
-        gc.collect()
+    gc.freeze()
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            distiller = MasterKnowledgeDistiller(
+                books_dir=tmp_path / "missing_books", output_dir=tmp_path / "chaos"
+            )
+            distiller.distill_all_and_save()
+            del distiller
+            gc.collect()
+    finally:
+        gc.unfreeze()
 
     leaks = [w for w in caught if issubclass(w.category, ResourceWarning)]
-    assert leaks == []
+    assert leaks == [], [f"{w.category.__name__}: {w.message}" for w in leaks]

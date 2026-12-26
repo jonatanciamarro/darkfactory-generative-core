@@ -857,22 +857,22 @@ class HyperFramesMotionEngine:
                     stderr_tail = proc.stderr.read().decode("utf-8", errors="replace")[-500:]
                     if stderr_tail.strip():
                         err_detail = f"{err_detail}: {stderr_tail}"
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception as _exc_imp24:  # noqa: BLE001
+                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
             return False, err_detail
         finally:
             if proc is not None:
                 if proc.stdin and not proc.stdin.closed:
                     try:
                         proc.stdin.close()
-                    except OSError:
-                        pass
+                    except OSError as _exc_imp24:
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
                 if proc.poll() is None:
                     proc.kill()
                     try:
                         proc.wait(timeout=5)
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
     def _compose_frame(
         self,

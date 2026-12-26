@@ -294,16 +294,16 @@ class DeepgramVoiceEngine:
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=10.0)  # noqa: PLW1510
             if res.returncode == 0 and res.stdout.strip():
                 return float(res.stdout.strip())
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         try:
             from src.video.ffmpeg_processor import probe_duration_with_ffmpeg
 
             ffmpeg_duration = probe_duration_with_ffmpeg(audio_file)
             if ffmpeg_duration > 0:
                 return round(ffmpeg_duration, 2)
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         # Human speech average: ~150 words per minute = 2.5 words/sec
         return max(1.0, round(word_count / 2.5, 2))
 

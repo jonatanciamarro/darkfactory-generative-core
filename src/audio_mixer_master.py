@@ -58,8 +58,8 @@ def get_ffmpeg_binary() -> str:
         import imageio_ffmpeg
 
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:  # noqa: BLE001, S110
-        pass
+    except Exception as _exc_imp24:  # noqa: BLE001
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     candidates = [
         PROJECT_ROOT
         / "venv"
@@ -149,8 +149,8 @@ def create_procedural_ost_drone(output_wav: Path, duration: float = 40.0) -> Non
             f"Generated procedural cinematic OST drone: {output_wav.name} ({duration:.2f}s)"
         )
         return
-    except ImportError:
-        pass
+    except ImportError as _exc_imp24:
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     total_samples = int(sample_rate * duration)
     samples_py = [0.0] * total_samples
     f1, f2, f3 = (73.42, 55.0, 110.0)
@@ -389,8 +389,8 @@ def create_procedural_foley_stem(
             f"Generated procedural tactical Foley stem: {output_wav.name} ({duration:.2f}s)"
         )
         return
-    except ImportError:
-        pass
+    except ImportError as _exc_imp24:
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     total_samples = int(sample_rate * duration)
     samples_py = [0.0] * total_samples
     for i in range(total_samples):
@@ -456,8 +456,8 @@ def create_procedural_sub_bass_stem(output_wav: Path, duration: float = 30.0) ->
             f"Generated procedural 35Hz sub-bass stem: {output_wav.name} ({duration:.2f}s)"
         )
         return
-    except ImportError:
-        pass
+    except ImportError as _exc_imp24:
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     total_samples = int(sample_rate * duration)
     samples_py = [0.0] * total_samples
     for i in range(total_samples):

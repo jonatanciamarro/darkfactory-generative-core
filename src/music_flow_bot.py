@@ -160,8 +160,8 @@ class GoogleFlowMusicBot:
                     fm_state.write_text(
                         gf_state.read_text(encoding="utf-8"), encoding="utf-8"
                     )
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception as _exc_imp24:  # noqa: BLE001
+                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         else:
             self.session_dir = FLOWMUSIC_SESSION_DIR
         self.session_dir.mkdir(parents=True, exist_ok=True)
@@ -245,8 +245,8 @@ class GoogleFlowMusicBot:
                 content = prompt_file.read_text(encoding="utf-8").strip()
                 if content:
                     return content
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         return DEFAULT_MUSIC_PROMPT
 
     def _run_human_playwright_flowmusic(
@@ -326,16 +326,16 @@ class GoogleFlowMusicBot:
                         context.storage_state(
                             path=str(self.session_dir / "storage_state.json")
                         )
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
                 elif not login_btn:
                     try:
                         if not (self.session_dir / "storage_state.json").exists():
                             context.storage_state(
                                 path=str(self.session_dir / "storage_state.json")
                             )
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
                 else:
                     logger.info(
                         "Platform requires login. Please run with --headed to log in once."
@@ -424,8 +424,8 @@ class GoogleFlowMusicBot:
                                 logger.info(
                                     f"🎧 [Rede] Fluxo de áudio capturado: {len(body)} bytes ({res.url[:70]})"
                                 )
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
                 page.on("response", on_response)
                 logger.info("🚀 [Humano Passo 5] Clicando no botão 'Generate'...")
@@ -491,7 +491,7 @@ class GoogleFlowMusicBot:
                             "2",
                             str(output_path),
                         ]
-                        subprocess.run(
+                        res = subprocess.run(
                             conv_cmd,
                             check=False,
                             stdout=subprocess.DEVNULL,
@@ -499,6 +499,11 @@ class GoogleFlowMusicBot:
                         )
                         if temp_audio_file.exists():
                             temp_audio_file.unlink()
+                        if res.returncode != 0:
+                            logger.error(
+                                f"Falha na conversão para WAV (ffmpeg exit {res.returncode}): {output_path.name}"
+                            )
+                            return False
                     else:
                         temp_audio_file.replace(output_path)
                     logger.info(

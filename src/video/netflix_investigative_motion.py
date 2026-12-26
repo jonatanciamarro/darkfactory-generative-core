@@ -866,8 +866,8 @@ def render_netflix_osint_desktop_scene(
                     raw_broll = Image.open(photo_src).convert("RGB")
                     raw_broll = raw_broll.resize((half_w - 6, cy2 - cy1))
                     pil_canvas.paste(raw_broll, (cx1, cy1))
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception as _exc_imp24:  # noqa: BLE001
+                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
             # CRT Radar wireframe on right side
             radar_cx = cx1 + half_w + 6 + half_w // 2

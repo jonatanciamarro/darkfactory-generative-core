@@ -113,12 +113,18 @@ def test_engine_suite_report_json_roundtrip(tmp_path: Path):
 
 def test_chaos_baseline_cancellation(tmp_path: Path):
     """CHAOS-001: a full dry-run pass must not leak resources."""
-    # Flush garbage left by earlier tests first: ResourceWarnings from objects
-    # created before this test must not be attributed to this run (IMP-0022).
+    # Freeze every object created before this test: only resources allocated
+    # by this run can be collected (and warn) inside the capture window, so
+    # unrelated garbage from earlier tests is never attributed here
+    # (IMP-0022 pre-collect was necessary but not sufficient — IMP-0024).
     gc.collect()
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", ResourceWarning)
-        _tester(tmp_path).run_all()
-        gc.collect()
+    gc.freeze()
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            _tester(tmp_path).run_all()
+            gc.collect()
+    finally:
+        gc.unfreeze()
     leaks = [w for w in caught if issubclass(w.category, ResourceWarning)]
-    assert leaks == []
+    assert leaks == [], [f"{w.category.__name__}: {w.message}" for w in leaks]

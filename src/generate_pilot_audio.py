@@ -51,8 +51,8 @@ def get_ffmpeg_bin() -> str:
         try:
             import imageio_ffmpeg
             return imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         candidates = [
             PROJECT_ROOT / "venv" / "Lib" / "site-packages" / "imageio_ffmpeg" / "binaries" / "ffmpeg-win-x86_64-v9.0.2.exe",
             Path(r"C:\ffmpeg\bin\ffmpeg.exe"),
@@ -278,10 +278,15 @@ def run_pipeline(
                 dur = get_audio_duration_probe(scene_mp3)
             else:
                 dur = float(scene.get("estimated_duration_sec", 12.0))
-                subprocess.run(  # noqa: PLW1510
+                placeholder_res = subprocess.run(  # noqa: PLW1510
                     [get_ffmpeg_bin(), "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", str(dur), str(scene_mp3)],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                 )
+                if placeholder_res.returncode != 0:
+                    raise RuntimeError(
+                        f"Dry-run placeholder generation failed for scene {s_id} "
+                        f"(ffmpeg exit {placeholder_res.returncode})"
+                    )
             durations.append(dur)
             scene_mastered_files.append(scene_mp3)
             print(f"     [OK-DryRun] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
@@ -354,8 +359,8 @@ def run_pipeline(
                 if l and f"scene_{s_id}" not in l.scenes_completed:
                     l.scenes_completed.append(f"scene_{s_id}")
                     router._save_locks()
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         print(f"     [OK] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
 
     # Synthesize Full Combined Intro

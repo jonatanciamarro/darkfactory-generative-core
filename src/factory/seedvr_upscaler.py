@@ -133,8 +133,8 @@ class SeedVR25Upscaler:
             try:
                 with Image.open(in_path) as im:
                     orig_size = im.size
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
             # Create a 4K placeholder quickly for dry-run / rapid testing
             img_dry = np.full((target_height, target_width, 3), 24, dtype=np.uint8)

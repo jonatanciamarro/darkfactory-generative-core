@@ -56,7 +56,7 @@ except Exception:  # noqa: BLE001
 class DarkFactoryDaemon:
     """Orchestrates 24/7 autonomous historical documentary production."""
 
-    def __init__(self, state_file: Path | None = None, dry_run: bool = False):
+    def __init__(self, state_file: Path | None = None, dry_run: bool = False) -> None:
         self.state_file = state_file or DAEMON_STATE_FILE
         self.dry_run = dry_run
         self.running = True
@@ -99,7 +99,10 @@ class DarkFactoryDaemon:
         cmd_auth = [PYTHON_EXE, str(SRC_DIR / "auth_gate.py"), "--check"]
         if self.dry_run:
             cmd_auth.append("--dry-run")
-        subprocess.run(cmd_auth, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_auth, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.error("Auth gate step failed.")
+            return False
 
         # 1. Nolan Director Screenplay Synthesis
         cmd_direct = [PYTHON_EXE, str(SRC_DIR / "nolan_director.py"), "--topic", topic]
@@ -110,14 +113,23 @@ class DarkFactoryDaemon:
 
         # 2. Historical Research Engine
         cmd_research = [PYTHON_EXE, str(SRC_DIR / "research_engine.py"), "--topic", topic]
-        subprocess.run(cmd_research, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_research, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.error("Research step failed.")
+            return False
 
         # 3. Audio Narration Ingestion & Broadcast Mastering
         cmd_tts = [PYTHON_EXE, str(SRC_DIR / "generate_pilot_audio.py")]
-        subprocess.run(cmd_tts, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_tts, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.error("Audio narration step failed.")
+            return False
 
         cmd_master = [PYTHON_EXE, str(SRC_DIR / "cosyvoice_master.py")]
-        subprocess.run(cmd_master, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_master, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.error("Broadcast mastering step failed.")
+            return False
 
         # 4. Sound Design 4-Stem Audio Mastering (Mixer Master)
         cmd_sound = [PYTHON_EXE, str(SRC_DIR / "audio_mixer_master.py")]
@@ -129,7 +141,9 @@ class DarkFactoryDaemon:
         # 5. Google Flow RPA Dispatch (with fallback)
         cmd_flow = [PYTHON_EXE, str(SRC_DIR / "google_flow_bot.py"), "--dry-run" if self.dry_run else ""]
         cmd_flow = [c for c in cmd_flow if c]
-        subprocess.run(cmd_flow, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_flow, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.warning("Google Flow dispatch step failed (continuing with fallback assets).")
 
         # 5.5 Motion Assets Pre-Synthesis (Maps, Blueprints, 4K Stills, Overlays)
         cmd_motion = [PYTHON_EXE, str(SRC_DIR / "generate_motion_assets.py"), "--dry-run" if self.dry_run else ""]
@@ -148,7 +162,9 @@ class DarkFactoryDaemon:
 
         # 5. 9:16 Vertical Short Extraction (Multi-slice funnel)
         cmd_short = [PYTHON_EXE, str(SRC_DIR / "shorts_generator.py"), "--duration", "55.0"]
-        subprocess.run(cmd_short, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_short, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.warning("Shorts extraction step failed (continuing).")
 
         master_video = DATA_DIR / "output" / "the_1983_soviet_glitch_final_1080p.mp4"
 
@@ -158,7 +174,9 @@ class DarkFactoryDaemon:
             "--title", "The 1983 Soviet Glitch: 20 Minutes to Armageddon",
             "--duration", "600.0",
         ]
-        subprocess.run(cmd_booster, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_booster, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.warning("Algorithm booster step failed (continuing).")
 
         # 7. YouTube Compliance & Safety QC Hard Gate (Self-Certification & EDSA Scorecard)
         cmd_qc = [
@@ -166,7 +184,10 @@ class DarkFactoryDaemon:
             "--video", str(master_video),
             "--title", "The 1983 Soviet Glitch: 20 Minutes to Armageddon",
         ]
-        subprocess.run(cmd_qc, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_qc, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.error("Compliance QC hard gate failed.")
+            return False
 
         # 8. YouTube Upload (Unlisted 48h Pre-Transcoding Window with Scheduled Release)
         cmd_pub = [
@@ -177,7 +198,10 @@ class DarkFactoryDaemon:
             "--dry-run" if self.dry_run else "",
         ]
         cmd_pub = [c for c in cmd_pub if c]
-        subprocess.run(cmd_pub, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+        res = subprocess.run(cmd_pub, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)  # noqa: PLW1510
+        if res.returncode != 0:
+            logger.error("YouTube upload step failed.")
+            return False
 
         # Update state with pending approval
         state = self.load_state()

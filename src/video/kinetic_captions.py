@@ -630,14 +630,14 @@ class KineticCaptionEngine:
                 if proc.stdin and not proc.stdin.closed:
                     try:
                         proc.stdin.close()
-                    except OSError:
-                        pass
+                    except OSError as _exc_imp24:
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
                 if proc.poll() is None:
                     proc.kill()
                     try:
                         proc.wait(timeout=5)
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
         return KineticCaptionResult(
             success=out_path.is_file() and out_path.stat().st_size > 0,

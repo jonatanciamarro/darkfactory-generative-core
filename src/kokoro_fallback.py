@@ -259,8 +259,8 @@ class KokoroNarrator:
                     if temp_mp3.exists() and temp_mp3 != dest_path:
                         try:
                             temp_mp3.unlink()
-                        except OSError:
-                            pass
+                        except OSError as _exc_imp24:
+                            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
                     return True
             else:
                 proxy_profile = dict(profile)
@@ -318,7 +318,11 @@ class KokoroNarrator:
                 "pcm_s16le",
                 str(output_wav),
             ]
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+            res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: PLW1510
+            if res.returncode != 0:
+                raise RuntimeError(
+                    f"ffmpeg transcode to WAV failed (exit {res.returncode}): {input_audio} -> {output_wav}"
+                )
         else:
             shutil.copy2(input_audio, output_wav)
 

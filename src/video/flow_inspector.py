@@ -235,8 +235,8 @@ class GoogleFlowInspector:
                 )
                 if avatar:
                     account_ident = avatar.get_attribute("aria-label") or avatar.get_attribute("alt")
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
             # Extrair título do projeto ou workspace ativo
             project_title = None

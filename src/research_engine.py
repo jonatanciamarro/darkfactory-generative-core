@@ -362,8 +362,8 @@ class WikipediaResearcher:
                         asdict(m) if hasattr(m, "__dataclass_fields__") else m
                         for m in dossier.media_assets
                     ]
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         scenes = script_data.get("scenes", [])
         for scene in scenes:
             scene_text = scene.get("audio_text", "").lower()

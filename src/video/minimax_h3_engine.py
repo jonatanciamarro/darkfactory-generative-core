@@ -194,8 +194,8 @@ class MiniMaxH3VideoEngine:
             props = probe_video(out_video)
             has_audio = props.has_audio
             audio_codec = props.audio_codec
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         logger.info(f"✅ MiniMax H3 video generated via procedural fallback: {out_video.name} (has_audio={has_audio}, audio_codec={audio_codec})")
         return H3VideoResult(
             video_path=out_video,
@@ -334,12 +334,12 @@ class MiniMaxH3VideoEngine:
             if temp_silent.exists():
                 try:
                     temp_silent.unlink()
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception as _exc_imp24:  # noqa: BLE001
+                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
             if temp_audio.exists():
                 try:
                     temp_audio.unlink()
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception as _exc_imp24:  # noqa: BLE001
+                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
         return out_p
