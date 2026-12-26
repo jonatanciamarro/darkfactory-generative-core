@@ -9,6 +9,7 @@ frozen Pydantic v2 DTOs exist and are wired through every construction site.
 import gc
 import warnings
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -38,8 +39,8 @@ def _word_trigger_payload() -> dict:
     }
 
 
-def _narration_result(**overrides) -> RoutedNarrationResult:
-    base = {
+def _narration_result(**overrides: Any) -> RoutedNarrationResult:
+    base: dict[str, Any] = {
         "video_id": "doc_contracts",
         "scene_id": "scene_01",
         "audio_path": Path("scene_01.wav"),
