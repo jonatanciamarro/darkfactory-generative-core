@@ -449,6 +449,103 @@ def test_step35_plan_skips_cached_and_virtual_replacements(tmp_path: Path):
     assert skipped >= 3
 
 
+def test_step35_plan_exact_jobs_skipped_and_archival_not_virtual(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """IMP-0025 slice 3 characterization: exact plan order/counts.
+
+    Pins that a primary map clip makes the Cinetic job virtual (skipped),
+    while an archival still does NOT (it copies a .jpg, not the broll mp4).
+    """
+    import src.generate_motion_assets as gm
+    from src.generate_motion_assets import MotionAssetPipeline
+
+    maps_dir = tmp_path / "maps"
+    images_dir = tmp_path / "images4k"
+    maps_dir.mkdir()
+    images_dir.mkdir()
+    monkeypatch.setattr(gm, "MAPS_DIR", maps_dir)
+    monkeypatch.setattr(gm, "IMAGES_4K_DIR", images_dir)
+    broll = tmp_path / "broll"
+    out = tmp_path / "motion"
+    broll.mkdir(parents=True)
+    out.mkdir(parents=True)
+
+    pipeline = MotionAssetPipeline(
+        output_dir=out, broll_dir=broll, dry_run=False, force=False
+    )
+    scenes = [
+        {
+            "scene_id": 1,
+            "visual_style_type": "TACTICAL_MAP_MOTION",
+            "estimated_duration_sec": 4.0,
+            "overlay_recipe": {"template": "tactical_hud"},
+        },
+        {
+            "scene_id": 2,
+            "visual_style_type": "HERO_AI_DUAL_SHOT",
+            "estimated_duration_sec": 5.0,
+        },
+        {
+            "scene_id": 3,
+            "visual_style_type": "ARCHIVAL_KEN_BURNS",
+            "estimated_duration_sec": 4.0,
+        },
+    ]
+
+    jobs, skipped = pipeline.build_render_plan(scenes)
+
+    assert [j.job_id for j in jobs] == [
+        "scene1:tactical_map",
+        "scene1:tactical_overlay",
+        "scene1:argon_documentary",
+        "scene2:netflix_investigative",
+        "scene2:argon_documentary",
+        "scene3:seedvr_4k_still",
+        "scene3:netflix_investigative",
+        "scene3:argon_documentary",
+    ]
+    assert skipped == 1  # only scene1 netflix (virtual via map clip)
+
+
+def test_step35_plan_hyperframes_template_cache_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """IMP-0025 slice 3 characterization: hyperframes cache path per template."""
+    import src.generate_motion_assets as gm
+    from src.generate_motion_assets import MotionAssetPipeline
+
+    maps_dir = tmp_path / "maps"
+    images_dir = tmp_path / "images4k"
+    maps_dir.mkdir()
+    images_dir.mkdir()
+    monkeypatch.setattr(gm, "MAPS_DIR", maps_dir)
+    monkeypatch.setattr(gm, "IMAGES_4K_DIR", images_dir)
+    broll = tmp_path / "broll"
+    out = tmp_path / "motion"
+    broll.mkdir(parents=True)
+    out.mkdir(parents=True)
+    (out / "hyperframes_scene_5_declassified_dossier.mp4").write_bytes(b"x")
+    (out / "hyperframes_scene_6_blueprint_notebook.mp4").write_bytes(b"x")
+
+    pipeline = MotionAssetPipeline(
+        output_dir=out, broll_dir=broll, dry_run=False, force=False
+    )
+    scenes = [
+        {"scene_id": 5, "visual_style_type": "DECLASSIFIED_DOSSIER", "estimated_duration_sec": 4.0},
+        {"scene_id": 6, "visual_style_type": "custom_blueprint", "estimated_duration_sec": 4.0},
+    ]
+
+    jobs, skipped = pipeline.build_render_plan(scenes)
+
+    ids = {j.job_id for j in jobs}
+    assert "scene5:hyperframes" not in ids
+    assert "scene6:hyperframes" not in ids
+    assert ids == {"scene5:argon_documentary", "scene6:argon_documentary"}
+    # 2 hyperframes cached + 2 netflix virtual (primary clip creates broll mp4)
+    assert skipped == 4
+
+
 def test_step35_dry_run_reports_estimate_and_finishes_at_100(tmp_path: Path):
     from src.generate_motion_assets import MotionAssetPipeline
 

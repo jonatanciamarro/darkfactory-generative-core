@@ -331,6 +331,117 @@ class MotionAssetPipeline:
 
         return None
 
+    @staticmethod
+    def _append_render_job(
+        jobs: list[RenderJobSpec],
+        engine: str,
+        s_id: int,
+        duration: float,
+        fps: int,
+        width: int,
+        height: int,
+    ) -> None:
+        jobs.append(
+            make_render_job(
+                job_id=f"scene{s_id}:{engine}",
+                engine=engine,
+                scene_id=s_id,
+                duration_sec=duration,
+                fps=fps,
+                width=width,
+                height=height,
+            )
+        )
+
+    def _add_job_unless_cached(
+        self,
+        jobs: list[RenderJobSpec],
+        target: Path,
+        engine: str,
+        s_id: int,
+        duration: float,
+        fps: int,
+        width: int,
+        height: int,
+    ) -> int:
+        """Appends the job unless its artifact is already cached.
+
+        Returns 1 when the job was skipped as cached, 0 when it was planned.
+        """
+        if self.force or self.dry_run or not target.is_file():
+            self._append_render_job(jobs, engine, s_id, duration, fps, width, height)
+            return 0
+        return 1
+
+    @staticmethod
+    def _hyperframes_template(style: str) -> str:
+        if style == "DECLASSIFIED_DOSSIER":
+            return "declassified_dossier"
+        if "blueprint" in style.lower():
+            return "blueprint_notebook"
+        return "anatomy_mechanical"
+
+    def _plan_primary_jobs(
+        self, s_id: int, style: str, dur: float, jobs: list[RenderJobSpec]
+    ) -> tuple[bool, int]:
+        """Plans the style-dispatched job; returns (creates_broll_mp4, skipped_delta)."""
+        if style == "TACTICAL_MAP_MOTION":
+            target = MAPS_DIR / f"tactical_map_scene_{s_id}.mp4"
+            delta = self._add_job_unless_cached(
+                jobs, target, "tactical_map", s_id, min(dur, 8.0), 24, 1920, 1080
+            )
+            return True, delta
+        if style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER") or "blueprint" in style.lower():
+            template = self._hyperframes_template(style)
+            clip_out = self.output_dir / f"hyperframes_scene_{s_id}_{template}.mp4"
+            delta = self._add_job_unless_cached(
+                jobs, clip_out, "hyperframes", s_id, min(dur, 8.0), 30, 1920, 1080
+            )
+            return True, delta
+        if style == "ARCHIVAL_KEN_BURNS" or "archival" in style.lower():
+            target_4k = IMAGES_4K_DIR / f"scene_{s_id}_archival_4k.jpg"
+            delta = self._add_job_unless_cached(
+                jobs, target_4k, "seedvr_4k_still", s_id, 1.0, 1, 3840, 2160
+            )
+            return False, delta
+        return False, 0
+
+    def _plan_overlay_job(
+        self, s: dict[str, Any], s_id: int, jobs: list[RenderJobSpec]
+    ) -> int:
+        if not s.get("overlay_recipe"):
+            return 0
+        target = self.output_dir / f"overlay_scene_{s_id}.png"
+        return self._add_job_unless_cached(
+            jobs, target, "tactical_overlay", s_id, 1.0, 1, 1920, 1080
+        )
+
+    def _plan_cinetic_job(
+        self, s_id: int, dur: float, creates_broll_mp4: bool, jobs: list[RenderJobSpec]
+    ) -> int:
+        if not self.enable_cinetic:
+            return 0
+        target_broll = self.broll_dir / f"scene_{s_id}.mp4"
+        will_render = (
+            self.force
+            or self.dry_run
+            or (not target_broll.is_file() and not creates_broll_mp4)
+        )
+        if will_render:
+            self._append_render_job(jobs, "netflix_investigative", s_id, dur, 30, 1920, 1080)
+            return 0
+        return 1
+
+    def _plan_argon_job(
+        self, s_id: int, dur: float, jobs: list[RenderJobSpec]
+    ) -> int:
+        if not self.enable_argon:
+            return 0
+        target = self.output_dir / f"argon_scene_{s_id}.mp4"
+        return self._add_job_unless_cached(
+            jobs, target, "argon_documentary", s_id, dur, 30, 1920, 1080
+        )
+
     def build_render_plan(
         self, scenes: list[dict[str, Any]]
     ) -> tuple[list[RenderJobSpec], int]:
@@ -345,76 +456,15 @@ class MotionAssetPipeline:
         jobs: list[RenderJobSpec] = []
         skipped = 0
 
-        def add(engine: str, s_id: int, duration: float, fps: int, w: int, h: int) -> None:
-            jobs.append(
-                make_render_job(
-                    job_id=f"scene{s_id}:{engine}",
-                    engine=engine,
-                    scene_id=s_id,
-                    duration_sec=duration,
-                    fps=fps,
-                    width=w,
-                    height=h,
-                )
-            )
-
         for s in scenes:
             s_id = int(s.get("scene_id", 0))
             style = s.get("visual_style_type", "HERO_AI_DUAL_SHOT")
             dur = float(s.get("estimated_duration_sec", 6.0))
-            creates_broll_mp4 = False
-
-            if style == "TACTICAL_MAP_MOTION":
-                creates_broll_mp4 = True
-                if self.force or self.dry_run or not (MAPS_DIR / f"tactical_map_scene_{s_id}.mp4").is_file():
-                    add("tactical_map", s_id, min(dur, 8.0), 24, 1920, 1080)
-                else:
-                    skipped += 1
-            elif style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER") or "blueprint" in style.lower():
-                creates_broll_mp4 = True
-                if style == "DECLASSIFIED_DOSSIER":
-                    template = "declassified_dossier"
-                elif "blueprint" in style.lower():
-                    template = "blueprint_notebook"
-                else:
-                    template = "anatomy_mechanical"
-                clip_out = self.output_dir / f"hyperframes_scene_{s_id}_{template}.mp4"
-                if self.force or self.dry_run or not clip_out.is_file():
-                    add("hyperframes", s_id, min(dur, 8.0), 30, 1920, 1080)
-                else:
-                    skipped += 1
-            elif style == "ARCHIVAL_KEN_BURNS" or "archival" in style.lower():
-                target_4k = IMAGES_4K_DIR / f"scene_{s_id}_archival_4k.jpg"
-                if self.force or self.dry_run or not target_4k.is_file():
-                    add("seedvr_4k_still", s_id, 1.0, 1, 3840, 2160)
-                else:
-                    skipped += 1
-
-            if s.get("overlay_recipe"):
-                out_png = self.output_dir / f"overlay_scene_{s_id}.png"
-                if self.force or self.dry_run or not out_png.is_file():
-                    add("tactical_overlay", s_id, 1.0, 1, 1920, 1080)
-                else:
-                    skipped += 1
-
-            if self.enable_cinetic:
-                target_broll = self.broll_dir / f"scene_{s_id}.mp4"
-                will_render = (
-                    self.force
-                    or self.dry_run
-                    or (not target_broll.is_file() and not creates_broll_mp4)
-                )
-                if will_render:
-                    add("netflix_investigative", s_id, dur, 30, 1920, 1080)
-                else:
-                    skipped += 1
-
-            if self.enable_argon:
-                target_argon = self.output_dir / f"argon_scene_{s_id}.mp4"
-                if self.force or self.dry_run or not target_argon.is_file():
-                    add("argon_documentary", s_id, dur, 30, 1920, 1080)
-                else:
-                    skipped += 1
+            creates_broll_mp4, delta = self._plan_primary_jobs(s_id, style, dur, jobs)
+            skipped += delta
+            skipped += self._plan_overlay_job(s, s_id, jobs)
+            skipped += self._plan_cinetic_job(s_id, dur, creates_broll_mp4, jobs)
+            skipped += self._plan_argon_job(s_id, dur, jobs)
 
         return jobs, skipped
 
