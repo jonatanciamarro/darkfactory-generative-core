@@ -1,7 +1,13 @@
 """Unit tests for DarkFactory Voice Engine (Deepgram) and Audio Engine."""
 
+import json
+import sys
+import types
+import wave
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 
 from src.video.audio_engine import (
@@ -195,3 +201,155 @@ def test_audio_engine_3stem_mixing_mocked(tmp_path):
         )
         assert mixed.exists()
         assert mixed.stat().st_size > 0
+
+
+class TestRunPipelineCharacterization:
+    """IMP-0025 slice 4: locks generate_pilot_audio.run_pipeline behavior
+    (dry-run counters, narrator-lock preference mapping, tier fallbacks)
+    before decomposition. All filesystem state lives under tmp_path via
+    monkeypatched module globals."""
+
+    def _pilot_env(self, tmp_path, monkeypatch, scenes):
+        from src import generate_pilot_audio as gpa
+
+        scripts = tmp_path / "scripts"
+        audio = tmp_path / "audio"
+        subs = tmp_path / "subs"
+        models = tmp_path / "models"
+        for directory in (scripts, audio, subs, models):
+            directory.mkdir(parents=True, exist_ok=True)
+        script = scripts / "pilot_soviet_glitch.json"
+        script.write_text(
+            json.dumps(
+                {
+                    "project_id": "pilot_soviet_glitch",
+                    "title": "T",
+                    "scenes": scenes,
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(gpa, "SCRIPT_FILE", script)
+        monkeypatch.setattr(gpa, "SCRIPTS_DIR", scripts)
+        monkeypatch.setattr(gpa, "AUDIO_DIR", audio)
+        monkeypatch.setattr(gpa, "SUBS_DIR", subs)
+        monkeypatch.setattr(gpa, "MODEL_DIR", models)
+        return gpa, audio
+
+    def test_dry_run_exact_durations_and_outputs(self, tmp_path, monkeypatch):
+        gpa, audio = self._pilot_env(
+            tmp_path,
+            monkeypatch,
+            [
+                {"scene_id": 1, "audio_text": "First line.", "estimated_duration_sec": 2.5},
+                {"scene_id": 2, "audio_text": "Second line.", "estimated_duration_sec": 3.5},
+            ],
+        )
+
+        result = gpa.run_pipeline(dry_run=True)
+
+        assert result["durations"] == [2.5, 3.5]
+        assert result["voice"] == "cosyvoice_instruct"
+        assert (audio / "scene_1.mp3").stat().st_size > 1000
+        assert (audio / "scene_2.mp3").stat().st_size > 1000
+        assert Path(result["srt"]).is_file()
+        assert "First line." in Path(result["srt"]).read_text(encoding="utf-8")
+
+    def test_teaser_limits_scenes_and_kokoro_preference_keeps_voice(
+        self, tmp_path, monkeypatch
+    ):
+        scenes = [
+            {"scene_id": i, "audio_text": f"Line {i}.", "estimated_duration_sec": 1.0}
+            for i in range(1, 6)
+        ]
+        gpa, _audio = self._pilot_env(tmp_path, monkeypatch, scenes)
+
+        result = gpa.run_pipeline(
+            voice="bm_lewis", dry_run=True, teaser=True, preferred_engine="kokoro"
+        )
+
+        assert result["durations"] == [1.0, 1.0, 1.0]
+        assert result["voice"] == "bm_lewis"
+
+    def test_locked_cosyvoice_failure_aborts_pipeline(self, tmp_path, monkeypatch):
+        fake_bot = types.ModuleType("src.factory.runninghub_bot")
+
+        def _rpa_down(**kwargs):
+            raise RuntimeError("rpa down")
+
+        fake_bot.run_narration_bot = _rpa_down
+        monkeypatch.setitem(sys.modules, "src.factory.runninghub_bot", fake_bot)
+        gpa, _audio = self._pilot_env(
+            tmp_path,
+            monkeypatch,
+            [{"scene_id": 1, "audio_text": "Line.", "estimated_duration_sec": 2.0}],
+        )
+
+        with pytest.raises(RuntimeError, match="LOCKED NARRATOR FAILURE"):
+            gpa.run_pipeline(dry_run=False, preferred_engine="cosyvoice")
+
+    def test_kokoro_tier2_real_synthesis_with_fake_onnx(self, tmp_path, monkeypatch):
+        fake_module = types.ModuleType("kokoro_onnx")
+
+        class _FakeKokoro:
+            def __init__(self, *args) -> None:
+                pass
+
+            def create(self, text, voice=None, speed=1.0, lang="en-us"):
+                t = np.linspace(0, 0.5, 12000, endpoint=False, dtype=np.float32)
+                return (np.sin(2 * np.pi * 220 * t) * 0.3).astype(np.float32), 24000
+
+        fake_module.Kokoro = _FakeKokoro
+        monkeypatch.setitem(sys.modules, "kokoro_onnx", fake_module)
+        gpa, audio = self._pilot_env(
+            tmp_path,
+            monkeypatch,
+            [{"scene_id": 1, "audio_text": "Line.", "estimated_duration_sec": 2.0}],
+        )
+        models = tmp_path / "models"
+        (models / "kokoro-v0_19.onnx").write_bytes(b"x")
+        (models / "voices.bin").write_bytes(b"x")
+
+        result = gpa.run_pipeline(
+            voice="bm_george", dry_run=False, preferred_engine="kokoro"
+        )
+
+        assert result["voice"] == "bm_george"
+        assert len(result["durations"]) == 1
+        assert result["durations"][0] > 0
+        assert (audio / "scene_1.mp3").is_file()
+
+    def test_cosyvoice_tier1_success_with_fake_bot(self, tmp_path, monkeypatch):
+        wav_path = tmp_path / "cosy_out.wav"
+        with wave.open(str(wav_path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(8000)
+            t = np.linspace(0, 2.0, 16000, endpoint=False, dtype=np.float32)
+            sine = (np.sin(2 * np.pi * 220 * t) * 12000).astype(np.int16)
+            wf.writeframes(sine.tobytes())
+
+        fake_bot = types.ModuleType("src.factory.runninghub_bot")
+        fake_bot.run_narration_bot = lambda **kwargs: {
+            "saved_files": [str(wav_path)]
+        }
+        monkeypatch.setitem(sys.modules, "src.factory.runninghub_bot", fake_bot)
+
+        async def _fake_edge(text, output_mp3, voice="en-GB-RyanNeural"):
+            output_mp3.write_bytes(b"x" * 2000)
+            return b"x" * 2000
+
+        gpa, audio = self._pilot_env(
+            tmp_path,
+            monkeypatch,
+            [{"scene_id": 1, "audio_text": "Line.", "estimated_duration_sec": 2.0}],
+        )
+        monkeypatch.setattr(gpa, "generate_scene_edge_fallback", _fake_edge)
+
+        result = gpa.run_pipeline(dry_run=False, preferred_engine="cosyvoice")
+
+        assert result["voice"] == "cosyvoice_instruct"
+        assert len(result["durations"]) == 1
+        assert result["durations"][0] > 0
+        assert (audio / "scene_1.mp3").is_file()
+        assert Path(result["mp3"]).is_file()

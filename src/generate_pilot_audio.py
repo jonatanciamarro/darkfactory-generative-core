@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger("generate_pilot_audio")
 
@@ -175,17 +176,7 @@ async def generate_scene_edge_fallback(text: str, output_mp3: Path, voice: str =
     return bytes(audio_data)
 
 
-def run_pipeline(
-    voice: str = DEFAULT_VOICE,
-    speed: float = DEFAULT_SPEED,
-    dry_run: bool = False,
-    teaser: bool = False,
-    preferred_engine: str = "cosyvoice",
-) -> dict:
-    """Executes full pilot audio synthesis, broadcast mastering, and SRT generation."""
-    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-    SUBS_DIR.mkdir(parents=True, exist_ok=True)
-
+def _resolve_script_file(teaser: bool) -> Path:
     target_file = SCRIPT_FILE
     if teaser:
         teaser_file = SCRIPTS_DIR / "nolan_soviet_glitch_teaser.json"
@@ -200,13 +191,13 @@ def run_pipeline(
     if not target_file.exists():
         print(f"Error: Script file not found: {SCRIPT_FILE}", file=sys.stderr)
         sys.exit(1)
+    return target_file
 
-    with open(target_file, "r", encoding="utf-8") as f:
-        script_data = json.load(f)
 
-    project_id = script_data.get("project_id", "pilot_soviet_glitch")
-
-    # Enforce MasterVoiceRouter and Single-Narrator Lock
+def _resolve_narrator_lock(
+    project_id: str, preferred_engine: str, voice: str
+) -> tuple[Any, str | None, str]:
+    """Enforces MasterVoiceRouter single-narrator lock / engine preference."""
     router = None
     target_engine = None
     try:
@@ -215,156 +206,244 @@ def run_pipeline(
             ENGINE_KOKORO_LOCAL,
             MasterVoiceRouter,
         )
+
         router = MasterVoiceRouter(locks_persistence_path=AUDIO_DIR / "narrator_locks.json", output_dir=AUDIO_DIR)
         existing_lock = router.get_lock(project_id)
         if existing_lock:
             target_engine = existing_lock.engine
             voice = existing_lock.voice_id
             print(f"🔒 Enforcing existing narrator lock for '{project_id}': {target_engine} ({voice})")
-        else:
-            if preferred_engine == "kokoro":
-                target_engine = ENGINE_KOKORO_LOCAL
-            elif preferred_engine == "cosyvoice":
-                target_engine = ENGINE_COSYVOICE
-                voice = "cosyvoice_instruct"
+        elif preferred_engine == "kokoro":
+            target_engine = ENGINE_KOKORO_LOCAL
+        elif preferred_engine == "cosyvoice":
+            target_engine = ENGINE_COSYVOICE
+            voice = "cosyvoice_instruct"
     except Exception as e:  # noqa: BLE001
         print(f"Voice router lock warning: {e}")
+    return router, target_engine, voice
 
-    scenes = script_data.get("scenes", [])
-    if teaser:
-        scenes = scenes[:3]
-    print(f"Loaded script: {script_data.get('title')} ({len(scenes)} scenes)")
-    print(f"Voice: {voice} (Speed: {speed}x) | Target Engine: {target_engine or 'CosyVoice (RunningHub) -> Kokoro-82M ONNX Fallback'}")
 
-    # Check Kokoro ONNX model
+def _init_kokoro_runtime() -> Any | None:
     onnx_path = MODEL_DIR / "kokoro-v0_19.onnx"
     voices_path = MODEL_DIR / "voices.bin"
-    kokoro = None
-
     if onnx_path.is_file() and voices_path.is_file():
         try:
             from kokoro_onnx import Kokoro
+
             kokoro = Kokoro(str(onnx_path), str(voices_path))
             print("✅ Initialized Kokoro-82M ONNX local neural runtime.")
+            return kokoro
         except Exception as e:  # noqa: BLE001
             print(f"⚠️ Kokoro ONNX init warning: {e}. Falling back to Edge-TTS proxy.")
+    return None
+
+
+def _synthesize_dry_run_scene(
+    scene: dict[str, Any], s_id: Any, voice: str, scene_mp3: Path
+) -> float:
+    print(f"  -> [Dry-Run] Simulating Scene {s_id} with voice '{voice}'...")
+    if scene_mp3.exists() and scene_mp3.stat().st_size > 1000:
+        dur = get_audio_duration_probe(scene_mp3)
+    else:
+        dur = float(scene.get("estimated_duration_sec", 12.0))
+        placeholder_res = subprocess.run(  # noqa: PLW1510
+            [get_ffmpeg_bin(), "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", str(dur), str(scene_mp3)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        if placeholder_res.returncode != 0:
+            raise RuntimeError(
+                f"Dry-run placeholder generation failed for scene {s_id} "
+                f"(ffmpeg exit {placeholder_res.returncode})"
+            )
+    print(f"     [OK-DryRun] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
+    return dur
+
+
+def _try_cosyvoice_scene(
+    s_id: Any,
+    text: str,
+    emotion: str,
+    speed: float,
+    active_engine: str | None,
+    scene_raw: Path,
+) -> tuple[str, str] | None:
+    """Tier 1: CosyVoice via RunningHub. Returns (engine, voice) or None to fall through."""
+    if not (active_engine == "cosyvoice" or active_engine is None):
+        return None
+    try:
+        print(f"  -> Attempting Tier 1: CosyVoice via RunningHub for Scene {s_id}...")
+        from src.factory.runninghub_bot import run_narration_bot
+
+        res = run_narration_bot(script=text, emotion=emotion, speed=speed)
+        saved_files = res.get("saved_files", [])
+        if not saved_files:
+            raise RuntimeError("CosyVoice workflow returned empty saved_files")
+        cosy_file = Path(saved_files[-1])
+        if not cosy_file.exists() or cosy_file.stat().st_size < 1000:
+            raise RuntimeError(f"CosyVoice audio output invalid: {cosy_file}")
+        shutil.copy2(cosy_file, scene_raw)
+        print(f"     ✅ Scene {s_id} generated via CosyVoice (RunningHub)!")
+        return "cosyvoice", "cosyvoice_instruct"
+    except Exception as e:  # noqa: BLE001
+        if active_engine == "cosyvoice":
+            raise RuntimeError(f"LOCKED NARRATOR FAILURE: Locked CosyVoice failed on Scene {s_id}: {e}")
+        print(f"     ⚠️ CosyVoice unavailable ({e}). Falling back to Tier 2: Kokoro-82M ONNX local...")
+        return None
+
+
+def _synthesize_kokoro_or_edge_scene(
+    s_id: Any,
+    text: str,
+    voice: str,
+    speed: float,
+    kokoro: Any,
+    scene_raw: Path,
+    scene_mp3: Path,
+    raw_dir: Path,
+) -> tuple[str, str]:
+    """Tier 2 (Kokoro ONNX) with Tier 3 (Edge-TTS proxy) fallback."""
+    if kokoro is not None:
+        print(f"  -> Generating Scene {s_id} via Kokoro-82M ONNX ({voice})...")
+        import soundfile as sf
+
+        lang = "en-gb" if voice.startswith("b") else "en-us"
+        samples, sr = kokoro.create(text, voice=voice, speed=speed, lang=lang)
+        sf.write(str(scene_raw), samples, sr)
+        print(f"     ✅ Scene {s_id} generated via Kokoro-82M ONNX ({voice})")
+        return "kokoro_local", voice
+
+    # Tier 3: Edge-TTS Proxy
+    scene_edge_raw = raw_dir / f"scene_{s_id}_edge_raw.mp3"
+    if not scene_mp3.exists() or scene_mp3.stat().st_size < 1000:
+        asyncio.run(generate_scene_edge_fallback(text, scene_edge_raw))
+        try:
+            master_audio(scene_edge_raw, scene_mp3)
+        except Exception:  # noqa: BLE001
+            shutil.copy2(scene_edge_raw, scene_mp3)
+    return "edge_tts", "en-GB-RyanNeural"
+
+
+def _establish_narrator_lock(
+    router: Any,
+    project_id: str,
+    active_engine: str | None,
+    engine_used: str | None,
+    voice_used: str,
+) -> str | None:
+    # On Scene 1, establish single-narrator lock for the rest of the documentary
+    if active_engine is None and engine_used:
+        if router:
+            router.lock_narrator(project_id, engine_used, voice_used)
+            print(f"🔒 Locked documentary narrator for '{project_id}' to {engine_used} ({voice_used})")
+        return engine_used
+    return active_engine
+
+
+def _record_scene_completion(router: Any, project_id: str, s_id: Any) -> None:
+    if not router:
+        return
+    try:
+        l = router.get_lock(project_id)
+        if l and f"scene_{s_id}" not in l.scenes_completed:
+            l.scenes_completed.append(f"scene_{s_id}")
+            router._save_locks()
+    except Exception as _exc_imp24:  # noqa: BLE001
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+
+
+def _master_scene_audio(
+    scene_raw: Path, scene_mastered: Path, scene_mp3: Path, scene: dict[str, Any]
+) -> float:
+    master_audio(scene_raw, scene_mastered)
+    master_audio(scene_raw, scene_mp3)
+    dur = get_audio_duration_probe(scene_mp3)
+    if dur <= 0.0:
+        dur = float(scene.get("estimated_duration_sec", 12.0))
+    return dur
+
+
+def _process_scene(
+    scene: dict[str, Any],
+    *,
+    voice: str,
+    speed: float,
+    dry_run: bool,
+    kokoro: Any,
+    active_engine: str | None,
+    router: Any,
+    project_id: str,
+    durations: list[float],
+    scene_mastered_files: list[Path],
+) -> str | None:
+    """Synthesizes one scene; returns the active narrator engine for the next."""
+    s_id = scene["scene_id"]
+    text = scene["audio_text"]
+    emotion = scene.get("cosyvoice_instruct", "Speak with controlled urgency, deep baritone documentary tone.")
 
     raw_dir = AUDIO_DIR / "raw"
-    raw_dir.mkdir(parents=True, exist_ok=True)
+    scene_raw = raw_dir / f"scene_{s_id}_raw.wav"
+    scene_mastered = AUDIO_DIR / f"scene_{s_id}.wav"
+    scene_mp3 = AUDIO_DIR / f"scene_{s_id}.mp3"
 
-    full_text_parts = []
-    durations = []
-    scene_mastered_files = []
-
-    active_engine = target_engine
-
-    # Synthesize individual scenes
-    for scene in scenes:
-        s_id = scene["scene_id"]
-        text = scene["audio_text"]
-        emotion = scene.get("cosyvoice_instruct", "Speak with controlled urgency, deep baritone documentary tone.")
-        full_text_parts.append(text)
-
-        scene_raw = raw_dir / f"scene_{s_id}_raw.wav"
-        scene_mastered = AUDIO_DIR / f"scene_{s_id}.wav"
-        scene_mp3 = AUDIO_DIR / f"scene_{s_id}.mp3"
-
-        engine_used = None
-        voice_used = voice
-
-        if dry_run:
-            print(f"  -> [Dry-Run] Simulating Scene {s_id} with voice '{voice}'...")
-            if scene_mp3.exists() and scene_mp3.stat().st_size > 1000:
-                dur = get_audio_duration_probe(scene_mp3)
-            else:
-                dur = float(scene.get("estimated_duration_sec", 12.0))
-                placeholder_res = subprocess.run(  # noqa: PLW1510
-                    [get_ffmpeg_bin(), "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", str(dur), str(scene_mp3)],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-                if placeholder_res.returncode != 0:
-                    raise RuntimeError(
-                        f"Dry-run placeholder generation failed for scene {s_id} "
-                        f"(ffmpeg exit {placeholder_res.returncode})"
-                    )
-            durations.append(dur)
-            scene_mastered_files.append(scene_mp3)
-            print(f"     [OK-DryRun] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
-            continue
-
-        # Real synthesis with CosyVoice-first -> Kokoro fallback hierarchy
-        # Tier 1: CosyVoice via RunningHub ComfyUI
-        if active_engine == "cosyvoice" or active_engine is None:
-            try:
-                print(f"  -> Attempting Tier 1: CosyVoice via RunningHub for Scene {s_id}...")
-                from src.factory.runninghub_bot import run_narration_bot
-                res = run_narration_bot(script=text, emotion=emotion, speed=speed)
-                saved_files = res.get("saved_files", [])
-                if not saved_files:
-                    raise RuntimeError("CosyVoice workflow returned empty saved_files")
-                cosy_file = Path(saved_files[-1])
-                if not cosy_file.exists() or cosy_file.stat().st_size < 1000:
-                    raise RuntimeError(f"CosyVoice audio output invalid: {cosy_file}")
-                shutil.copy2(cosy_file, scene_raw)
-                engine_used = "cosyvoice"
-                voice_used = "cosyvoice_instruct"
-                print(f"     ✅ Scene {s_id} generated via CosyVoice (RunningHub)!")
-            except Exception as e:  # noqa: BLE001
-                if active_engine == "cosyvoice":
-                    raise RuntimeError(f"LOCKED NARRATOR FAILURE: Locked CosyVoice failed on Scene {s_id}: {e}")
-                print(f"     ⚠️ CosyVoice unavailable ({e}). Falling back to Tier 2: Kokoro-82M ONNX local...")
-                engine_used = None
-
-        # Tier 2: Kokoro-82M ONNX Local Neural Runtime
-        if engine_used is None:
-            if kokoro is not None:
-                print(f"  -> Generating Scene {s_id} via Kokoro-82M ONNX ({voice})...")
-                import soundfile as sf
-                lang = "en-gb" if voice.startswith("b") else "en-us"
-                samples, sr = kokoro.create(text, voice=voice, speed=speed, lang=lang)
-                sf.write(str(scene_raw), samples, sr)
-                engine_used = "kokoro_local"
-                voice_used = voice
-                print(f"     ✅ Scene {s_id} generated via Kokoro-82M ONNX ({voice})")
-            else:
-                # Tier 3: Edge-TTS Proxy
-                scene_edge_raw = raw_dir / f"scene_{s_id}_edge_raw.mp3"
-                if not scene_mp3.exists() or scene_mp3.stat().st_size < 1000:
-                    asyncio.run(generate_scene_edge_fallback(text, scene_edge_raw))
-                    try:
-                        master_audio(scene_edge_raw, scene_mp3)
-                    except Exception:  # noqa: BLE001
-                        shutil.copy2(scene_edge_raw, scene_mp3)
-                engine_used = "edge_tts"
-                voice_used = "en-GB-RyanNeural"
-
-        # On Scene 1, establish single-narrator lock for the rest of the documentary
-        if active_engine is None and engine_used:
-            active_engine = engine_used
-            if router:
-                router.lock_narrator(project_id, engine_used, voice_used)
-                print(f"🔒 Locked documentary narrator for '{project_id}' to {engine_used} ({voice_used})")
-
-        master_audio(scene_raw, scene_mastered)
-        master_audio(scene_raw, scene_mp3)
-        dur = get_audio_duration_probe(scene_mp3)
-        if dur <= 0.0:
-            dur = float(scene.get("estimated_duration_sec", 12.0))
-
+    if dry_run:
+        dur = _synthesize_dry_run_scene(scene, s_id, voice, scene_mp3)
         durations.append(dur)
         scene_mastered_files.append(scene_mp3)
-        if router:
-            try:
-                l = router.get_lock(project_id)
-                if l and f"scene_{s_id}" not in l.scenes_completed:
-                    l.scenes_completed.append(f"scene_{s_id}")
-                    router._save_locks()
-            except Exception as _exc_imp24:  # noqa: BLE001
-                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
-        print(f"     [OK] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
+        return active_engine
 
-    # Synthesize Full Combined Intro
-    full_text = " ".join(full_text_parts)
+    # Real synthesis with CosyVoice-first -> Kokoro fallback hierarchy
+    tier1 = _try_cosyvoice_scene(s_id, text, emotion, speed, active_engine, scene_raw)
+    if tier1 is not None:
+        engine_used, voice_used = tier1
+    else:
+        engine_used, voice_used = _synthesize_kokoro_or_edge_scene(
+            s_id, text, voice, speed, kokoro, scene_raw, scene_mp3, raw_dir
+        )
+
+    active_engine = _establish_narrator_lock(
+        router, project_id, active_engine, engine_used, voice_used
+    )
+    dur = _master_scene_audio(scene_raw, scene_mastered, scene_mp3, scene)
+    durations.append(dur)
+    scene_mastered_files.append(scene_mp3)
+    _record_scene_completion(router, project_id, s_id)
+    print(f"     [OK] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
+    return active_engine
+
+
+def _master_full_intro_kokoro(
+    full_text: str,
+    voice: str,
+    speed: float,
+    kokoro: Any,
+    full_raw: Path,
+    full_wav: Path,
+    full_mp3: Path,
+    generic_wav: Path,
+    generic_mp3: Path,
+) -> None:
+    import soundfile as sf
+
+    lang = "en-gb" if voice.startswith("b") else "en-us"
+    full_samples, full_sr = kokoro.create(full_text, voice=voice, speed=speed, lang=lang)
+    sf.write(str(full_raw), full_samples, full_sr)
+    master_audio(full_raw, full_wav)
+    master_audio(full_raw, full_mp3)
+    shutil.copy2(full_wav, generic_wav)
+    shutil.copy2(full_mp3, generic_mp3)
+
+
+def _synthesize_full_intro(
+    voice: str,
+    speed: float,
+    dry_run: bool,
+    kokoro: Any,
+    full_text: str,
+    raw_dir: Path,
+    scenes: list[dict[str, Any]],
+    durations: list[float],
+) -> tuple[Path, Path, Path]:
+    """Synthesizes and masters the full combined intro; returns (wav, mp3, srt)."""
     full_raw = raw_dir / f"pilot_{voice}_full_raw.wav"
     full_wav = AUDIO_DIR / f"pilot_{voice}_mastered.wav"
     full_mp3 = AUDIO_DIR / f"pilot_{voice}_mastered.mp3"
@@ -379,14 +458,9 @@ def run_pipeline(
     if dry_run and full_mp3.exists() and full_mp3.stat().st_size > 1000:
         print(f"     [OK-DryRun] Full intro master already exists: {full_mp3.name}")
     elif kokoro is not None and not dry_run:
-        import soundfile as sf
-        lang = "en-gb" if voice.startswith("b") else "en-us"
-        full_samples, full_sr = kokoro.create(full_text, voice=voice, speed=speed, lang=lang)
-        sf.write(str(full_raw), full_samples, full_sr)
-        master_audio(full_raw, full_wav)
-        master_audio(full_raw, full_mp3)
-        shutil.copy2(full_wav, generic_wav)
-        shutil.copy2(full_mp3, generic_mp3)
+        _master_full_intro_kokoro(
+            full_text, voice, speed, kokoro, full_raw, full_wav, full_mp3, generic_wav, generic_mp3
+        )
     elif not dry_run:
         full_edge_raw = raw_dir / "pilot_full_edge_raw.mp3"
         asyncio.run(generate_scene_edge_fallback(full_text, full_edge_raw))
@@ -399,13 +473,82 @@ def run_pipeline(
     # Subtitles
     generate_srt(scenes, durations, full_srt)
     shutil.copy2(full_srt, generic_srt)
+    return full_wav, full_mp3, full_srt
 
+
+def _print_pipeline_summary(
+    voice: str,
+    full_wav: Path,
+    full_mp3: Path,
+    full_srt: Path,
+    durations: list[float],
+    scenes_count: int,
+) -> None:
     print("\n🎉 Broadcast Narration Pipeline Complete!")
     print(f"   Voice: {voice}")
     print(f"   Master WAV (24-bit 48kHz): {full_wav}")
     print(f"   Master MP3 (320kbps): {full_mp3}")
     print(f"   Subtitles SRT: {full_srt}")
-    print(f"   Total Duration: {sum(durations):.2f}s across {len(scenes)} scenes")
+    print(f"   Total Duration: {sum(durations):.2f}s across {scenes_count} scenes")
+
+
+def _load_pipeline_context(
+    teaser: bool, preferred_engine: str, voice: str, speed: float
+) -> tuple[list[dict[str, Any]], Any, str | None, str, str]:
+    """Loads the script, resolves the narrator lock, and applies teaser slicing."""
+    target_file = _resolve_script_file(teaser)
+    with open(target_file, "r", encoding="utf-8") as f:
+        script_data = json.load(f)
+    project_id = script_data.get("project_id", "pilot_soviet_glitch")
+    # Enforce MasterVoiceRouter and Single-Narrator Lock
+    router, target_engine, voice = _resolve_narrator_lock(project_id, preferred_engine, voice)
+    scenes = script_data.get("scenes", [])
+    if teaser:
+        scenes = scenes[:3]
+    print(f"Loaded script: {script_data.get('title')} ({len(scenes)} scenes)")
+    print(f"Voice: {voice} (Speed: {speed}x) | Target Engine: {target_engine or 'CosyVoice (RunningHub) -> Kokoro-82M ONNX Fallback'}")
+    return scenes, router, target_engine, voice, project_id
+
+
+def run_pipeline(
+    voice: str = DEFAULT_VOICE, speed: float = DEFAULT_SPEED, dry_run: bool = False,
+    teaser: bool = False, preferred_engine: str = "cosyvoice",
+) -> dict:
+    """Executes full pilot audio synthesis, broadcast mastering, and SRT generation."""
+    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    SUBS_DIR.mkdir(parents=True, exist_ok=True)
+
+    scenes, router, target_engine, voice, project_id = _load_pipeline_context(
+        teaser, preferred_engine, voice, speed
+    )
+
+    kokoro = _init_kokoro_runtime()
+
+    raw_dir = AUDIO_DIR / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    full_text_parts = []
+    durations: list[float] = []
+    scene_mastered_files: list[Path] = []
+
+    active_engine = target_engine
+
+    # Synthesize individual scenes
+    for scene in scenes:
+        full_text_parts.append(scene["audio_text"])
+        active_engine = _process_scene(
+            scene, voice=voice, speed=speed, dry_run=dry_run, kokoro=kokoro,
+            active_engine=active_engine, router=router, project_id=project_id,
+            durations=durations, scene_mastered_files=scene_mastered_files,
+        )
+
+    # Synthesize Full Combined Intro
+    full_text = " ".join(full_text_parts)
+    full_wav, full_mp3, full_srt = _synthesize_full_intro(
+        voice, speed, dry_run, kokoro, full_text, raw_dir, scenes, durations
+    )
+
+    _print_pipeline_summary(voice, full_wav, full_mp3, full_srt, durations, len(scenes))
 
     return {
         "voice": voice,
