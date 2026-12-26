@@ -23,6 +23,7 @@ import struct
 import subprocess
 import sys
 import wave
+from dataclasses import dataclass
 from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -312,12 +313,23 @@ def _write_wav_atomic(output_wav: Path, frames: bytes, sample_rate: int = 44100)
     tmp_path.replace(output_wav)
 
 
-def _add_foley_act(foley, t, np, window_start: float, window_end: float, period: float,
-                   threshold: float, decay: float, center: float, gain: float, freq: float) -> None:
-    mask = (t >= window_start) & (t < window_end)
-    cycle = (t[mask] - window_start) % period
-    env = np.where(cycle < threshold, np.exp(-decay * (cycle - center) ** 2), 0.0)
-    foley[mask] += gain * env * np.sin(2 * np.pi * freq * t[mask])
+@dataclass(frozen=True, slots=True)
+class _FoleyActSpec:
+    window_start: float
+    window_end: float
+    period: float
+    threshold: float
+    decay: float
+    center: float
+    gain: float
+    freq: float
+
+
+def _add_foley_act(foley, t, np, spec: _FoleyActSpec) -> None:
+    mask = (t >= spec.window_start) & (t < spec.window_end)
+    cycle = (t[mask] - spec.window_start) % spec.period
+    env = np.where(cycle < spec.threshold, np.exp(-spec.decay * (cycle - spec.center) ** 2), 0.0)
+    foley[mask] += spec.gain * env * np.sin(2 * np.pi * spec.freq * t[mask])
 
 
 def _render_foley_long_timeline(duration: float):
@@ -327,10 +339,10 @@ def _render_foley_long_timeline(duration: float):
     t = np.linspace(0, duration, total_samples, endpoint=False, dtype=np.float32)
     foley = np.zeros(total_samples, dtype=np.float32)
     foley += 0.04 * np.sin(2 * np.pi * 50 * t)
-    _add_foley_act(foley, t, np, 0.0, 0.2 * duration, 2.5, 0.7, 5.0, 0.2, 0.16, 780)
-    _add_foley_act(foley, t, np, 0.2 * duration, 0.4 * duration, 3.0, 0.12, 300.0, 0.04, 0.14, 1800)
-    _add_foley_act(foley, t, np, 0.4 * duration, 0.6 * duration, 1.0, 0.05, 500.0, 0.02, 0.22, 1400)
-    _add_foley_act(foley, t, np, 0.6 * duration, 0.8 * duration, 0.667, 0.04, 600.0, 0.02, 0.25, 1600)
+    _add_foley_act(foley, t, np, _FoleyActSpec(0.0, 0.2 * duration, 2.5, 0.7, 5.0, 0.2, 0.16, 780))
+    _add_foley_act(foley, t, np, _FoleyActSpec(0.2 * duration, 0.4 * duration, 3.0, 0.12, 300.0, 0.04, 0.14, 1800))
+    _add_foley_act(foley, t, np, _FoleyActSpec(0.4 * duration, 0.6 * duration, 1.0, 0.05, 500.0, 0.02, 0.22, 1400))
+    _add_foley_act(foley, t, np, _FoleyActSpec(0.6 * duration, 0.8 * duration, 0.667, 0.04, 600.0, 0.02, 0.25, 1600))
     t_climax = 0.78 * duration
     mask_click = (t >= t_climax) & (t < t_climax + 0.15)
     t_rel_c = t[mask_click] - t_climax

@@ -108,6 +108,34 @@ class _RepurposePreparation:
     fps: int
     export_clean_broll: bool
 
+@dataclass(frozen=True, slots=True)
+class _TimingResolveRequest:
+    script: str
+    title: str
+    audio_file: Path | None
+    master_dur: float
+    word_timings: list[dict[str, Any]] | None
+    word_triggers: list[dict[str, Any]] | None
+
+
+@dataclass(frozen=True, slots=True)
+class _RepurposeRequest:
+    title: str
+    script: str
+    source_video_path: str | Path | None
+    audio_path: str | Path | None
+    output_dir: str | Path | None
+    style: str
+    safe_zone_profile: str
+    target_duration_sec: float
+    width: int
+    height: int
+    fps: int
+    word_timings: list[dict[str, Any]] | None
+    word_triggers: list[dict[str, Any]] | None
+    export_clean_broll: bool
+
+
 
 class ShortsRepurposerEngine:
     """Repurposes 16:9 episodes or generates vertical 9:16 Shorts + clean muted B-roll."""
@@ -350,21 +378,20 @@ class ShortsRepurposerEngine:
         return timings, [tr.to_dict() for tr in aligned.word_triggers]
 
     def _resolve_word_timings(
-        self, script: str, title: str, audio_file: Path | None, master_dur: float,
-        word_timings: list[dict[str, Any]] | None, word_triggers: list[dict[str, Any]] | None,
+        self, req: _TimingResolveRequest,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        resolved_timings: list[dict[str, Any]] = list(word_timings or [])
-        resolved_triggers: list[dict[str, Any]] = list(word_triggers or [])
+        resolved_timings: list[dict[str, Any]] = list(req.word_timings or [])
+        resolved_triggers: list[dict[str, Any]] = list(req.word_triggers or [])
         if not resolved_timings:
-            if audio_file is not None and script.strip():
-                return self._align_word_timings(audio_file, script, resolved_triggers)
-            if script.strip():
+            if req.audio_file is not None and req.script.strip():
+                return self._align_word_timings(req.audio_file, req.script, resolved_triggers)
+            if req.script.strip():
                 resolved_timings = self.caption_engine.timings_from_script(
-                    script, total_duration_sec=master_dur
+                    req.script, total_duration_sec=req.master_dur
                 )
             else:
                 resolved_timings = self.caption_engine.timings_from_script(
-                    title, total_duration_sec=master_dur
+                    req.title, total_duration_sec=req.master_dur
                 )
         return resolved_timings, resolved_triggers
 
@@ -389,37 +416,35 @@ class ShortsRepurposerEngine:
         return shifted_timings
 
     def _prepare_repurpose(
-        self, title: str, script: str, source_video_path: str | Path | None, audio_path: str | Path | None,
-        output_dir: str | Path | None, style: str, safe_zone_profile: str, target_duration_sec: float,
-        width: int, height: int, fps: int, word_timings: list[dict[str, Any]] | None,
-        word_triggers: list[dict[str, Any]] | None, export_clean_broll: bool,
+        self, req: _RepurposeRequest,
     ) -> _RepurposePreparation | ShortsRepurposeResult:
         """Validate inputs, resolve timings, and select the peak window."""
         style_key, zone_key, out_root, slug = self._validate_repurpose_inputs(
-            title, style, safe_zone_profile, output_dir
+            req.title, req.style, req.safe_zone_profile, req.output_dir
         )
-        src_video = Path(source_video_path) if source_video_path else None
-        audio_file = Path(audio_path) if audio_path else None
-        missing = self._missing_input_result(title, style_key, zone_key, src_video, audio_file)
+        src_video = Path(req.source_video_path) if req.source_video_path else None
+        audio_file = Path(req.audio_path) if req.audio_path else None
+        missing = self._missing_input_result(req.title, style_key, zone_key, src_video, audio_file)
         if missing is not None:
             return missing
-        master_dur = self._resolve_master_duration(src_video, audio_file, script, target_duration_sec)
-        resolved_timings, resolved_triggers = self._resolve_word_timings(
-            script, title, audio_file, master_dur, word_timings, word_triggers
-        )
+        master_dur = self._resolve_master_duration(src_video, audio_file, req.script, req.target_duration_sec)
+        resolved_timings, resolved_triggers = self._resolve_word_timings(_TimingResolveRequest(
+            script=req.script, title=req.title, audio_file=audio_file, master_dur=master_dur,
+            word_timings=req.word_timings, word_triggers=req.word_triggers,
+        ))
         win_start, win_end = self.select_peak_window(
             word_timings=resolved_timings, word_triggers=resolved_triggers,
-            total_duration_sec=master_dur, target_duration_sec=target_duration_sec,
+            total_duration_sec=master_dur, target_duration_sec=req.target_duration_sec,
         )
         win_dur = max(0.5, round(win_end - win_start, 3))
         shifted_timings = self._shift_timings_to_window(
-            resolved_timings, win_start, win_end, win_dur, script or title
+            resolved_timings, win_start, win_end, win_dur, req.script or req.title
         )
         return _RepurposePreparation(
-            title=title, style_key=style_key, safe_zone_profile=zone_key, out_root=out_root, slug=slug,
+            title=req.title, style_key=style_key, safe_zone_profile=zone_key, out_root=out_root, slug=slug,
             src_video=src_video, audio_file=audio_file, win_start=win_start, win_end=win_end, win_dur=win_dur,
-            shifted_timings=shifted_timings, width=width, height=height, fps=fps,
-            export_clean_broll=export_clean_broll,
+            shifted_timings=shifted_timings, width=req.width, height=req.height, fps=req.fps,
+            export_clean_broll=req.export_clean_broll,
         )
 
     def _crop_base_vertical(
@@ -555,10 +580,12 @@ class ShortsRepurposerEngine:
         word_triggers: list[dict[str, Any]] | None = None, export_clean_broll: bool = True,
     ) -> ShortsRepurposeResult:
         """Produce a 9:16 kinetic-captioned Short plus optional clean (-an) vertical B-roll."""
-        prepared = self._prepare_repurpose(
-            title, script, source_video_path, audio_path, output_dir, style, safe_zone_profile,
-            target_duration_sec, width, height, fps, word_timings, word_triggers, export_clean_broll,
-        )
+        prepared = self._prepare_repurpose(_RepurposeRequest(
+            title=title, script=script, source_video_path=source_video_path, audio_path=audio_path,
+            output_dir=output_dir, style=style, safe_zone_profile=safe_zone_profile,
+            target_duration_sec=target_duration_sec, width=width, height=height, fps=fps,
+            word_timings=word_timings, word_triggers=word_triggers, export_clean_broll=export_clean_broll,
+        ))
         if isinstance(prepared, ShortsRepurposeResult):
             return prepared
         base = self._build_base_vertical(prepared)

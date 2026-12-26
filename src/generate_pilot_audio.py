@@ -44,6 +44,68 @@ SCRIPT_FILE = SCRIPTS_DIR / "pilot_soviet_glitch.json"
 DEFAULT_VOICE = "bm_george"
 DEFAULT_SPEED = 0.98
 
+from dataclasses import dataclass as _dataclass
+
+
+@_dataclass(frozen=True, slots=True)
+class _SceneSynthesisInput:
+    s_id: Any
+    text: str
+    voice: str
+    speed: float
+    scene_raw: Path
+    scene_mp3: Path
+    raw_dir: Path
+
+
+@_dataclass(slots=True)
+class _SceneProcessContext:
+    voice: str
+    speed: float
+    dry_run: bool
+    kokoro: Any
+    active_engine: str | None
+    router: Any
+    project_id: str
+    durations: list[float]
+    scene_mastered_files: list[Path]
+
+
+@_dataclass(frozen=True, slots=True)
+class _IntroMasterContext:
+    full_text: str
+    voice: str
+    speed: float
+    kokoro: Any
+    full_raw: Path
+    full_wav: Path
+    full_mp3: Path
+    generic_wav: Path
+    generic_mp3: Path
+
+
+@_dataclass(frozen=True, slots=True)
+class _IntroSynthesisRequest:
+    voice: str
+    speed: float
+    dry_run: bool
+    kokoro: Any
+    full_text: str
+    raw_dir: Path
+    scenes: list[dict[str, Any]]
+    durations: list[float]
+
+
+@_dataclass(frozen=True, slots=True)
+class _PipelineSummary:
+    voice: str
+    full_wav: Path
+    full_mp3: Path
+    full_srt: Path
+    durations: list[float]
+    scenes_count: int
+
+
 
 def get_ffmpeg_bin() -> str:
     """Finds ffmpeg executable."""
@@ -260,66 +322,54 @@ def _synthesize_dry_run_scene(
 
 
 def _try_cosyvoice_scene(
-    s_id: Any,
-    text: str,
-    emotion: str,
-    speed: float,
-    active_engine: str | None,
-    scene_raw: Path,
+    ctx: _SceneSynthesisInput, emotion: str, active_engine: str | None,
 ) -> tuple[str, str] | None:
     """Tier 1: CosyVoice via RunningHub. Returns (engine, voice) or None to fall through."""
     if not (active_engine == "cosyvoice" or active_engine is None):
         return None
     try:
-        print(f"  -> Attempting Tier 1: CosyVoice via RunningHub for Scene {s_id}...")
+        print(f"  -> Attempting Tier 1: CosyVoice via RunningHub for Scene {ctx.s_id}...")
         from src.factory.runninghub_bot import run_narration_bot
 
-        res = run_narration_bot(script=text, emotion=emotion, speed=speed)
+        res = run_narration_bot(script=ctx.text, emotion=emotion, speed=ctx.speed)
         saved_files = res.get("saved_files", [])
         if not saved_files:
             raise RuntimeError("CosyVoice workflow returned empty saved_files")
         cosy_file = Path(saved_files[-1])
         if not cosy_file.exists() or cosy_file.stat().st_size < 1000:
             raise RuntimeError(f"CosyVoice audio output invalid: {cosy_file}")
-        shutil.copy2(cosy_file, scene_raw)
-        print(f"     ✅ Scene {s_id} generated via CosyVoice (RunningHub)!")
+        shutil.copy2(cosy_file, ctx.scene_raw)
+        print(f"     ✅ Scene {ctx.s_id} generated via CosyVoice (RunningHub)!")
         return "cosyvoice", "cosyvoice_instruct"
     except Exception as e:  # noqa: BLE001
         if active_engine == "cosyvoice":
-            raise RuntimeError(f"LOCKED NARRATOR FAILURE: Locked CosyVoice failed on Scene {s_id}: {e}")
+            raise RuntimeError(f"LOCKED NARRATOR FAILURE: Locked CosyVoice failed on Scene {ctx.s_id}: {e}")
         print(f"     ⚠️ CosyVoice unavailable ({e}). Falling back to Tier 2: Kokoro-82M ONNX local...")
         return None
 
 
 def _synthesize_kokoro_or_edge_scene(
-    s_id: Any,
-    text: str,
-    voice: str,
-    speed: float,
-    kokoro: Any,
-    scene_raw: Path,
-    scene_mp3: Path,
-    raw_dir: Path,
+    ctx: _SceneSynthesisInput, kokoro: Any,
 ) -> tuple[str, str]:
     """Tier 2 (Kokoro ONNX) with Tier 3 (Edge-TTS proxy) fallback."""
     if kokoro is not None:
-        print(f"  -> Generating Scene {s_id} via Kokoro-82M ONNX ({voice})...")
+        print(f"  -> Generating Scene {ctx.s_id} via Kokoro-82M ONNX ({ctx.voice})...")
         import soundfile as sf
 
-        lang = "en-gb" if voice.startswith("b") else "en-us"
-        samples, sr = kokoro.create(text, voice=voice, speed=speed, lang=lang)
-        sf.write(str(scene_raw), samples, sr)
-        print(f"     ✅ Scene {s_id} generated via Kokoro-82M ONNX ({voice})")
-        return "kokoro_local", voice
+        lang = "en-gb" if ctx.voice.startswith("b") else "en-us"
+        samples, sr = kokoro.create(ctx.text, voice=ctx.voice, speed=ctx.speed, lang=lang)
+        sf.write(str(ctx.scene_raw), samples, sr)
+        print(f"     ✅ Scene {ctx.s_id} generated via Kokoro-82M ONNX ({ctx.voice})")
+        return "kokoro_local", ctx.voice
 
     # Tier 3: Edge-TTS Proxy
-    scene_edge_raw = raw_dir / f"scene_{s_id}_edge_raw.mp3"
-    if not scene_mp3.exists() or scene_mp3.stat().st_size < 1000:
-        asyncio.run(generate_scene_edge_fallback(text, scene_edge_raw))
+    scene_edge_raw = ctx.raw_dir / f"scene_{ctx.s_id}_edge_raw.mp3"
+    if not ctx.scene_mp3.exists() or ctx.scene_mp3.stat().st_size < 1000:
+        asyncio.run(generate_scene_edge_fallback(ctx.text, scene_edge_raw))
         try:
-            master_audio(scene_edge_raw, scene_mp3)
+            master_audio(scene_edge_raw, ctx.scene_mp3)
         except Exception:  # noqa: BLE001
-            shutil.copy2(scene_edge_raw, scene_mp3)
+            shutil.copy2(scene_edge_raw, ctx.scene_mp3)
     return "edge_tts", "en-GB-RyanNeural"
 
 
@@ -362,19 +412,7 @@ def _master_scene_audio(
     return dur
 
 
-def _process_scene(
-    scene: dict[str, Any],
-    *,
-    voice: str,
-    speed: float,
-    dry_run: bool,
-    kokoro: Any,
-    active_engine: str | None,
-    router: Any,
-    project_id: str,
-    durations: list[float],
-    scene_mastered_files: list[Path],
-) -> str | None:
+def _process_scene(scene: dict[str, Any], ctx: _SceneProcessContext) -> str | None:
     """Synthesizes one scene; returns the active narrator engine for the next."""
     s_id = scene["scene_id"]
     text = scene["audio_text"]
@@ -385,85 +423,70 @@ def _process_scene(
     scene_mastered = AUDIO_DIR / f"scene_{s_id}.wav"
     scene_mp3 = AUDIO_DIR / f"scene_{s_id}.mp3"
 
-    if dry_run:
-        dur = _synthesize_dry_run_scene(scene, s_id, voice, scene_mp3)
-        durations.append(dur)
-        scene_mastered_files.append(scene_mp3)
-        return active_engine
+    if ctx.dry_run:
+        dur = _synthesize_dry_run_scene(scene, s_id, ctx.voice, scene_mp3)
+        ctx.durations.append(dur)
+        ctx.scene_mastered_files.append(scene_mp3)
+        return ctx.active_engine
 
     # Real synthesis with CosyVoice-first -> Kokoro fallback hierarchy
-    tier1 = _try_cosyvoice_scene(s_id, text, emotion, speed, active_engine, scene_raw)
+    synth = _SceneSynthesisInput(
+        s_id=s_id, text=text, voice=ctx.voice, speed=ctx.speed,
+        scene_raw=scene_raw, scene_mp3=scene_mp3, raw_dir=raw_dir,
+    )
+    tier1 = _try_cosyvoice_scene(synth, emotion, ctx.active_engine)
     if tier1 is not None:
         engine_used, voice_used = tier1
     else:
-        engine_used, voice_used = _synthesize_kokoro_or_edge_scene(
-            s_id, text, voice, speed, kokoro, scene_raw, scene_mp3, raw_dir
-        )
+        engine_used, voice_used = _synthesize_kokoro_or_edge_scene(synth, ctx.kokoro)
 
-    active_engine = _establish_narrator_lock(
-        router, project_id, active_engine, engine_used, voice_used
+    ctx.active_engine = _establish_narrator_lock(
+        ctx.router, ctx.project_id, ctx.active_engine, engine_used, voice_used
     )
     dur = _master_scene_audio(scene_raw, scene_mastered, scene_mp3, scene)
-    durations.append(dur)
-    scene_mastered_files.append(scene_mp3)
-    _record_scene_completion(router, project_id, s_id)
+    ctx.durations.append(dur)
+    ctx.scene_mastered_files.append(scene_mp3)
+    _record_scene_completion(ctx.router, ctx.project_id, s_id)
     print(f"     [OK] Scene {s_id}: {dur:.2f}s | Saved: {scene_mp3.name}")
-    return active_engine
+    return ctx.active_engine
 
 
-def _master_full_intro_kokoro(
-    full_text: str,
-    voice: str,
-    speed: float,
-    kokoro: Any,
-    full_raw: Path,
-    full_wav: Path,
-    full_mp3: Path,
-    generic_wav: Path,
-    generic_mp3: Path,
-) -> None:
+def _master_full_intro_kokoro(ctx: _IntroMasterContext) -> None:
     import soundfile as sf
 
-    lang = "en-gb" if voice.startswith("b") else "en-us"
-    full_samples, full_sr = kokoro.create(full_text, voice=voice, speed=speed, lang=lang)
-    sf.write(str(full_raw), full_samples, full_sr)
-    master_audio(full_raw, full_wav)
-    master_audio(full_raw, full_mp3)
-    shutil.copy2(full_wav, generic_wav)
-    shutil.copy2(full_mp3, generic_mp3)
+    lang = "en-gb" if ctx.voice.startswith("b") else "en-us"
+    full_samples, full_sr = ctx.kokoro.create(ctx.full_text, voice=ctx.voice, speed=ctx.speed, lang=lang)
+    sf.write(str(ctx.full_raw), full_samples, full_sr)
+    master_audio(ctx.full_raw, ctx.full_wav)
+    master_audio(ctx.full_raw, ctx.full_mp3)
+    shutil.copy2(ctx.full_wav, ctx.generic_wav)
+    shutil.copy2(ctx.full_mp3, ctx.generic_mp3)
 
 
-def _synthesize_full_intro(
-    voice: str,
-    speed: float,
-    dry_run: bool,
-    kokoro: Any,
-    full_text: str,
-    raw_dir: Path,
-    scenes: list[dict[str, Any]],
-    durations: list[float],
-) -> tuple[Path, Path, Path]:
+def _synthesize_full_intro(req: _IntroSynthesisRequest) -> tuple[Path, Path, Path]:
     """Synthesizes and masters the full combined intro; returns (wav, mp3, srt)."""
-    full_raw = raw_dir / f"pilot_{voice}_full_raw.wav"
-    full_wav = AUDIO_DIR / f"pilot_{voice}_mastered.wav"
-    full_mp3 = AUDIO_DIR / f"pilot_{voice}_mastered.mp3"
-    full_srt = SUBS_DIR / f"pilot_{voice}_full.srt"
+    full_raw = req.raw_dir / f"pilot_{req.voice}_full_raw.wav"
+    full_wav = AUDIO_DIR / f"pilot_{req.voice}_mastered.wav"
+    full_mp3 = AUDIO_DIR / f"pilot_{req.voice}_mastered.mp3"
+    full_srt = SUBS_DIR / f"pilot_{req.voice}_full.srt"
 
     # Also keep standard generic filenames for downstream editors
     generic_wav = AUDIO_DIR / "pilot_intro_mastered.wav"
     generic_mp3 = AUDIO_DIR / "pilot_intro_full.mp3"
     generic_srt = SUBS_DIR / "pilot_intro_full.srt"
 
-    print(f"\n  -> Synthesizing and mastering full documentary intro ({voice})...")
-    if dry_run and full_mp3.exists() and full_mp3.stat().st_size > 1000:
+    print(f"\n  -> Synthesizing and mastering full documentary intro ({req.voice})...")
+    if req.dry_run and full_mp3.exists() and full_mp3.stat().st_size > 1000:
         print(f"     [OK-DryRun] Full intro master already exists: {full_mp3.name}")
-    elif kokoro is not None and not dry_run:
-        _master_full_intro_kokoro(
-            full_text, voice, speed, kokoro, full_raw, full_wav, full_mp3, generic_wav, generic_mp3
-        )
-    elif not dry_run:
-        full_edge_raw = raw_dir / "pilot_full_edge_raw.mp3"
-        asyncio.run(generate_scene_edge_fallback(full_text, full_edge_raw))
+    elif req.kokoro is not None and not req.dry_run:
+        _master_full_intro_kokoro(_IntroMasterContext(
+            full_text=req.full_text, voice=req.voice, speed=req.speed, kokoro=req.kokoro,
+            full_raw=full_raw, full_wav=full_wav, full_mp3=full_mp3,
+            generic_wav=generic_wav, generic_mp3=generic_mp3,
+        ))
+    elif not req.dry_run:
+        full_edge_raw = req.raw_dir / "pilot_full_edge_raw.mp3"
+        asyncio.run(generate_scene_edge_fallback(req.full_text, full_edge_raw))
         try:
             master_audio(full_edge_raw, full_mp3)
         except Exception:  # noqa: BLE001
@@ -471,25 +494,18 @@ def _synthesize_full_intro(
         shutil.copy2(full_mp3, generic_mp3)
 
     # Subtitles
-    generate_srt(scenes, durations, full_srt)
+    generate_srt(req.scenes, req.durations, full_srt)
     shutil.copy2(full_srt, generic_srt)
     return full_wav, full_mp3, full_srt
 
 
-def _print_pipeline_summary(
-    voice: str,
-    full_wav: Path,
-    full_mp3: Path,
-    full_srt: Path,
-    durations: list[float],
-    scenes_count: int,
-) -> None:
-    print("\n🎉 Broadcast Narration Pipeline Complete!")
-    print(f"   Voice: {voice}")
-    print(f"   Master WAV (24-bit 48kHz): {full_wav}")
-    print(f"   Master MP3 (320kbps): {full_mp3}")
-    print(f"   Subtitles SRT: {full_srt}")
-    print(f"   Total Duration: {sum(durations):.2f}s across {scenes_count} scenes")
+def _print_pipeline_summary(summary: _PipelineSummary) -> None:
+    print("\n✅ Broadcast Narration Pipeline Complete!")
+    print(f"   Voice: {summary.voice}")
+    print(f"   Master WAV (24-bit 48kHz): {summary.full_wav}")
+    print(f"   Master MP3 (320kbps): {summary.full_mp3}")
+    print(f"   Subtitles SRT: {summary.full_srt}")
+    print(f"   Total Duration: {sum(summary.durations):.2f}s across {summary.scenes_count} scenes")
 
 
 def _load_pipeline_context(
@@ -536,27 +552,21 @@ def run_pipeline(
     # Synthesize individual scenes
     for scene in scenes:
         full_text_parts.append(scene["audio_text"])
-        active_engine = _process_scene(
-            scene, voice=voice, speed=speed, dry_run=dry_run, kokoro=kokoro,
-            active_engine=active_engine, router=router, project_id=project_id,
-            durations=durations, scene_mastered_files=scene_mastered_files,
-        )
+        active_engine = _process_scene(scene, _SceneProcessContext(
+            voice=voice, speed=speed, dry_run=dry_run, kokoro=kokoro, active_engine=active_engine,
+            router=router, project_id=project_id, durations=durations, scene_mastered_files=scene_mastered_files,
+        ))
 
     # Synthesize Full Combined Intro
-    full_text = " ".join(full_text_parts)
-    full_wav, full_mp3, full_srt = _synthesize_full_intro(
-        voice, speed, dry_run, kokoro, full_text, raw_dir, scenes, durations
-    )
-
-    _print_pipeline_summary(voice, full_wav, full_mp3, full_srt, durations, len(scenes))
-
-    return {
-        "voice": voice,
-        "wav": str(full_wav),
-        "mp3": str(full_mp3),
-        "srt": str(full_srt),
-        "durations": durations,
-    }
+    full_wav, full_mp3, full_srt = _synthesize_full_intro(_IntroSynthesisRequest(
+        voice=voice, speed=speed, dry_run=dry_run, kokoro=kokoro, full_text=" ".join(full_text_parts),
+        raw_dir=raw_dir, scenes=scenes, durations=durations,
+    ))
+    _print_pipeline_summary(_PipelineSummary(
+        voice=voice, full_wav=full_wav, full_mp3=full_mp3, full_srt=full_srt,
+        durations=durations, scenes_count=len(scenes),
+    ))
+    return {"voice": voice, "wav": str(full_wav), "mp3": str(full_mp3), "srt": str(full_srt), "durations": durations}
 
 
 def main() -> None:
