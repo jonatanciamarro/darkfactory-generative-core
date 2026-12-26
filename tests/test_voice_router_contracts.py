@@ -9,6 +9,7 @@ frozen Pydantic v2 DTOs exist and are wired through every construction site.
 import gc
 import warnings
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -38,8 +39,8 @@ def _word_trigger_payload() -> dict:
     }
 
 
-def _narration_result(**overrides) -> RoutedNarrationResult:
-    base = {
+def _narration_result(**overrides: Any) -> RoutedNarrationResult:
+    base: dict[str, Any] = {
         "video_id": "doc_contracts",
         "scene_id": "scene_01",
         "audio_path": Path("scene_01.wav"),
@@ -186,19 +187,23 @@ def test_routed_narration_result_uses_dtos_and_keeps_defaults():
 
 
 def test_chaos_baseline_cancellation(tmp_path: Path):
-    # Flush garbage from earlier tests so their ResourceWarnings are not
-    # attributed to this run (IMP-0022, same CHAOS-001 pattern).
+    # Freeze pre-existing objects so only resources allocated by this run can
+    # warn inside the capture window (IMP-0022 pattern, hardened in IMP-0024).
     gc.collect()
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", ResourceWarning)
-        router = MasterVoiceRouter(
-            locks_persistence_path=tmp_path / "locks.json",
-            output_dir=tmp_path / "audio",
-        )
-        router.lock_narrator("video_chaos", ENGINE_KOKORO_LOCAL, "bm_george")
-        router.release_lock("video_chaos")
-        del router
-        gc.collect()
+    gc.freeze()
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            router = MasterVoiceRouter(
+                locks_persistence_path=tmp_path / "locks.json",
+                output_dir=tmp_path / "audio",
+            )
+            router.lock_narrator("video_chaos", ENGINE_KOKORO_LOCAL, "bm_george")
+            router.release_lock("video_chaos")
+            del router
+            gc.collect()
+    finally:
+        gc.unfreeze()
 
     leaks = [w for w in caught if issubclass(w.category, ResourceWarning)]
-    assert leaks == []
+    assert leaks == [], [f"{w.category.__name__}: {w.message}" for w in leaks]

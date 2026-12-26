@@ -406,7 +406,7 @@ darkfactory/
 │   ├── daemon_darkfactory.py           # Supervisor autônomo 24/7 com heartbeat atômico
 │   ├── executable_resolver.py          # IMP-0020: resolução PATH-independente de node/ffmpeg/ffprobe/gh
 │   └── dashboard/                      # FastAPI + SPA iOS 27 Liquid Glass (:8502)
-└── tests/                              # 71 suítes automatizadas (584 testes coletados)
+└── tests/                              # 72 suítes automatizadas (586 testes coletados)
 ```
 
 ### 5. Guia Rápido de Comandos CLI
@@ -426,7 +426,7 @@ darkfactory/
 | `python run_pilot_pipeline.py --dry-run` | Dry-run da esteira completa sem disparar APIs/browser (`--step all-local` usa o TTS local). |
 | `venv\Scripts\corporate-engineer sysinit` | Wake-up corp-pipeline: reconcilia `state.md`/Git, doctor, ONNX NLI e handshake MCP. |
 | `venv\Scripts\corporate-engineer doctor` | Auditoria de ambiente (venv, ONNX runtime/artefatos, MCP wrapper, hooks) — meta: 5/5 PASS. |
-| `pytest -m "not slow"` | Suíte completa (mesmo recorte do CI). Última execução local: **581 passed, 3 skipped, 0 falhas** (2026-12-26, IMP-0032). |
+| `pytest -m "not slow"` | Suíte completa (mesmo recorte do CI). Última execução local: **583 passed, 3 skipped, 0 falhas** (2026-12-26, IMP-0024). |
 
 ### 6. Governança Corporativa, CI/CD & Corporate Engineer (MCP)
 
@@ -435,7 +435,7 @@ O desenvolvimento segue o **Corp-Pipeline de 5 fases** (Gate 1 de contratos → 
 - **CI (GitHub Actions, ADR-023):** push na `main` e PRs rodam `pytest -m "not slow"`, secret scan e o ratchet ruff/mypy sobre os arquivos do diff (baseline full-repo apenas advisory). Veredito mais recente na `main`: ✅ verde.
 - **MCP `corporate-engineer` no OpenCode (IMP-0019):** o servidor é lançado por [`.opencode/opencode.json`](.opencode/opencode.json) via Python do `venv` + `launch_mcp.py` (caminho relativo ao workspace) — **sem depender de Node nem de PATH**. `venv\Scripts\corporate-engineer sysinit` confirma `27/27` tools.
 - **Ambiente Windows:** crie uma junction `.venv → venv` (`mklink /J .venv venv`, gitignored) para o doctor reconhecer o virtualenv; artefatos ONNX do System-One (`models/model_int8.onnx` + `models/tokenizer.json`, gitignored) vêm do repo irmão `corporate-engineer/models/`. Com ambos, `doctor` fica **5/5 PASS**.
-- **Flaky resolvida (IMP-0022):** `test_chaos_baseline_cancellation` passava isolado e falhava na suíte porque o `gc.collect()` dentro da captura de warnings atribuía `ResourceWarning` de testes anteriores ao próprio run; corrigido com coleta de lixo prévia à captura nos 3 testes CHAOS-001.
+- **Flaky resolvida (IMP-0022, endurecida no IMP-0024):** `test_chaos_baseline_cancellation` passava isolado e falhava na suíte porque o `gc.collect()` dentro da captura de warnings atribuía `ResourceWarning` de testes anteriores ao próprio run; corrigido com coleta prévia + `gc.freeze()`/`unfreeze()` nos 3 testes CHAOS-001 (só objetos alocados pelo próprio run podem vazar na janela de captura) e asserts com a mensagem do warning vazado.
 
 ---
 

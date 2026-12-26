@@ -79,7 +79,7 @@ O framework `corporate-engineer` está instalado no ambiente virtual (`venv\Scri
 |---|---|---|
 | **Wake-Up Multi-Harness (`/sysinit`)** | `venv\Scripts\corporate-engineer sysinit --format markdown` | Reconcilia `state.md`/Git, `EnvironmentDoctor`, ONNX NLI, handshake MCP e fast gate |
 | **Environment Doctor** | `venv\Scripts\corporate-engineer doctor --fix` | Sonda e auto-remediação `SAFE_LOCAL` do ambiente virtual |
-| **Parecer Staff nos Gates** | `venv\Scripts\corporate-engineer gate-advise --phase gate1` | Protocolo `o-que-voce-faria` nos Gates 1 e 2 (`CONFIRM` / `DENY` / `REPROMPT`) |
+| **Parecer Staff nos Gates** | `venv\Scripts\corporate-engineer gate-advise "<tópico>\|" --gate GATE_1\|GATE_2 --ticket <IMP> [--risk-level MEDIUM]` (sintaxe real da CLI — `--phase` não existe; tópico é posicional) | Protocolo `o-que-voce-faria` nos Gates 1 e 2 (`CONFIRM` / `DENY` / `REPROMPT`). Invocar explicitamente em todo Gate 1/Gate 2; as badges `MENTOR/...` do hook proativo são só anotações e não executam o comando (IMP-0024) |
 | **Mentoria & Defesa STAR** | `venv\Scripts\corporate-engineer staff-brief "<tema>"` | Dossiê adaptativo 3 camadas (`staff-mentor`) |
 | **Loop Dialético Red Team** | `venv\Scripts\corporate-engineer dialectic --task "<escopo>"` | Ataque em 5 eixos + Transcendência + Chaos Matrix |
 | **Auditoria Pre-Flight** | `venv\Scripts\corporate-engineer audit` | Validação estática e scan de segredos |

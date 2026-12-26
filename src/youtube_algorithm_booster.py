@@ -1010,8 +1010,8 @@ class YouTubeAlgorithmBooster:
                 if streams:
                     width = int(streams[0].get("width", width))
                     height = int(streams[0].get("height", height))
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         is_4k_or_1440p = (
             width >= 2560 and height >= 1440 or (width >= 3840 and height >= 2160)
         )

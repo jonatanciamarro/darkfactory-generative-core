@@ -656,8 +656,8 @@ class NolanHistoryDirector:
                     import shutil
 
                     shutil.copy2(output_path, alias_path)
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception as _exc_imp24:  # noqa: BLE001
+                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         omni_q, veo3_q = self.generate_google_flow_queues(manifest)
         omni_name = (
             "google_flow_omni_queue_teaser.json"

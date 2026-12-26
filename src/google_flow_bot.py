@@ -79,8 +79,8 @@ def create_micro_mp4(target_file: Path, duration_sec: float = 1.0) -> None:
             and target_file.stat().st_size > 100
         ):
             return
-    except Exception:  # noqa: BLE001, S110
-        pass
+    except Exception as _exc_imp24:  # noqa: BLE001
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     # Fallback minimal MP4 header if ffmpeg is unavailable
     target_file.write_bytes(
         b"\x00\x00\x00 ftypisom\x00\x00\x02\x00isomiso2avc1mp41\x00\x00\x00\x08free"
@@ -205,8 +205,8 @@ class GoogleFlowCardCapturer:
             btn = page.wait_for_selector(combined, timeout=int(t_sec * 1000))
             if btn and btn.is_visible():
                 return btn
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         return None
 
     def try_direct_video_stream_download(
@@ -668,8 +668,8 @@ class GoogleFlowBot:
                         prose = page.wait_for_selector(sel, timeout=5000)
                         if prose:
                             break
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
                 if not prose:
                     logger.warning(
                         "Prompt editor not located on Google Flow page. Comuting to RunningHub MiniMax H3 fallback."
@@ -763,8 +763,8 @@ class GoogleFlowBot:
         try:
             if hasattr(page, "wait_for_selector"):
                 page.wait_for_selector(tile_selectors, timeout=15000)
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         tiles = page.query_selector_all(tile_selectors)
         if not tiles and hasattr(page, "evaluate"):
             try:
@@ -773,8 +773,8 @@ class GoogleFlowBot:
                 )
                 time.sleep(2)
                 tiles = page.query_selector_all(tile_selectors)
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         total_found = len(tiles)
         logger.info(f"Total de tiles de mídia detectados na grade: {total_found}")
         downloaded = []

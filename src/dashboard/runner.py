@@ -43,8 +43,8 @@ def broadcast_log(message: str, level: str = "INFO") -> None:
     for q in _log_listeners:
         try:
             q.put_nowait(entry)
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
 
 async def log_stream_generator() -> AsyncGenerator[str, None]:

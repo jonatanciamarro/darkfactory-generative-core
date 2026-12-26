@@ -46,8 +46,8 @@ def get_ffmpeg_binary() -> str:
         import imageio_ffmpeg
 
         return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:  # noqa: BLE001, S110
-        pass
+    except Exception as _exc_imp24:  # noqa: BLE001
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
     # Common Windows fallback paths
     project_root = Path(__file__).resolve().parent.parent
@@ -124,10 +124,10 @@ def check_is_already_normalized(ffmpeg_bin: str, input_audio: Path) -> bool:
                     val = float(part)
                     if -15.5 <= val <= -12.5:
                         return True
-                except Exception:  # noqa: BLE001, S110
-                    pass
-    except Exception:  # noqa: BLE001, S110
-        pass
+                except Exception as _exc_imp24:  # noqa: BLE001
+                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+    except Exception as _exc_imp24:  # noqa: BLE001
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     return False
 
 

@@ -124,8 +124,8 @@ def measure_audio_loudness(audio_or_video_path: Path | str) -> tuple[float, floa
             parts = line_clean.split("I:")[1].split("LUFS")[0].strip()
             try:
                 integrated_lufs = float(parts)
-            except ValueError:
-                pass
+            except ValueError as _exc_imp24:
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
             in_integrated = False
 
         if "True peak:" in line_clean:
@@ -136,8 +136,8 @@ def measure_audio_loudness(audio_or_video_path: Path | str) -> tuple[float, floa
             parts = line_clean.split("Peak:")[1].split("dBFS")[0].split("dBTP")[0].strip()
             try:
                 true_peak_dbtp = float(parts)
-            except ValueError:
-                pass
+            except ValueError as _exc_imp24:
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
             in_true_peak = False
 
     return integrated_lufs, true_peak_dbtp
@@ -261,8 +261,8 @@ class CineticTeaserAssembler:
         # Clean up temp
         try:
             shutil.rmtree(str(temp_dir))
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
         # 4. Run Automated QC Gate
         report = self.run_qc(scenes, master_audio, color_profile)

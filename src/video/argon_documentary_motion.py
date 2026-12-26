@@ -315,12 +315,16 @@ class ArgonMotionEngine:
                     "yuv420p",
                     str(target_mp4),
                 ]
-                subprocess.run(
+                res = subprocess.run(
                     ffmpeg_cmd,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     check=False,
                 )
+                if res.returncode != 0:
+                    raise RuntimeError(
+                        f"Argon preview render failed (ffmpeg exit {res.returncode}): {target_mp4}"
+                    )
                 return ArgonRenderResult(
                     video_path=target_mp4,
                     html_path=target_html,

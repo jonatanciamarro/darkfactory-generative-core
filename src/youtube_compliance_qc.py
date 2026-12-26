@@ -283,8 +283,8 @@ class YouTubeComplianceQC:
                         )
                     )
                     return False, issues
-        except ImportError:
-            pass
+        except ImportError as _exc_imp24:
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
         return True, issues
 
@@ -327,8 +327,8 @@ class YouTubeComplianceQC:
                                 )
                             )
                         break
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         except Exception as e:  # noqa: BLE001
             logger.debug(f"Could not probe ebur128 loudness: {e}")
 

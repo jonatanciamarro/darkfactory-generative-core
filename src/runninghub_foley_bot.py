@@ -183,8 +183,8 @@ class RunningHubFoleyBot:
                 scenes = data.get("scenes", [])
                 if scenes:
                     return scenes[0].get("mmaudio_prompt", DEFAULT_FOLEY_PROMPT)
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
         return DEFAULT_FOLEY_PROMPT
 
     def _run_playwright_runninghub(
@@ -268,8 +268,8 @@ class RunningHubFoleyBot:
                                 logger.info(
                                     f"🎧 [Rede] Foley capturado: {len(body)} bytes ({res.url[:70]})"
                                 )
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                    except Exception as _exc_imp24:  # noqa: BLE001
+                        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
                 page.on("response", on_foley_response)
                 text_input = page.query_selector(

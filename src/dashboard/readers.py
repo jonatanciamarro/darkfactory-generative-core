@@ -92,8 +92,8 @@ def get_auth_status() -> schemas.AuthStatusResponse:
                 and "google" in c.get("domain", "")
                 for c in cookies
             )
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     elif (flow_dir / "Default").exists():
         flow_ok = True
 
@@ -111,8 +111,8 @@ def get_auth_status() -> schemas.AuthStatusResponse:
                 or "token" in c.get("name", "").lower()
                 for c in cookies
             )
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     elif (rh_dir / "Default").exists():
         rh_ok = True
 
@@ -148,8 +148,8 @@ def get_auth_status() -> schemas.AuthStatusResponse:
                             if "auth" in key or "token" in key or "user" in key:
                                 fm_ok = True
                                 break
-        except Exception:  # noqa: BLE001, S110
-            pass
+        except Exception as _exc_imp24:  # noqa: BLE001
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     elif (fm_dir / "Default").exists():
         fm_ok = True
 
@@ -475,8 +475,8 @@ def get_approval_queue() -> list[dict[str, Any]]:
             try:
                 dispute_kit_text = dfile.read_text(encoding="utf-8")
                 break
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
         # Look for Subtitles (.srt)
         subtitles: list[dict[str, str]] = []
@@ -633,8 +633,8 @@ def is_safe_asset_path(path: Path) -> bool:
             try:
                 resolved.relative_to(p)
                 return False
-            except ValueError:
-                pass
+            except ValueError as _exc_imp24:
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
 
         return True
     except Exception as exc:  # noqa: BLE001
