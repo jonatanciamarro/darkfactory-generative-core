@@ -50,6 +50,7 @@ class TestSeedVR25Upscaler:
         assert res.mode == "dry_run"
 
         out_img = cv2.imread(str(res.output_path))
+        assert out_img is not None
         assert out_img.shape == (2160, 3840, 3)
 
     def test_upscale_local_high_fidelity(self, tmp_path: Path):
@@ -74,6 +75,7 @@ class TestSeedVR25Upscaler:
         assert res.target_size == (1920, 1080)
 
         out_img = cv2.imread(str(res.output_path))
+        assert out_img is not None
         assert out_img.shape == (1080, 1920, 3)
 
     def test_upscale_missing_file_fails_gracefully(self, tmp_path: Path):
@@ -106,6 +108,7 @@ class TestSeedVR25Upscaler:
         assert res.target_size == (1920, 1080)
 
         out_img = cv2.imread(str(res.output_path))
+        assert out_img is not None
         assert out_img.shape == (1080, 1920, 3)
 
         # Inspect circle geometry in the upscaled image: vertical vs horizontal diameter must match
@@ -289,3 +292,142 @@ class TestTacticalGraphicsCompositeEdgeCases:
         )
         assert ok is False
         assert not out_vid.exists()
+
+
+class TestProcessAllScenesCharacterization:
+    """IMP-0025 slice 2: locks process_all_scenes behavior before decomposition."""
+
+    def _script(self, tmp_path: Path, scenes: list[dict]) -> Path:
+        script = tmp_path / "script.json"
+        script.write_text(
+            json.dumps({"title": "T", "scenes": scenes}), encoding="utf-8"
+        )
+        return script
+
+    def test_dry_run_exact_counters_per_style(self, tmp_path: Path):
+        scenes = [
+            {"scene_id": 1, "visual_style_type": "TACTICAL_MAP_MOTION", "estimated_duration_sec": 4.0},
+            {"scene_id": 2, "visual_style_type": "custom_blueprint_style", "estimated_duration_sec": 4.0},
+            {"scene_id": 3, "visual_style_type": "my_archival_cut", "estimated_duration_sec": 4.0, "overlay_recipe": {"template": "tactical_hud"}},
+            {"scene_id": 4, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+        ]
+        pipeline = MotionAssetPipeline(
+            output_dir=tmp_path / "out",
+            broll_dir=tmp_path / "broll",
+            dry_run=True,
+            force=True,
+        )
+
+        results = pipeline.process_all_scenes(self._script(tmp_path, scenes))
+
+        assert results["scenes_processed"] == 4
+        assert results["maps_rendered"] == 1
+        assert results["hyperframes_rendered"] == 1
+        assert results["photos_4k_upscaled"] == 1
+        assert results["overlays_rendered"] == 1
+        assert results["cinetic_rendered"] == 4
+        assert results["argon_rendered"] == 4
+
+    def test_real_mode_map_and_overlay_count_and_copy_to_broll(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        map_file = tmp_path / "map_src.mp4"
+        map_file.write_bytes(b"map-bytes")
+        overlay_file = tmp_path / "overlay.png"
+        overlay_file.write_bytes(b"overlay-bytes")
+        monkeypatch.setattr(
+            MotionAssetPipeline,
+            "generate_tactical_map_for_scene",
+            lambda self, scene, duration_sec=4.5, on_frame=None: map_file,
+        )
+        monkeypatch.setattr(
+            MotionAssetPipeline,
+            "generate_tactical_overlay_stamp_for_scene",
+            lambda self, scene: overlay_file,
+        )
+        pipeline = MotionAssetPipeline(
+            output_dir=tmp_path / "out",
+            broll_dir=tmp_path / "broll",
+            dry_run=False,
+            force=False,
+            enable_cinetic=False,
+            enable_argon=False,
+        )
+        scenes = [
+            {
+                "scene_id": 1,
+                "visual_style_type": "TACTICAL_MAP_MOTION",
+                "estimated_duration_sec": 4.0,
+                "overlay_recipe": {"template": "tactical_hud"},
+            }
+        ]
+
+        results = pipeline.process_all_scenes(self._script(tmp_path, scenes))
+
+        assert results["maps_rendered"] == 1
+        assert results["overlays_rendered"] == 1
+        copied = tmp_path / "broll" / "scene_1.mp4"
+        assert copied.read_bytes() == b"map-bytes"
+
+    def test_netflix_engine_failure_does_not_abort_cycle(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        class BoomEngine:
+            def __init__(self, **kwargs) -> None:
+                pass
+
+            def render_scene_clip(self, dto, on_frame=None):
+                raise RuntimeError("boom")
+
+        monkeypatch.setattr(
+            "src.video.netflix_investigative_motion.NetflixInvestigativeMotionEngine",
+            BoomEngine,
+        )
+        pipeline = MotionAssetPipeline(
+            output_dir=tmp_path / "out",
+            broll_dir=tmp_path / "broll",
+            dry_run=False,
+            force=True,
+            enable_cinetic=True,
+            enable_argon=False,
+        )
+        scenes = [
+            {"scene_id": 1, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+            {"scene_id": 2, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+        ]
+
+        results = pipeline.process_all_scenes(self._script(tmp_path, scenes))
+
+        assert results["scenes_processed"] == 2
+        assert results["cinetic_rendered"] == 0
+
+    def test_argon_engine_failure_does_not_abort_cycle(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        class BoomArgonEngine:
+            def __init__(self, **kwargs) -> None:
+                pass
+
+            def render_scene_video(self, cfg, output_path=None, preview_only=False, on_frame=None):
+                raise RuntimeError("boom")
+
+        monkeypatch.setattr(
+            "src.video.argon_documentary_motion.ArgonMotionEngine", BoomArgonEngine
+        )
+        pipeline = MotionAssetPipeline(
+            output_dir=tmp_path / "out",
+            broll_dir=tmp_path / "broll",
+            dry_run=False,
+            force=True,
+            enable_cinetic=False,
+            enable_argon=True,
+        )
+        scenes = [
+            {"scene_id": 1, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+            {"scene_id": 2, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+        ]
+
+        results = pipeline.process_all_scenes(self._script(tmp_path, scenes))
+
+        assert results["scenes_processed"] == 2
+        assert results["argon_rendered"] == 0
