@@ -321,6 +321,28 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
+@dataclass(frozen=True, slots=True)
+class _PlateDrawContext:
+    frame: np.ndarray
+    width: int
+    height: int
+    progress: float
+    accent_bgr: tuple[int, int, int]
+    seed: int
+
+
+@dataclass(frozen=True, slots=True)
+class _TypographyStampContext:
+    frame: np.ndarray
+    template: str
+    title: str
+    subtitle: str
+    width: int
+    height: int
+    progress: float
+    accent_rgb: tuple[int, int, int]
+
+
 class HyperFramesMotionEngine:
     """Deterministic motion overlay & isometric diagram generator."""
 
@@ -900,6 +922,10 @@ class HyperFramesMotionEngine:
         frame = np.full((height, width, 3), bg_bgr, dtype=np.uint8)
         self._draw_blueprint_grid(frame, width, height, progress, template)
 
+        plate_ctx = _PlateDrawContext(
+            frame=frame, width=width, height=height,
+            progress=eased, accent_bgr=accent_bgr, seed=resolved_seed,
+        )
         if template == "anatomy_mechanical":
             self._draw_isometric_assembly(frame, width, height, eased, data.get("components"))
         elif template == "tactical_hud":
@@ -909,37 +935,26 @@ class HyperFramesMotionEngine:
         elif template == "lower_third":
             self._draw_lower_third_plate(frame, width, height, eased, accent_bgr)
         elif template == "blueprint_notebook":
-            self._draw_blueprint_notebook_plate(frame, width, height, eased, accent_bgr, resolved_seed)
+            self._draw_blueprint_notebook_plate(plate_ctx)
         elif template == "risograph_declassified":
-            self._draw_risograph_declassified_plate(frame, width, height, eased, accent_bgr, resolved_seed)
+            self._draw_risograph_declassified_plate(plate_ctx)
         elif template == "cut_paper_editorial":
-            self._draw_cut_paper_editorial_plate(frame, width, height, eased, accent_bgr, resolved_seed)
+            self._draw_cut_paper_editorial_plate(plate_ctx)
         elif template in ("vertical_dossier_short", "vertical_kinetic_quote"):
-            self._draw_vertical_dossier_plate(frame, width, height, eased, accent_bgr, resolved_seed)
+            self._draw_vertical_dossier_plate(plate_ctx)
         else:
             self._draw_tactical_hud_graphics(frame, width, height, eased, accent_bgr)
 
-        return self._stamp_crisp_typography(
-            frame=frame,
-            template=template,
-            title=title,
-            subtitle=subtitle,
-            width=width,
-            height=height,
-            progress=progress,
-            accent_rgb=accent_rgb,
-        )
+        return self._stamp_crisp_typography(_TypographyStampContext(
+            frame=frame, template=template, title=title, subtitle=subtitle,
+            width=width, height=height, progress=progress, accent_rgb=accent_rgb,
+        ))
 
     @staticmethod
-    def _draw_blueprint_notebook_plate(
-        frame: np.ndarray,
-        width: int,
-        height: int,
-        progress: float,
-        accent_bgr: tuple[int, int, int],
-        seed: int,
-    ) -> None:
+    def _draw_blueprint_notebook_plate(ctx: _PlateDrawContext) -> None:
         """Render deterministic drafting CAD calibration vectors & callout brackets (Zero-Blob)."""
+        frame, width, height, progress, accent_bgr, seed = (
+            ctx.frame, ctx.width, ctx.height, ctx.progress, ctx.accent_bgr, ctx.seed)
         rng = random.Random(seed)
         border_x = int(width * 0.06)
         border_y = int(height * 0.08)
@@ -965,15 +980,10 @@ class HyperFramesMotionEngine:
             cv2.line(frame, (px - r - 4, py), (px + r + 4, py), accent_bgr, 1)
 
     @staticmethod
-    def _draw_risograph_declassified_plate(
-        frame: np.ndarray,
-        width: int,
-        height: int,
-        progress: float,
-        accent_bgr: tuple[int, int, int],
-        seed: int,
-    ) -> None:
+    def _draw_risograph_declassified_plate(ctx: _PlateDrawContext) -> None:
         """Render procedural dual-ink risograph halftone dots & misregistered paper frame."""
+        frame, width, height, progress, accent_bgr, seed = (
+            ctx.frame, ctx.width, ctx.height, ctx.progress, ctx.accent_bgr, ctx.seed)
         rng = random.Random(seed ^ 0xA5A5)
         bone_bgr = (224, 234, 244)
         shift_x = int(4 * math.sin(progress * math.pi))
@@ -992,15 +1002,10 @@ class HyperFramesMotionEngine:
                     cv2.circle(frame, (gx, gy), dot_r, accent_bgr, -1)
 
     @staticmethod
-    def _draw_cut_paper_editorial_plate(
-        frame: np.ndarray,
-        width: int,
-        height: int,
-        progress: float,
-        accent_bgr: tuple[int, int, int],
-        seed: int,
-    ) -> None:
+    def _draw_cut_paper_editorial_plate(ctx: _PlateDrawContext) -> None:
         """Render layered stepped architectural planes with cast depth shadows (Zero-Blob)."""
+        frame, width, height, progress, accent_bgr, seed = (
+            ctx.frame, ctx.width, ctx.height, ctx.progress, ctx.accent_bgr, ctx.seed)
         rng = random.Random(seed ^ 0x5A5A)
         layers = [
             ((30, 41, 59), 0.14),
@@ -1139,15 +1144,10 @@ class HyperFramesMotionEngine:
             cv2.rectangle(frame, (x1, y1), (x1 + max(6, width // 120), y2), accent_bgr, -1)
 
     @staticmethod
-    def _draw_vertical_dossier_plate(
-        frame: np.ndarray,
-        width: int,
-        height: int,
-        progress: float,
-        accent_bgr: tuple[int, int, int],
-        seed: int,
-    ) -> None:
+    def _draw_vertical_dossier_plate(ctx: _PlateDrawContext) -> None:
         """Render vertical 9:16 dossier card preserving mobile bottom/right UI safe-zones."""
+        frame, width, height, progress, accent_bgr, seed = (
+            ctx.frame, ctx.width, ctx.height, ctx.progress, ctx.accent_bgr, ctx.seed)
         rng = random.Random(seed ^ 0x1983)
         pad_x = int(width * 0.08)
         pad_y_top = int(height * 0.24)
@@ -1167,16 +1167,9 @@ class HyperFramesMotionEngine:
             cv2.rectangle(frame, (bx, center_y - amp), (bx + max(4, step_x - 4), center_y + amp), accent_bgr, -1)
 
     @staticmethod
-    def _stamp_crisp_typography(
-        frame: np.ndarray,
-        template: str,
-        title: str,
-        subtitle: str,
-        width: int,
-        height: int,
-        progress: float,
-        accent_rgb: tuple[int, int, int],
-    ) -> np.ndarray:
+    def _stamp_crisp_typography(ctx: _TypographyStampContext) -> np.ndarray:
+        frame, template, title, subtitle = ctx.frame, ctx.template, ctx.title, ctx.subtitle
+        width, height, progress, accent_rgb = ctx.width, ctx.height, ctx.progress, ctx.accent_rgb
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         img = Image.fromarray(rgb)
         draw = ImageDraw.Draw(img)
