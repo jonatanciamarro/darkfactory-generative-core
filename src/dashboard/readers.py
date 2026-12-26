@@ -676,6 +676,111 @@ def is_safe_asset_path(path: Path) -> bool:
         return False
 
 
+def _delete_path_entry(p: Path, deleted_files: list[str]) -> None:
+    try:
+        if p.is_file() or p.is_symlink():
+            p.unlink()
+            deleted_files.append(str(p))
+        elif p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+            deleted_files.append(str(p))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"Failed to delete {p}: {exc}")
+
+
+def _remove_episode_path(p: Path, seen: set[Path], deleted_files: list[str]) -> None:
+    if p in seen or not p.exists():
+        return
+    seen.add(p)
+    if not is_safe_asset_path(p):
+        logger.warning(f"Path not safe for deletion: {p}")
+        return
+    _delete_path_entry(p, deleted_files)
+
+
+def _sweep_episode_dirs(
+    dirs: list[Path], patterns: list[str], seen: set[Path], deleted_files: list[str]
+) -> None:
+    for directory in dirs:
+        if directory.exists():
+            for pattern in patterns:
+                for p in list(directory.glob(pattern)):
+                    _remove_episode_path(p, seen, deleted_files)
+
+
+def _episode_sweep_plan(video_id: str) -> list[tuple[list[Path], list[str]]]:
+    """Directory groups and glob patterns swept per episode id, in deletion order."""
+    return [
+        # Master video in OUTPUT_DIR and FINAL_VIDEOS_DIR
+        (
+            [OUTPUT_DIR, FINAL_VIDEOS_DIR, DATA_DIR / "output", DATA_DIR / "final" / "videos"],
+            [f"*{video_id}*"],
+        ),
+        # Subtitles
+        ([SUBTITLES_DIR, DATA_DIR / "subtitles"], [f"*{video_id}*.srt", f"*{video_id}*"]),
+        # SEO packages
+        (
+            [
+                ALGORITHM_PACKAGES_DIR,
+                PROCESSED_DIR / "algorithm_packages",
+                DATA_DIR / "processed" / "algorithm_packages",
+            ],
+            [f"*{video_id}*.json", f"*{video_id}*"],
+        ),
+        # Dispute kits
+        (
+            [
+                DISPUTE_KITS_DIR,
+                PROCESSED_DIR / "dispute_kits",
+                DATA_DIR / "processed" / "dispute_kits",
+            ],
+            [f"*{video_id}*.txt", f"*{video_id}*"],
+        ),
+        # Associated brolls
+        ([BROLL_DIR, DATA_DIR / "broll"], [f"*{video_id}*"]),
+        # Stems & quarantine
+        (
+            [
+                AUDIO_DIR,
+                FINAL_AUDIO_DIR,
+                AUDIO_MASTERED_DIR,
+                DATA_DIR / "audio",
+                DATA_DIR / "final" / "audio",
+                QUARANTINE_DIR,
+                DATA_DIR / "quarantine",
+            ],
+            [f"*{video_id}*"],
+        ),
+    ]
+
+
+def _is_episode_match(item: Any, video_id: str) -> bool:
+    if isinstance(item, str):
+        return item == video_id
+    if isinstance(item, dict):
+        return item.get("video_id") == video_id or item.get("id") == video_id
+    return False
+
+
+def _without_episode(items: list[Any], video_id: str) -> list[Any]:
+    return [it for it in items if not _is_episode_match(it, video_id)]
+
+
+def _clean_daemon_state_for_episode(video_id: str) -> None:
+    """Drops the episode from both daemon queues and persists the state."""
+    try:
+        daemon_state = read_daemon_state()
+        daemon_state.pending_approval_queue = _without_episode(
+            daemon_state.pending_approval_queue, video_id
+        )
+        daemon_state.completed_episodes = _without_episode(
+            daemon_state.completed_episodes, video_id
+        )
+        save_daemon_state(daemon_state)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"Error updating daemon state during episode deletion: {exc}")
+
+
 def delete_episode_data(video_id: str) -> schemas.DeleteEpisodeResult:
     """Safely deletes master video, subtitles, SEO packages, dispute kits, brolls, and cleans daemon state."""
     video_id = (video_id or "").strip()
@@ -689,115 +794,10 @@ def delete_episode_data(video_id: str) -> schemas.DeleteEpisodeResult:
 
     deleted_files: list[str] = []
     seen: set[Path] = set()
+    for dirs, patterns in _episode_sweep_plan(video_id):
+        _sweep_episode_dirs(dirs, patterns, seen, deleted_files)
 
-    def _remove(p: Path) -> None:
-        if p in seen or not p.exists():
-            return
-        seen.add(p)
-        if not is_safe_asset_path(p):
-            logger.warning(f"Path not safe for deletion: {p}")
-            return
-        try:
-            if p.is_file() or p.is_symlink():
-                p.unlink()
-                deleted_files.append(str(p))
-            elif p.is_dir():
-                shutil.rmtree(p, ignore_errors=True)
-                deleted_files.append(str(p))
-        except Exception as exc:  # noqa: BLE001
-            logger.warning(f"Failed to delete {p}: {exc}")
-
-    # Master video in OUTPUT_DIR and FINAL_VIDEOS_DIR
-    video_dirs = [
-        OUTPUT_DIR,
-        FINAL_VIDEOS_DIR,
-        DATA_DIR / "output",
-        DATA_DIR / "final" / "videos",
-    ]
-    for vdir in video_dirs:
-        if vdir.exists():
-            for p in list(vdir.glob(f"*{video_id}*")):
-                _remove(p)
-
-    # Subtitles: SUBTITLES_DIR / f'*{video_id}*.srt'
-    sub_dirs = [SUBTITLES_DIR, DATA_DIR / "subtitles"]
-    for sdir in sub_dirs:
-        if sdir.exists():
-            for p in list(sdir.glob(f"*{video_id}*.srt")):
-                _remove(p)
-            for p in list(sdir.glob(f"*{video_id}*")):
-                _remove(p)
-
-    # SEO packages: ALGORITHM_PACKAGES_DIR / f'*{video_id}*.json'
-    seo_dirs = [
-        ALGORITHM_PACKAGES_DIR,
-        PROCESSED_DIR / "algorithm_packages",
-        DATA_DIR / "processed" / "algorithm_packages",
-    ]
-    for pdir in seo_dirs:
-        if pdir.exists():
-            for p in list(pdir.glob(f"*{video_id}*.json")):
-                _remove(p)
-            for p in list(pdir.glob(f"*{video_id}*")):
-                _remove(p)
-
-    # Dispute kits: DISPUTE_KITS_DIR / f'*{video_id}*.txt'
-    dk_dirs = [
-        DISPUTE_KITS_DIR,
-        PROCESSED_DIR / "dispute_kits",
-        DATA_DIR / "processed" / "dispute_kits",
-    ]
-    for ddir in dk_dirs:
-        if ddir.exists():
-            for p in list(ddir.glob(f"*{video_id}*.txt")):
-                _remove(p)
-            for p in list(ddir.glob(f"*{video_id}*")):
-                _remove(p)
-
-    # Associated brolls
-    broll_dirs = [BROLL_DIR, DATA_DIR / "broll"]
-    for bdir in broll_dirs:
-        if bdir.exists():
-            for p in list(bdir.glob(f"*{video_id}*")):
-                _remove(p)
-
-    # Stems & quarantine
-    extra_dirs = [
-        AUDIO_DIR,
-        FINAL_AUDIO_DIR,
-        AUDIO_MASTERED_DIR,
-        DATA_DIR / "audio",
-        DATA_DIR / "final" / "audio",
-        QUARANTINE_DIR,
-        DATA_DIR / "quarantine",
-    ]
-    for edir in extra_dirs:
-        if edir.exists():
-            for p in list(edir.glob(f"*{video_id}*")):
-                _remove(p)
-
-    # Remove video_id from pending_approval_queue and completed_episodes in darkfactory_daemon_state.json
-    try:
-        daemon_state = read_daemon_state()
-
-        def _is_match(item: Any) -> bool:
-            if isinstance(item, str):
-                return item == video_id
-            if isinstance(item, dict):
-                return item.get("video_id") == video_id or item.get("id") == video_id
-            return False
-
-        daemon_state.pending_approval_queue = [
-            it for it in daemon_state.pending_approval_queue if not _is_match(it)
-        ]
-
-        daemon_state.completed_episodes = [
-            it for it in daemon_state.completed_episodes if not _is_match(it)
-        ]
-
-        save_daemon_state(daemon_state)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(f"Error updating daemon state during episode deletion: {exc}")
+    _clean_daemon_state_for_episode(video_id)
 
     return schemas.DeleteEpisodeResult(
         status=schemas.AssetOperationStatus.SUCCESS,
