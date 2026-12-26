@@ -476,3 +476,39 @@ class TestUploadVideoCharacterization:
 
         assert record["video_id"] == "vid7"
         assert not mock_service.thumbnails().set.called
+
+    def test_upload_options_object_dry_run(self, tmp_path):
+        pub = self._pub(tmp_path)
+        video = self._video(tmp_path)
+
+        record = pub.upload_video(
+            video_path=video, title="T", description="D",
+            options=yp._UploadOptions(
+                privacy_status="private", dry_run=True, skip_qc=True, auto_boost=False,
+                pinned_comment_text="opts pinned",
+            ),
+        )
+
+        assert record["is_dry_run"] is True
+        assert record["privacy_status"] == "private"
+        assert record["compliance_status"] == "SKIPPED"
+        assert record["pinned_comment_preview"] == "opts pinned"
+
+    def test_upload_unknown_legacy_kwarg_raises_type_error(self, tmp_path):
+        pub = self._pub(tmp_path)
+        video = self._video(tmp_path)
+
+        with pytest.raises(TypeError, match="unexpected keyword"):
+            pub.upload_video(
+                video_path=video, title="T", description="D", bogus_option=True,
+            )
+
+    def test_upload_options_and_legacy_kwargs_conflict_raises(self, tmp_path):
+        pub = self._pub(tmp_path)
+        video = self._video(tmp_path)
+
+        with pytest.raises(TypeError, match="either options"):
+            pub.upload_video(
+                video_path=video, title="T", description="D",
+                options=yp._UploadOptions(dry_run=True), dry_run=True,
+            )
