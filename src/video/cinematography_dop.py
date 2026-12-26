@@ -206,7 +206,7 @@ class KeyframeCompositionAudit:
 class CinematographyEngine:
     """Motor de Direção de Fotografia e Auditoria de Composição."""
 
-    def __init__(self, default_camera: str = "Arri Alexa 65 Large Format Cinema Camera"):
+    def __init__(self, default_camera: str = "Arri Alexa 65 Large Format Cinema Camera") -> None:
         self.default_camera = default_camera
 
     def build_shot_plan(
@@ -339,8 +339,8 @@ class CinematographyEngine:
         contrast_ratio = round((p95 + 1.0) / max(1.0, p05 + 1.0), 2)
 
         # 3. Equilíbrio Horizontal de Massa Visual (Centro de Gravidade Luma)
-        left_luma = np.mean(gray[:, : w // 2])
-        right_luma = np.mean(gray[:, w // 2 :])
+        left_luma = float(np.mean(gray[:, : w // 2]))
+        right_luma = float(np.mean(gray[:, w // 2 :]))
         diff_luma = (right_luma - left_luma) / max(1.0, (right_luma + left_luma))
         balance_horizontal = round(float(diff_luma), 3)
 

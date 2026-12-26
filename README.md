@@ -398,7 +398,6 @@ darkfactory/
 │   ├── generate_sound_design.py        # Fase 2: SFX procedural (Braam, Shepard Tone, Teletipos)
 │   ├── google_flow_bot.py              # Fase 3: Playwright Stealth RPA para Veo 3.1 & Omni Flash 1.2
 │   ├── audio_mixer_master.py           # Fase 4: Mixer 4-stems + sidechain ducking EBU R128 (-14 LUFS)
-│   ├── generate_cinematic_lut.py       # Fase 4: Gerador de 3D LUT cold_war_documentary.cube (Kodak 2383)
 │   ├── render_pilot_video.py           # Fase 4: Render final FFmpeg 2.39:1 + grain 35mm + legendas .srt
 │   ├── shorts_generator.py             # Tráfego: Gerador 9:16 vertical + Shorts-to-Long Funnel
 │   ├── youtube_compliance_qc.py        # Fase 5: Gate EDSA, remediação Yellow Dollar & Pre-Rater
@@ -407,7 +406,7 @@ darkfactory/
 │   ├── daemon_darkfactory.py           # Supervisor autônomo 24/7 com heartbeat atômico
 │   ├── executable_resolver.py          # IMP-0020: resolução PATH-independente de node/ffmpeg/ffprobe/gh
 │   └── dashboard/                      # FastAPI + SPA iOS 27 Liquid Glass (:8502)
-└── tests/                              # 70 suítes automatizadas (562 testes coletados)
+└── tests/                              # 71 suítes automatizadas (582 testes coletados)
 ```
 
 ### 5. Guia Rápido de Comandos CLI
@@ -427,7 +426,7 @@ darkfactory/
 | `python run_pilot_pipeline.py --dry-run` | Dry-run da esteira completa sem disparar APIs/browser (`--step all-local` usa o TTS local). |
 | `venv\Scripts\corporate-engineer sysinit` | Wake-up corp-pipeline: reconcilia `state.md`/Git, doctor, ONNX NLI e handshake MCP. |
 | `venv\Scripts\corporate-engineer doctor` | Auditoria de ambiente (venv, ONNX runtime/artefatos, MCP wrapper, hooks) — meta: 5/5 PASS. |
-| `pytest -m "not slow"` | Suíte completa (mesmo recorte do CI). Última execução local: **557 passed, 4 skipped, 1 flaky pré-existente** (`test_chaos_baseline_cancellation`, também flaky na `main` limpa — ver Governança). |
+| `pytest -m "not slow"` | Suíte completa (mesmo recorte do CI). Última execução local: **579 passed, 3 skipped, 0 falhas** (2026-12-25, IMP-0022 — CHAOS-001 corrigido; ver Governança). |
 
 ### 6. Governança Corporativa, CI/CD & Corporate Engineer (MCP)
 
@@ -436,7 +435,7 @@ O desenvolvimento segue o **Corp-Pipeline de 5 fases** (Gate 1 de contratos → 
 - **CI (GitHub Actions, ADR-023):** push na `main` e PRs rodam `pytest -m "not slow"`, secret scan e o ratchet ruff/mypy sobre os arquivos do diff (baseline full-repo apenas advisory). Veredito mais recente na `main`: ✅ verde.
 - **MCP `corporate-engineer` no OpenCode (IMP-0019):** o servidor é lançado por [`.opencode/opencode.json`](.opencode/opencode.json) via Python do `venv` + `launch_mcp.py` (caminho relativo ao workspace) — **sem depender de Node nem de PATH**. `venv\Scripts\corporate-engineer sysinit` confirma `27/27` tools.
 - **Ambiente Windows:** crie uma junction `.venv → venv` (`mklink /J .venv venv`, gitignored) para o doctor reconhecer o virtualenv; artefatos ONNX do System-One (`models/model_int8.onnx` + `models/tokenizer.json`, gitignored) vêm do repo irmão `corporate-engineer/models/`. Com ambos, `doctor` fica **5/5 PASS**.
-- **Flaky conhecida:** `test_chaos_baseline_cancellation` (ResourceWarning de subprocesso em `test_ai_engine_suite.py`) falha de forma intermitente também na `main` limpa — pré-existente, alheia ao IMP-0020; rerodar o teste isolado costuma passar.
+- **Flaky resolvida (IMP-0022):** `test_chaos_baseline_cancellation` passava isolado e falhava na suíte porque o `gc.collect()` dentro da captura de warnings atribuía `ResourceWarning` de testes anteriores ao próprio run; corrigido com coleta de lixo prévia à captura nos 3 testes CHAOS-001.
 
 ---
 

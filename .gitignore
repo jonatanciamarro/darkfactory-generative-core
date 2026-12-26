@@ -92,3 +92,10 @@ data/pipeline_state/
 *.pth
 *.ckpt
 *.safetensors
+
+# Generated pipeline artifacts (IMP-0023: keep the working tree clean;
+# tracked files are unaffected by these patterns)
+data/raw/
+data/subtitles/
+data/processed/algorithm_packages/
+data/processed/narrator_locks.json

@@ -46,6 +46,17 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0018` | Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real) | `INTEGRATION` | Média (M) | `IMPLEMENTED` (config OpenRouter; 2/2 AGENT_EXECUTED) | `2026-12-21` |
 | `IMP-0019` | Launcher MCP portátil sem Node (venv Python relativo ao workspace) | `PORTABILITY` | Baixa (S) | `IMPLEMENTED` (PR #41 antecedente: caminho absoluto do Node) | `2026-12-23` |
 | `IMP-0020` | Resolvedor central de executáveis (PATH-independente) + probe via `ffmpeg -i` | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-23` |
+| `IMP-0021` | Estimativa pré-render + barra de progresso honesta no Step 3.5 (`render_progress.py`) | `CAPABILITY` | Média (M) | `IMPLEMENTED` (registro retroativo; ver `state.md` 2026-12-24) | `2026-12-24` |
+| `IMP-0022` | Gates locais verdes: mypy `cinematography_dop` + golden float-tie + CHAOS-001 flaky | `QUALITY` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
+| `IMP-0023` | Higiene de working tree: `.gitignore` de artefatos `data/` + sync `state.md`/`README.md` | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
+| `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` ×15 + `subprocess.run` ×65) | `RELIABILITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 
 ---
 
@@ -231,3 +242,74 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Componentes Afetados**: `src/executable_resolver.py` (novo), `src/video/ffmpeg_processor.py`, `src/video/hyperframes_engine.py`, `src/video/pacing_analyzer.py`, `src/video/voice_engine.py`, `src/video/cinetic_teaser_assembler.py`, `tests/test_executable_resolver.py`.
 - **Complexidade**: Média (M).
 - **Critérios de Aceite**: RED→GREEN nos testes do resolvedor e do fallback de probe; arquivos sprint7/sprint8/svg verdes localmente; ruff/mypy limpos nos alterados.
+
+---
+
+### 🔹 IMP-0021: Estimativa pré-render + progresso honesto no Step 3.5
+- **Categoria**: `CAPABILITY` | **Status**: `IMPLEMENTED` (registro retroativo em 2026-12-25; implementação entregue em 2026-12-24, ver `state.md`)
+- **Problema**: render de motion sem estimativa prévia nem progresso confiável (ETA fictício).
+- **Solução entregue**: `src/video/render_progress.py` (work-units frames×pixels×custo-engine, faixa CALIBRATED/UNCALIBRATED, tracker monotônico ≤95% do job, snapshot atômico) + `MotionAssetPipeline.build_render_plan` com flag `--no-progress`; 19 testes TDD.
+- **Componentes Afetados**: `src/video/render_progress.py`, `src/generate_motion_assets.py`, engines de motion.
+- **Critérios de Aceite**: cumpridos na entrega (suíte 579 passed na época; revalidado pelo IMP-0022).
+
+### 🔹 IMP-0022: Gates locais verdes (mypy + golden tie + CHAOS-001 flaky)
+- **Categoria**: `QUALITY` | **Status**: `IMPLEMENTED` (2026-12-25; suíte 579 passed / 3 skipped) | **Branch**: `fix/IMP-0022-0023-health-gates`
+- **Problema**: baseline “zero” do `state.md` não se sustentava localmente — (1) `mypy src` com 2 erros em `cinematography_dop.py:344` (overload de `np.floating` em `max()` sobre resultado de `np.mean` sem cast); (2) golden de `story_validator` com igualdade exata sobre tie floats (`round(3.775,2)` → 3.77/3.78 conforme plataforma); (3) `test_chaos_baseline_cancellation` (CHAOS-001) intermitente: passa isolado, falha na suíte porque `gc.collect()` dentro do `catch_warnings` atribui `ResourceWarning` de testes anteriores ao run atual.
+- **Solução**: cast `float()` nos meios de luminância; tolerância ±0.01 apenas no campo `avg_stimulus_interval_sec` do golden; `gc.collect()` **antes** de capturar warnings nos 3 testes CHAOS-001 do mesmo padrão.
+- **Benefícios Esperados**: suíte rápida e mypy full-repo verdes localmente de forma determinística.
+- **Componentes Afetados**: `src/video/cinematography_dop.py`, `tests/test_story_validator.py`, `tests/test_ai_engine_suite.py`, `tests/test_voice_router_contracts.py`, `tests/test_knowledge_distiller_contracts.py`.
+- **Critérios de Aceite**: `mypy src` = 0 erros; pytest `-m "not slow"` = 0 falhas (incl. os 2 testes nomeados).
+
+### 🔹 IMP-0023: `.gitignore` de artefatos + sync `state.md`/`README.md`
+- **Categoria**: `GOVERNANCE` | **Status**: `IMPLEMENTED` (2026-12-25; untracked de `data/` zerados no `git status`) | **Branch**: `fix/IMP-0022-0023-health-gates`
+- **Problema**: toda execução do pipeline sujava a tree (`data/raw/`, `data/subtitles/`, `data/processed/algorithm_packages/`, `narrator_locks.json` sem ignore); header do `state.md` defasado (branch/data) e contagens divergentes entre `state.md` (579), `README.md` (557/562) e realidade (581 coletados).
+- **Solução**: padrões novos no `.gitignore` (contrato pinado em `test_ci_workflow.py`) + sync de header, histórico e contagens em `state.md`/`README.md` com os números da execução de certificação.
+- **Critérios de Aceite**: `git status` sem os untracked acima; docs exibindo os mesmos números da suíte certificada.
+
+### 🔹 IMP-0024: Falhas silenciosas restantes
+- **Categoria**: `RELIABILITY` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: restam 15 blocos `except: pass` em `src/` (concentrados em `music_flow_bot.py`) e 65 chamadas `subprocess.run` sem auditoria atual de verificação de `returncode` (auditoria de 2026-11-16 tinha 133/62; HTTP sem timeout já foi zerado).
+- **Solução Proposta**: auditoria por arquivo com logs/`check` explícito nos caminhos críticos (FFmpeg/bots), mantendo stubs de import funcionais como estão.
+- **Critérios de Aceite**: zero `except: pass` em caminhos de produção; subprocessos críticos com retorno verificado; testes comportamentais por caminho alterado.
+
+### 🔹 IMP-0025: Complexidade & modularidade (EDD)
+- **Categoria**: `ARCHITECTURE` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: `corporate-engineer eval src` = 88.4/100 (B), mas os eixos Cyclomatic Complexity (77.8%) e Modularity & Hygiene (72.5%) estão em FAIL — 545 violações, 162+ de complexidade >8 (ex.: `test_flow_image` = 13) e 247+ de funções >50 linhas.
+- **Solução Proposta**: decomposição incremental por módulo mais crítico (mesmo padrão do IMP-0014), sempre com golden/characterization tests antes do refactor.
+- **Critérios de Aceite**: eixos ≥80% no EDD; nenhuma regressão comportamental.
+
+### 🔹 IMP-0026: Retornos `dict` nus restantes
+- **Categoria**: `QUALITY` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: IMP-0013/ADR-022 concluiu a triagem nos bridges, mas o EDD ainda aponta 54+ retornos `dict` nus em `src/` (ex.: `daemon_darkfactory.load_state`, `generate_pilot_audio.run_pipeline`, `kokoro_fallback`).
+- **Solução Proposta**: nova triagem arquivo a arquivo (domínio → DTO Pydantic frozen; protocolo/mapa → `dict` justificado), slices TDD por consumidor.
+- **Critérios de Aceite**: eixo Strong Typing do EDD sem violações fora exceções documentadas no ADR-022.
+
+### 🔹 IMP-0027: Módulos duplicados + export fantasma
+- **Categoria**: `ARCHITECTURE` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: persistem os pares `src/youtube_algorithm_booster.py` × `src/video/youtube_booster.py` (bridge) e `src/audio_mixer_master.py` × `src/video/audio_engine.py`; `src/video/__init__.py:23` ainda lista `"research_engine"` em `__all__` mesmo após o rename para `public_domain_research.py`.
+- **Solução Proposta**: consolidar lógica duplicada atrás de uma fachada única (padrão IMP-0013 slice 9) e remover o export fantasma.
+- **Critérios de Aceite**: um único motor por domínio; `__all__` consistente com os arquivos existentes.
+
+### 🔹 IMP-0028: Módulos test-only sem consumidor
+- **Categoria**: `ARCHITECTURE` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: `cinematography_dop.py`, `color_psychology.py`, `shot_cards.py` e `runninghub_foley_bot.py` não têm consumidor em `src/` (só testes/`__all__`) — tensão com a regra Zero-Zombie/`codebase-freshness-sentinel`.
+- **Solução Proposta**: decisão explícita por módulo: delegar do pipeline/remove testes órfãos ou arquivar módulo+testes juntos.
+- **Critérios de Aceite**: nenhuma capability sem caminho de produção nem teste órfão mascarando não-uso.
+
+### 🔹 IMP-0029: Reprodutibilidade do `requirements.txt`
+- **Categoria**: `PORTABILITY` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: `-e "../corporate engineer"` (junction local) quebra fresh clone fora desta máquina; o CI filtra a linha (`ci.yml:34`), mas devs novos não.
+- **Solução Proposta**: publicar/pinar `corporate-engineer` como dependência instalável (pacote/índice) ou mover o editable para `requirements-local.txt` documentado.
+- **Critérios de Aceite**: `pip install -r requirements.txt` verde em clone limpo sem o repo irmão.
+
+### 🔹 IMP-0030: Toolchain e probes de ambiente
+- **Categoria**: `PORTABILITY` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: (1) venv local é Python 3.11.9 (`venv/`) vs. alvo py312 do `pyproject.toml`/CI e probe `.venv` do doctor (junction documentada no `README.md:438` ausente); (2) `git`/`node` fora do PATH do shell do OpenCode (existem em `C:\Program Files\...`); (3) doctor procura artefatos ONNX em `models/` do workspace, mas eles vivem em `../corporate engineer/models/` (`model.onnx` 602 MB, `model_int8.onnx` 164 MB, `tokenizer.json`) — WARN permanente apesar dos artefatos existirem.
+- **Solução Proposta**: junction `.venv → venv` (ou migração py312), probe do doctor resolvendo o path do pacote instalado, e registro explícito do layout de artefatos.
+- **Critérios de Aceite**: `doctor` 5/5 PASS neste workspace; paridade local×CI de versão do Python.
+
+### 🔹 IMP-0031: Higiene documental e artefatos versionados
+- **Categoria**: `GOVERNANCE` | **Status**: `SAVED_NOT_APPROVED`
+- **Problema**: `docs/AUDIT_REPORT.md` (2026-11-16) superseded continua como documento corrente; JSONs regenerados a cada run estão trackeados e sujam todo diff (`stanislav_petrov.json`, `video_coverage_audit.json`, `sfx_manifest.json`); testes `test_sprint7–10_*` mantêm nomenclatura histórica.
+- **Solução Proposta**: arquivar/marcar o AUDIT_REPORT como histórico, decisão explícita de untrack dos JSONs gerados (com `.gitignore` correspondente) e rename dos testes de sprint para domínios.
+- **Critérios de Aceite**: `git status` limpo após execução completa do pipeline; nenhum doc superseded apresentado como atual.

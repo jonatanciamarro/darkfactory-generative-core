@@ -205,4 +205,9 @@ def test_episode_manifest_golden_characterization():
             "virality_tier": "high",
         },
     }
+    # avg_stimulus_interval_sec is round(mean, 2) over an exact tie (3.775):
+    # the last digit varies by platform/Python, so tolerate ±0.01 (IMP-0022).
+    actual_avg = report["first_minute_audit"].pop("avg_stimulus_interval_sec")
+    expected_avg = expected["first_minute_audit"].pop("avg_stimulus_interval_sec")
     assert report == expected
+    assert abs(actual_avg - expected_avg) <= 0.01

@@ -167,6 +167,9 @@ def test_distill_all_and_save_writes_valid_master_index(tmp_path: Path):
 
 
 def test_chaos_baseline_cancellation(tmp_path: Path):
+    # Flush garbage from earlier tests so their ResourceWarnings are not
+    # attributed to this run (IMP-0022, same CHAOS-001 pattern).
+    gc.collect()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", ResourceWarning)
         distiller = MasterKnowledgeDistiller(

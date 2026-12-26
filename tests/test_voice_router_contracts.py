@@ -186,6 +186,9 @@ def test_routed_narration_result_uses_dtos_and_keeps_defaults():
 
 
 def test_chaos_baseline_cancellation(tmp_path: Path):
+    # Flush garbage from earlier tests so their ResourceWarnings are not
+    # attributed to this run (IMP-0022, same CHAOS-001 pattern).
+    gc.collect()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", ResourceWarning)
         router = MasterVoiceRouter(
