@@ -184,112 +184,106 @@ def create_procedural_ost_drone(output_wav: Path, duration: float = 40.0) -> Non
     )
 
 
-def create_procedural_foley_stem(
-    output_wav: Path, duration: float = 40.0, script_path: Path | None = None
-) -> None:
-    """Generates tactical Soviet bunker Foley with timestamp-accurate cues (corta, carimbos, telemetria)."""
-    sample_rate = 44100
+def _resolve_foley_manifest(script_path: Path | None) -> Path | None:
+    if script_path:
+        return script_path
+    candidates = [
+        DATA_DIR / "scripts" / "pilot_soviet_glitch.json",
+        DATA_DIR / "scripts" / "nolan_soviet_glitch.json",
+        DATA_DIR / "scripts" / "nolan_soviet_glitch_teaser.json",
+    ]
+    return next((c for c in candidates if c.is_file()), None)
+
+
+def _append_overlay_cue(cues: list, cue_cls, overlay_recipe: dict, cur_time: float) -> None:
+    template = overlay_recipe.get("template", "")
+    if (
+        "declassified" in template
+        or "dossier" in template
+        or overlay_recipe.get("stamp_text")
+    ):
+        cues.append(
+            cue_cls("stamp_slam", timestamp_sec=round(cur_time + 1.2, 2), gain_db=-7.0)
+        )
+    elif "hud" in template or "lower_third" in template:
+        cues.append(
+            cue_cls("teletype_burst", timestamp_sec=round(cur_time + 0.4, 2), gain_db=-12.0)
+        )
+
+
+def _append_radar_glitch_cues(cues: list, cue_cls, visual_style: str, audio_text: str, cur_time: float) -> None:
+    if visual_style == "TACTICAL_MAP_MOTION" or "radar" in audio_text:
+        cues.append(
+            cue_cls("radar_ping", timestamp_sec=round(cur_time + 2.0, 2), gain_db=-9.0)
+        )
+    if (
+        "glitch" in visual_style.lower()
+        or "glitch" in audio_text
+        or "interferência" in audio_text
+    ):
+        cues.append(
+            cue_cls("glitch_transition", timestamp_sec=round(cur_time + 0.8, 2), gain_db=-10.0)
+        )
+
+
+def _append_camera_cue(cues: list, cue_cls, audio_text: str, cur_time: float) -> None:
+    if (
+        "foto" in audio_text
+        or "arquivo" in audio_text
+        or "fotografia" in audio_text
+    ):
+        cues.append(
+            cue_cls("camera_shutter", timestamp_sec=round(cur_time + 1.5, 2), gain_db=-8.0)
+        )
+
+
+def _append_pause_or_impact_cue(cues: list, cue_cls, audio_text: str, cur_time: float, dur: float) -> None:
+    if "(pausa" in audio_text:
+        cues.append(
+            cue_cls(
+                "sub_riser",
+                timestamp_sec=round(cur_time + min(dur - 2.0, 3.5), 2),
+                gain_db=-11.0,
+            )
+        )
+    elif (
+        "impact" in audio_text
+        or "míssil" in audio_text
+        or "detonação" in audio_text
+    ):
+        cues.append(
+            cue_cls("sub_drop", timestamp_sec=round(cur_time + 1.0, 2), gain_db=-8.0)
+        )
+
+
+def _build_scene_foley_cues(cue_cls, scenes: list) -> list:
+    cues: list = []
+    cur_time = 0.0
+    for sc in scenes:
+        dur = float(sc.get("estimated_duration_sec", 10.0))
+        cues.append(
+            cue_cls("whoosh_subtle", timestamp_sec=round(cur_time, 2), gain_db=-18.0)
+        )
+        _append_overlay_cue(cues, cue_cls, sc.get("overlay_recipe", {}), cur_time)
+        visual_style = sc.get("visual_style_type", "")
+        audio_text = sc.get("audio_text", "").lower()
+        _append_radar_glitch_cues(cues, cue_cls, visual_style, audio_text, cur_time)
+        _append_camera_cue(cues, cue_cls, audio_text, cur_time)
+        _append_pause_or_impact_cue(cues, cue_cls, audio_text, cur_time, dur)
+        cur_time += dur
+    return cues
+
+
+def _try_library_foley_stem(output_wav: Path, duration: float, script_path: Path | None) -> bool:
+    """Builds the stem via FoleyLibrary when a manifest yields cues; False falls back."""
     try:
         from src.video.foley_library import FoleyCue, FoleyLibrary
 
-        manifest_p = script_path
-        if not manifest_p:
-            cands = [
-                DATA_DIR / "scripts" / "pilot_soviet_glitch.json",
-                DATA_DIR / "scripts" / "nolan_soviet_glitch.json",
-                DATA_DIR / "scripts" / "nolan_soviet_glitch_teaser.json",
-            ]
-            manifest_p = next((c for c in cands if c.is_file()), None)
+        manifest_p = _resolve_foley_manifest(script_path)
         if manifest_p and manifest_p.is_file():
             with open(manifest_p, "r", encoding="utf-8") as f:
                 script_data = json.load(f)
-            scenes = script_data.get("scenes", [])
-            cues: list[FoleyCue] = []
-            cur_time = 0.0
-            for sc in scenes:
-                dur = float(sc.get("estimated_duration_sec", 10.0))
-                cues.append(
-                    FoleyCue(
-                        "whoosh_subtle", timestamp_sec=round(cur_time, 2), gain_db=-18.0
-                    )
-                )
-                overlay_recipe = sc.get("overlay_recipe", {})
-                template = overlay_recipe.get("template", "")
-                if (
-                    "declassified" in template
-                    or "dossier" in template
-                    or overlay_recipe.get("stamp_text")
-                ):
-                    cues.append(
-                        FoleyCue(
-                            "stamp_slam",
-                            timestamp_sec=round(cur_time + 1.2, 2),
-                            gain_db=-7.0,
-                        )
-                    )
-                elif "hud" in template or "lower_third" in template:
-                    cues.append(
-                        FoleyCue(
-                            "teletype_burst",
-                            timestamp_sec=round(cur_time + 0.4, 2),
-                            gain_db=-12.0,
-                        )
-                    )
-                visual_style = sc.get("visual_style_type", "")
-                audio_text = sc.get("audio_text", "").lower()
-                if visual_style == "TACTICAL_MAP_MOTION" or "radar" in audio_text:
-                    cues.append(
-                        FoleyCue(
-                            "radar_ping",
-                            timestamp_sec=round(cur_time + 2.0, 2),
-                            gain_db=-9.0,
-                        )
-                    )
-                if (
-                    "glitch" in visual_style.lower()
-                    or "glitch" in audio_text
-                    or "interferência" in audio_text
-                ):
-                    cues.append(
-                        FoleyCue(
-                            "glitch_transition",
-                            timestamp_sec=round(cur_time + 0.8, 2),
-                            gain_db=-10.0,
-                        )
-                    )
-                if (
-                    "foto" in audio_text
-                    or "arquivo" in audio_text
-                    or "fotografia" in audio_text
-                ):
-                    cues.append(
-                        FoleyCue(
-                            "camera_shutter",
-                            timestamp_sec=round(cur_time + 1.5, 2),
-                            gain_db=-8.0,
-                        )
-                    )
-                if "(pausa" in audio_text:
-                    cues.append(
-                        FoleyCue(
-                            "sub_riser",
-                            timestamp_sec=round(cur_time + min(dur - 2.0, 3.5), 2),
-                            gain_db=-11.0,
-                        )
-                    )
-                elif (
-                    "impact" in audio_text
-                    or "míssil" in audio_text
-                    or "detonação" in audio_text
-                ):
-                    cues.append(
-                        FoleyCue(
-                            "sub_drop",
-                            timestamp_sec=round(cur_time + 1.0, 2),
-                            gain_db=-8.0,
-                        )
-                    )
-                cur_time += dur
+            cues = _build_scene_foley_cues(FoleyCue, script_data.get("scenes", []))
             if cues:
                 lib = FoleyLibrary(output_dir=output_wav.parent)
                 res = lib.build_foley_stem(
@@ -299,134 +293,145 @@ def create_procedural_foley_stem(
                     logger.info(
                         f"Generated Timestamp-Accurate Foley Stem via FoleyLibrary ({len(cues)} cues): {output_wav.name}"
                     )
-                    return
+                    return True
     except Exception as exc:  # noqa: BLE001
         logger.warning(
             f"Dynamic FoleyLibrary cueing failed ({exc}). Using procedural synthesis fallback..."
         )
-    try:
-        import numpy as np
+    return False
 
-        total_samples = int(sample_rate * duration)
-        t = np.linspace(0, duration, total_samples, endpoint=False, dtype=np.float32)
-        foley = np.zeros(total_samples, dtype=np.float32)
-        if duration <= 45.0:
-            mask1 = t < 16.8
-            cycle1 = t[mask1] % 1.8
-            alarm_env = np.where(cycle1 < 0.8, np.exp(-6.0 * (cycle1 - 0.2) ** 2), 0.0)
-            foley[mask1] = 0.2 * alarm_env * np.sin(
-                2 * np.pi * 780 * t[mask1]
-            ) + 0.08 * np.sin(2 * np.pi * 55 * t[mask1])
-            mask2 = (t >= 16.8) & (t < 27.7)
-            cycle2 = (t[mask2] - 16.8) % 1.0
-            tick_env = np.where(
-                cycle2 < 0.06, np.exp(-600.0 * (cycle2 - 0.02) ** 2), 0.0
-            )
-            foley[mask2] = 0.35 * tick_env * np.sin(2 * np.pi * 1200 * t[mask2])
-            mask3 = (t >= 35.45) & (t <= 35.6)
-            t_rel3 = t[mask3] - 35.45
-            click_env = np.exp(-800.0 * (t_rel3 - 0.02) ** 2)
-            foley[mask3] = 0.65 * click_env * np.sin(2 * np.pi * 2400 * t[mask3])
-        else:
-            foley += 0.04 * np.sin(2 * np.pi * 50 * t)
-            act1_end = 0.2 * duration
-            mask_act1 = t < act1_end
-            cycle_act1 = t[mask_act1] % 2.5
-            alarm_env1 = np.where(
-                cycle_act1 < 0.7, np.exp(-5.0 * (cycle_act1 - 0.2) ** 2), 0.0
-            )
-            foley[mask_act1] += (
-                0.16 * alarm_env1 * np.sin(2 * np.pi * 780 * t[mask_act1])
-            )
-            act2_end = 0.4 * duration
-            mask_act2 = (t >= act1_end) & (t < act2_end)
-            cycle_act2 = t[mask_act2] % 3.0
-            radar_env = np.where(
-                cycle_act2 < 0.12, np.exp(-300.0 * (cycle_act2 - 0.04) ** 2), 0.0
-            )
-            foley[mask_act2] += (
-                0.14 * radar_env * np.sin(2 * np.pi * 1800 * t[mask_act2])
-            )
-            act3_end = 0.6 * duration
-            mask_act3 = (t >= act2_end) & (t < act3_end)
-            cycle_act3 = t[mask_act3] % 1.0
-            tick_env3 = np.where(
-                cycle_act3 < 0.05, np.exp(-500.0 * (cycle_act3 - 0.02) ** 2), 0.0
-            )
-            foley[mask_act3] += (
-                0.22 * tick_env3 * np.sin(2 * np.pi * 1400 * t[mask_act3])
-            )
-            act4_end = 0.8 * duration
-            mask_act4 = (t >= act3_end) & (t < act4_end)
-            cycle_act4 = t[mask_act4] % 0.667
-            tick_env4 = np.where(
-                cycle_act4 < 0.04, np.exp(-600.0 * (cycle_act4 - 0.02) ** 2), 0.0
-            )
-            foley[mask_act4] += (
-                0.25 * tick_env4 * np.sin(2 * np.pi * 1600 * t[mask_act4])
-            )
-            t_climax = 0.78 * duration
-            mask_click = (t >= t_climax) & (t < t_climax + 0.15)
-            t_rel_c = t[mask_click] - t_climax
-            click_env = np.exp(-600.0 * t_rel_c)
-            foley[mask_click] += (
-                0.55 * click_env * np.sin(2 * np.pi * 2200 * t[mask_click])
-            )
-            mask_act5 = t >= act4_end
-            foley[mask_act5] += 0.03 * np.sin(2 * np.pi * 42 * t[mask_act5])
-        samples = np.clip(foley, -1.0, 1.0)
-        int_samples = np.clip(samples * 32767.0, -32767, 32767).astype(np.int16)
-        stereo_samples = np.column_stack((int_samples, int_samples))
-        output_wav.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = output_wav.with_suffix(f".tmp.{os.getpid()}")
-        with wave.open(str(tmp_path), "wb") as wf:
-            wf.setnchannels(2)
-            wf.setsampwidth(2)
-            wf.setframerate(sample_rate)
-            wf.writeframes(stereo_samples.tobytes())
-        tmp_path.replace(output_wav)
-        logger.info(
-            f"Generated procedural tactical Foley stem: {output_wav.name} ({duration:.2f}s)"
-        )
-        return
-    except ImportError as _exc_imp24:
-        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
-    total_samples = int(sample_rate * duration)
-    samples_py = [0.0] * total_samples
-    for i in range(total_samples):
-        t_val = i / sample_rate
-        val = 0.0
-        if t_val < 16.8:
-            cycle = t_val % 1.8
-            if cycle < 0.8:
-                env = math.exp(-6.0 * (cycle - 0.2) ** 2)
-                val += 0.2 * env * math.sin(2 * math.pi * 780 * t_val)
-            val += 0.08 * math.sin(2 * math.pi * 55 * t_val)
-        elif t_val < 27.7:
-            cycle_c = (t_val - 16.8) % 1.0
-            if cycle_c < 0.06:
-                tick_env_py = math.exp(-600.0 * (cycle_c - 0.02) ** 2)
-                val += 0.35 * tick_env_py * math.sin(2 * math.pi * 1200 * t_val)
-        elif 35.45 <= t_val <= 35.6:
-            t_rel = t_val - 35.45
-            click_env = math.exp(-800.0 * (t_rel - 0.02) ** 2)
-            val += 0.65 * click_env * math.sin(2 * math.pi * 2400 * t_val)
-        samples_py[i] = max(-1.0, min(1.0, val))
+
+def _write_wav_atomic(output_wav: Path, frames: bytes, sample_rate: int = 44100) -> None:
+    output_wav.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_wav.with_suffix(f".tmp.{os.getpid()}")
     with wave.open(str(tmp_path), "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        packed_frames = bytearray()
-        for s in samples_py:
-            val = max(-32767, min(32767, int(s * 32767)))
-            packed = struct.pack("<hh", val, val)
-            packed_frames.extend(packed)
-        wf.writeframes(packed_frames)
+        wf.writeframes(frames)
     tmp_path.replace(output_wav)
+
+
+def _add_foley_act(foley, t, np, window_start: float, window_end: float, period: float,
+                   threshold: float, decay: float, center: float, gain: float, freq: float) -> None:
+    mask = (t >= window_start) & (t < window_end)
+    cycle = (t[mask] - window_start) % period
+    env = np.where(cycle < threshold, np.exp(-decay * (cycle - center) ** 2), 0.0)
+    foley[mask] += gain * env * np.sin(2 * np.pi * freq * t[mask])
+
+
+def _render_foley_long_timeline(duration: float):
+    import numpy as np
+
+    total_samples = int(44100 * duration)
+    t = np.linspace(0, duration, total_samples, endpoint=False, dtype=np.float32)
+    foley = np.zeros(total_samples, dtype=np.float32)
+    foley += 0.04 * np.sin(2 * np.pi * 50 * t)
+    _add_foley_act(foley, t, np, 0.0, 0.2 * duration, 2.5, 0.7, 5.0, 0.2, 0.16, 780)
+    _add_foley_act(foley, t, np, 0.2 * duration, 0.4 * duration, 3.0, 0.12, 300.0, 0.04, 0.14, 1800)
+    _add_foley_act(foley, t, np, 0.4 * duration, 0.6 * duration, 1.0, 0.05, 500.0, 0.02, 0.22, 1400)
+    _add_foley_act(foley, t, np, 0.6 * duration, 0.8 * duration, 0.667, 0.04, 600.0, 0.02, 0.25, 1600)
+    t_climax = 0.78 * duration
+    mask_click = (t >= t_climax) & (t < t_climax + 0.15)
+    t_rel_c = t[mask_click] - t_climax
+    click_env = np.exp(-600.0 * t_rel_c)
+    foley[mask_click] += 0.55 * click_env * np.sin(2 * np.pi * 2200 * t[mask_click])
+    mask_act5 = t >= 0.8 * duration
+    foley[mask_act5] += 0.03 * np.sin(2 * np.pi * 42 * t[mask_act5])
+    return foley
+
+
+def _render_foley_short_timeline(duration: float):
+    import numpy as np
+
+    total_samples = int(44100 * duration)
+    t = np.linspace(0, duration, total_samples, endpoint=False, dtype=np.float32)
+    foley = np.zeros(total_samples, dtype=np.float32)
+    mask1 = t < 16.8
+    cycle1 = t[mask1] % 1.8
+    alarm_env = np.where(cycle1 < 0.8, np.exp(-6.0 * (cycle1 - 0.2) ** 2), 0.0)
+    foley[mask1] = 0.2 * alarm_env * np.sin(
+        2 * np.pi * 780 * t[mask1]
+    ) + 0.08 * np.sin(2 * np.pi * 55 * t[mask1])
+    mask2 = (t >= 16.8) & (t < 27.7)
+    cycle2 = (t[mask2] - 16.8) % 1.0
+    tick_env = np.where(
+        cycle2 < 0.06, np.exp(-600.0 * (cycle2 - 0.02) ** 2), 0.0
+    )
+    foley[mask2] = 0.35 * tick_env * np.sin(2 * np.pi * 1200 * t[mask2])
+    mask3 = (t >= 35.45) & (t <= 35.6)
+    t_rel3 = t[mask3] - 35.45
+    click_env = np.exp(-800.0 * (t_rel3 - 0.02) ** 2)
+    foley[mask3] = 0.65 * click_env * np.sin(2 * np.pi * 2400 * t[mask3])
+    return foley
+
+
+def _try_numpy_foley_stem(output_wav: Path, duration: float) -> bool:
+    """Renders the numpy timeline (short <=45s / long acts); False only on missing numpy."""
+    try:
+        import numpy as np
+
+        foley = (
+            _render_foley_short_timeline(duration)
+            if duration <= 45.0
+            else _render_foley_long_timeline(duration)
+        )
+        samples = np.clip(foley, -1.0, 1.0)
+        int_samples = np.clip(samples * 32767.0, -32767, 32767).astype(np.int16)
+        stereo_samples = np.column_stack((int_samples, int_samples))
+        _write_wav_atomic(output_wav, stereo_samples.tobytes())
+        logger.info(
+            f"Generated procedural tactical Foley stem: {output_wav.name} ({duration:.2f}s)"
+        )
+        return True
+    except ImportError as _exc_imp24:
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+    return False
+
+
+def _foley_python_sample(t_val: float) -> float:
+    val = 0.0
+    if t_val < 16.8:
+        cycle = t_val % 1.8
+        if cycle < 0.8:
+            env = math.exp(-6.0 * (cycle - 0.2) ** 2)
+            val += 0.2 * env * math.sin(2 * math.pi * 780 * t_val)
+        val += 0.08 * math.sin(2 * math.pi * 55 * t_val)
+    elif t_val < 27.7:
+        cycle_c = (t_val - 16.8) % 1.0
+        if cycle_c < 0.06:
+            tick_env_py = math.exp(-600.0 * (cycle_c - 0.02) ** 2)
+            val += 0.35 * tick_env_py * math.sin(2 * math.pi * 1200 * t_val)
+    elif 35.45 <= t_val <= 35.6:
+        t_rel = t_val - 35.45
+        click_env = math.exp(-800.0 * (t_rel - 0.02) ** 2)
+        val += 0.65 * click_env * math.sin(2 * math.pi * 2400 * t_val)
+    return val
+
+
+def _write_pure_python_foley_stem(output_wav: Path, duration: float, sample_rate: int = 44100) -> None:
+    total_samples = int(sample_rate * duration)
+    packed_frames = bytearray()
+    for i in range(total_samples):
+        val = _foley_python_sample(i / sample_rate)
+        sample = max(-1.0, min(1.0, val))
+        int_val = max(-32767, min(32767, int(sample * 32767)))
+        packed_frames.extend(struct.pack("<hh", int_val, int_val))
+    _write_wav_atomic(output_wav, bytes(packed_frames), sample_rate)
     logger.info(
         f"Generated procedural tactical Foley stem: {output_wav.name} ({duration:.2f}s)"
     )
+
+
+def create_procedural_foley_stem(
+    output_wav: Path, duration: float = 40.0, script_path: Path | None = None
+) -> None:
+    """Generates tactical Soviet bunker Foley with timestamp-accurate cues (corta, carimbos, telemetria)."""
+    if _try_library_foley_stem(output_wav, duration, script_path):
+        return
+    if _try_numpy_foley_stem(output_wav, duration):
+        return
+    _write_pure_python_foley_stem(output_wav, duration)
 
 
 def create_procedural_sub_bass_stem(output_wav: Path, duration: float = 30.0) -> None:
