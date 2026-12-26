@@ -58,7 +58,7 @@ class YouTubePublisher:
         credentials_file: Path | None = None,
         token_file: Path | None = None,
         history_file: Path | None = None,
-    ):
+    ) -> None:
         self.credentials_file = credentials_file or (CONFIG_DIR / "client_secrets.json")
         self.token_file = token_file or (CONFIG_DIR / "youtube_token.json")
         self.history_file = history_file or UPLOAD_HISTORY_FILE
@@ -103,99 +103,106 @@ class YouTubePublisher:
         self._service = build("youtube", "v3", credentials=creds)
         return self._service
 
-    def upload_video(
-        self,
-        video_path: Path,
-        title: str,
-        description: str,
-        tags: list[str] | None = None,
-        privacy_status: str = "unlisted",
-        category_id: str = "27",  # 27 = Education, 1 = Film & Animation
-        thumbnail_path: Path | None = None,
-        dry_run: bool = False,
-        skip_qc: bool = False,
-        auto_boost: bool = True,
-        localizations: dict[str, dict[str, str]] | None = None,
-        caption_tracks: dict[str, Path] | None = None,
-        audio_tracks: dict[str, Any] | None = None,
-        chapters: list[dict[str, Any]] | None = None,
-        pinned_comment_text: str | None = None,
-        allow_audio_remixing: bool = True,
-    ) -> dict[str, Any]:
-        """Uploads a video to YouTube with resumable chunked transfer gated by Compliance QC and Algorithm Booster."""
-        if not video_path.exists():
-            raise FileNotFoundError(f"Video file to upload does not exist: {video_path}")
-
-        tags = tags or ["documentary", "history", "cold war", "cinema", "untold history"]
-
-        # YouTube Compliance & Safety Hard Gate
-        qc_report = None
-        if not skip_qc:
-            qc = YouTubeComplianceQC()
-            project_id = video_path.stem[:30]
-            qc_report = qc.evaluate_full_episode(
-                project_id=project_id,
-                title=title,
-                description=description,
-                tags=tags,
-                video_path=video_path,
-                thumbnail_path=thumbnail_path,
+    @staticmethod
+    def _run_compliance_gate(
+        title: str, description: str, tags: list[str], video_path: Path,
+        thumbnail_path: Path | None, skip_qc: bool,
+    ) -> tuple[str, str, Any]:
+        """Runs the Compliance QC hard gate; BLOCKED raises, remediations replace metadata."""
+        if skip_qc:
+            return title, description, None
+        qc = YouTubeComplianceQC()
+        qc_report = qc.evaluate_full_episode(
+            project_id=video_path.stem[:30],
+            title=title,
+            description=description,
+            tags=tags,
+            video_path=video_path,
+            thumbnail_path=thumbnail_path,
+        )
+        if qc_report.status == ComplianceStatus.BLOCKED_QUARANTINE:
+            err_msg = (
+                f"🚨 UPLOAD BLOCKED by YouTube Compliance QC (Score: {qc_report.compliance_score}/100)! "
+                f"Asset moved to quarantine: {qc_report.quarantine_path}"
             )
-            if qc_report.status == ComplianceStatus.BLOCKED_QUARANTINE:
-                err_msg = (
-                    f"🚨 UPLOAD BLOCKED by YouTube Compliance QC (Score: {qc_report.compliance_score}/100)! "
-                    f"Asset moved to quarantine: {qc_report.quarantine_path}"
-                )
-                logger.error(err_msg)
-                raise RuntimeError(err_msg)
+            logger.error(err_msg)
+            raise RuntimeError(err_msg)
+        if qc_report.remediated_title:
+            title = qc_report.remediated_title
+        if qc_report.remediated_description:
+            description = qc_report.remediated_description
+        return title, description, qc_report
 
-            if qc_report.remediated_title:
-                title = qc_report.remediated_title
-            if qc_report.remediated_description:
-                description = qc_report.remediated_description
+    @staticmethod
+    def _apply_algorithm_booster(
+        video_path: Path, title: str, description: str,
+        chapters: list[dict[str, Any]] | None,
+        localizations: dict[str, dict[str, str]] | None,
+        audio_tracks: dict[str, Any] | None,
+        pinned_comment_text: str | None, auto_boost: bool,
+    ) -> tuple[list[dict[str, Any]] | None, dict[str, dict[str, str]] | None, dict[str, Any] | None, str | None]:
+        """Fills only missing booster metadata; any booster failure is swallowed."""
+        if not auto_boost:
+            return chapters, localizations, audio_tracks, pinned_comment_text
+        try:
+            booster = YouTubeAlgorithmBooster()
+            if not chapters:
+                chapters = booster.generate_video_chapters(video_duration_sec=60.0)
+            if not localizations:
+                localizations = booster.generate_multilingual_localizations(title, description, chapters=chapters)
+            if not audio_tracks:
+                audio_tracks = booster.generate_multilingual_dubbing_manifest(video_path.stem)
+            if not pinned_comment_text:
+                pinned_comment_text = booster.generate_pinned_engagement_comment(video_path.stem, title)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"Could not generate automatic algorithm booster metadata: {e}")
+        return chapters, localizations, audio_tracks, pinned_comment_text
 
-        # YouTube Algorithm Booster (Multi-Language SEO, Dubbing Audio, Chapters, Pinned Comment)
-        if auto_boost:
-            try:
-                booster = YouTubeAlgorithmBooster()
-                if not chapters:
-                    chapters = booster.generate_video_chapters(video_duration_sec=60.0)
-                if not localizations:
-                    localizations = booster.generate_multilingual_localizations(title, description, chapters=chapters)
-                if not audio_tracks:
-                    audio_tracks = booster.generate_multilingual_dubbing_manifest(video_path.stem)
-                if not pinned_comment_text:
-                    pinned_comment_text = booster.generate_pinned_engagement_comment(video_path.stem, title)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"Could not generate automatic algorithm booster metadata: {e}")
+    def _build_upload_record(
+        self, *, video_id: Any, video_url: str, title: str, privacy_status: str, video_path: Path,
+        is_dry_run: bool, localizations: dict[str, dict[str, str]] | None,
+        caption_tracks: dict[str, Path] | None, audio_tracks: dict[str, Any] | None,
+        chapters: list[dict[str, Any]] | None, allow_audio_remixing: bool,
+        qc_report: Any = None, pinned_comment_text: str | None = None,
+    ) -> dict[str, Any]:
+        """Builds the history record shared in shape by dry-run and real uploads."""
+        record: dict[str, Any] = {
+            "video_id": video_id,
+            "video_url": video_url,
+            "title": title,
+            "privacy_status": privacy_status,
+            "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "file_path": str(video_path),
+            "is_dry_run": is_dry_run,
+        }
+        if is_dry_run:
+            record["compliance_score"] = qc_report.compliance_score if qc_report else 100
+            record["compliance_status"] = qc_report.status.value if qc_report else "SKIPPED"
+        record.update(self._record_metadata(localizations, caption_tracks, audio_tracks, chapters, allow_audio_remixing))
+        if is_dry_run:
+            record["pinned_comment_preview"] = pinned_comment_text[:120] if pinned_comment_text else ""
+        return record
 
-        if dry_run:
-            logger.info(f"[DRY-RUN] Simulating upload of '{video_path.name}' as '{privacy_status}'")
-            simulated_id = f"simulated_yt_{int(time.time())}"
-            record = {
-                "video_id": simulated_id,
-                "video_url": f"https://youtu.be/{simulated_id}",
-                "title": title,
-                "privacy_status": privacy_status,
-                "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                "file_path": str(video_path),
-                "is_dry_run": True,
-                "compliance_score": qc_report.compliance_score if qc_report else 100,
-                "compliance_status": qc_report.status.value if qc_report else "SKIPPED",
-                "multilingual_localizations": list(localizations.keys()) if localizations else [],
-                "caption_tracks_registered": list(caption_tracks.keys()) if caption_tracks else [],
-                "multilingual_audio_tracks": list(audio_tracks.keys()) if audio_tracks else [],
-                "chapters_count": len(chapters) if chapters else 0,
-                "allow_audio_remixing": allow_audio_remixing,
-                "pinned_comment_preview": pinned_comment_text[:120] if pinned_comment_text else "",
-            }
-            self.record_upload(record)
-            return record
+    @staticmethod
+    def _record_metadata(
+        localizations: dict[str, dict[str, str]] | None, caption_tracks: dict[str, Path] | None,
+        audio_tracks: dict[str, Any] | None, chapters: list[dict[str, Any]] | None, allow_audio_remixing: bool,
+    ) -> dict[str, Any]:
+        """Shared multilingual/caption/audio/chapter fields of both record shapes."""
+        return {
+            "multilingual_localizations": list(localizations.keys()) if localizations else [],
+            "caption_tracks_registered": list(caption_tracks.keys()) if caption_tracks else [],
+            "multilingual_audio_tracks": list(audio_tracks.keys()) if audio_tracks else [],
+            "chapters_count": len(chapters) if chapters else 0,
+            "allow_audio_remixing": allow_audio_remixing,
+        }
 
-        from googleapiclient.http import MediaFileUpload
-
-        service = self.get_authenticated_service()
-
+    @staticmethod
+    def _build_upload_body(
+        title: str, description: str, tags: list[str], category_id: str,
+        privacy_status: str, localizations: dict[str, dict[str, str]] | None,
+    ) -> tuple[dict[str, Any], str]:
+        """Builds the videos.insert body (YouTube truncations) and the part list."""
         body: dict[str, Any] = {
             "snippet": {
                 "title": title[:100],  # YouTube title limit is 100 chars
@@ -210,11 +217,19 @@ class YouTubePublisher:
                 "selfDeclaredMadeForKids": False,
             },
         }
-
         parts = "snippet,status"
         if localizations:
             body["localizations"] = localizations
             parts += ",localizations"
+        return body, parts
+
+    @staticmethod
+    def _execute_resumable_upload(
+        service: Any, video_path: Path, parts: str, body: dict[str, Any],
+        title: str, privacy_status: str,
+    ) -> tuple[Any, str]:
+        """Runs the chunked resumable upload loop and returns (video_id, video_url)."""
+        from googleapiclient.http import MediaFileUpload
 
         media = MediaFileUpload(
             str(video_path),
@@ -222,7 +237,6 @@ class YouTubePublisher:
             chunksize=1024 * 1024 * 8,  # 8MB chunks
             resumable=True,
         )
-
         logger.info(f"Starting resumable upload of '{video_path.name}' (Title: {title})...")
         request = service.videos().insert(part=parts, body=body, media_body=media)
 
@@ -236,17 +250,23 @@ class YouTubePublisher:
         video_id = response.get("id")
         video_url = f"https://youtu.be/{video_id}"
         logger.info(f"✅ Video uploaded successfully! Video ID: {video_id} ({video_url}) [Status: {privacy_status}]")
+        return video_id, video_url
 
-        # Upload Custom Thumbnail if provided
+    @staticmethod
+    def _upload_thumbnail(service: Any, thumbnail_path: Path | None, video_id: Any) -> None:
+        """Sets the custom thumbnail when present; failures are swallowed."""
         if thumbnail_path and thumbnail_path.is_file() and video_id:
             try:
+                from googleapiclient.http import MediaFileUpload
+
                 thumb_media = MediaFileUpload(str(thumbnail_path), mimetype="image/jpeg")
                 service.thumbnails().set(videoId=video_id, media_body=thumb_media).execute()
                 logger.info(f"✅ Custom thumbnail set for video {video_id}")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not upload custom thumbnail: {e}")
 
-        # Post Pinned Engagement Comment if provided
+    def _post_pinned_comment(self, video_id: Any, pinned_comment_text: str | None) -> None:
+        """Posts the pinned engagement comment when provided; failures are swallowed."""
         if pinned_comment_text and video_id:
             try:
                 self.add_pinned_comment(video_id, pinned_comment_text)
@@ -254,12 +274,18 @@ class YouTubePublisher:
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not post pinned comment: {e}")
 
-        # Upload Subtitle / Caption tracks (.srt) directly to the YouTube video
+    @staticmethod
+    def _upload_caption_tracks(
+        service: Any, caption_tracks: dict[str, Path] | None, video_id: Any
+    ) -> None:
+        """Uploads each existing .srt caption track; per-track failures are swallowed."""
         if caption_tracks and video_id:
             for lang, srt_p in caption_tracks.items():
                 srt_path_obj = Path(srt_p)
                 if srt_path_obj.is_file():
                     try:
+                        from googleapiclient.http import MediaFileUpload
+
                         caption_body = {
                             "snippet": {
                                 "videoId": video_id,
@@ -278,22 +304,71 @@ class YouTubePublisher:
                     except Exception as e:  # noqa: BLE001
                         logger.warning(f"Could not upload caption track [{lang}]: {e}")
 
-        result_record = {
-            "video_id": video_id,
-            "video_url": video_url,
-            "title": title,
-            "privacy_status": privacy_status,
-            "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "file_path": str(video_path),
-            "is_dry_run": False,
-            "multilingual_localizations": list(localizations.keys()) if localizations else [],
-            "caption_tracks_registered": list(caption_tracks.keys()) if caption_tracks else [],
-            "multilingual_audio_tracks": list(audio_tracks.keys()) if audio_tracks else [],
-            "chapters_count": len(chapters) if chapters else 0,
-            "allow_audio_remixing": allow_audio_remixing,
-        }
-        self.record_upload(result_record)
-        return result_record
+    def _dry_run_upload(
+        self, video_path: Path, title: str, privacy_status: str,
+        localizations: dict[str, dict[str, str]] | None, caption_tracks: dict[str, Path] | None,
+        audio_tracks: dict[str, Any] | None, chapters: list[dict[str, Any]] | None,
+        pinned_comment_text: str | None, allow_audio_remixing: bool, qc_report: Any,
+    ) -> dict[str, Any]:
+        """Simulates the upload, records the dry-run ledger entry, and returns it."""
+        logger.info(f"[DRY-RUN] Simulating upload of '{video_path.name}' as '{privacy_status}'")
+        simulated_id = f"simulated_yt_{int(time.time())}"
+        record = self._build_upload_record(
+            video_id=simulated_id, video_url=f"https://youtu.be/{simulated_id}", title=title,
+            privacy_status=privacy_status, video_path=video_path, is_dry_run=True,
+            localizations=localizations, caption_tracks=caption_tracks, audio_tracks=audio_tracks,
+            chapters=chapters, allow_audio_remixing=allow_audio_remixing,
+            qc_report=qc_report, pinned_comment_text=pinned_comment_text,
+        )
+        self.record_upload(record)
+        return record
+
+    def upload_video(
+        self, video_path: Path, title: str, description: str, tags: list[str] | None = None,
+        privacy_status: str = "unlisted", category_id: str = "27",  # 27 = Education, 1 = Film & Animation
+        thumbnail_path: Path | None = None, dry_run: bool = False, skip_qc: bool = False, auto_boost: bool = True,
+        localizations: dict[str, dict[str, str]] | None = None, caption_tracks: dict[str, Path] | None = None,
+        audio_tracks: dict[str, Any] | None = None, chapters: list[dict[str, Any]] | None = None,
+        pinned_comment_text: str | None = None, allow_audio_remixing: bool = True,
+    ) -> dict[str, Any]:
+        """Uploads a video to YouTube with resumable chunked transfer gated by Compliance QC and Algorithm Booster."""
+        if not video_path.exists():
+            raise FileNotFoundError(f"Video file to upload does not exist: {video_path}")
+        tags = tags or ["documentary", "history", "cold war", "cinema", "untold history"]
+
+        title, description, qc_report = self._run_compliance_gate(
+            title, description, tags, video_path, thumbnail_path, skip_qc
+        )
+        chapters, localizations, audio_tracks, pinned_comment_text = self._apply_algorithm_booster(
+            video_path, title, description, chapters, localizations, audio_tracks,
+            pinned_comment_text, auto_boost,
+        )
+
+        if dry_run:
+            return self._dry_run_upload(
+                video_path, title, privacy_status, localizations, caption_tracks, audio_tracks,
+                chapters, pinned_comment_text, allow_audio_remixing, qc_report,
+            )
+
+        service = self.get_authenticated_service()
+        body, parts = self._build_upload_body(
+            title, description, tags, category_id, privacy_status, localizations
+        )
+        video_id, video_url = self._execute_resumable_upload(
+            service, video_path, parts, body, title, privacy_status
+        )
+        self._upload_thumbnail(service, thumbnail_path, video_id)
+        self._post_pinned_comment(video_id, pinned_comment_text)
+        self._upload_caption_tracks(service, caption_tracks, video_id)
+
+        record = self._build_upload_record(
+            video_id=video_id, video_url=video_url, title=title, privacy_status=privacy_status,
+            video_path=video_path, is_dry_run=False, localizations=localizations,
+            caption_tracks=caption_tracks, audio_tracks=audio_tracks, chapters=chapters,
+            allow_audio_remixing=allow_audio_remixing,
+        )
+        self.record_upload(record)
+        return record
 
     def update_video_privacy(self, video_id: str, new_status: str = "public", dry_run: bool = False) -> bool:
         """The 1-Click Approval Gateway: Transitions an unlisted video to public."""
