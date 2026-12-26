@@ -53,3 +53,53 @@ def test_execute_pipeline_cycle_mocked(mock_run, tmp_path):
     assert len(state["pending_approval_queue"]) == 1
     assert state["pending_approval_queue"][0]["approval_status"] == "pending_one_click"
     assert state["current_topic_index"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Characterization for IMP-0025 decomposition: critical steps abort the
+# cycle, optional steps only warn (semantics locked by IMP-0024).
+# Call order: auth, director, research, tts, master, sound, flow, motion,
+# video, shorts, booster, qc, publisher (13 subprocess calls).
+# ---------------------------------------------------------------------------
+
+
+def _run_cycle_with_codes(tmp_path, codes):
+    daemon = DarkFactoryDaemon(
+        state_file=tmp_path / "daemon_state.json", dry_run=True
+    )
+    with patch("subprocess.run") as mock_run:
+        mock_run.side_effect = [MagicMock(returncode=c) for c in codes]
+        success = daemon.execute_pipeline_cycle("1983 Soviet nuclear false alarm incident")
+    state = daemon.load_state()
+    return daemon, mock_run, success, state
+
+
+def test_cycle_aborts_on_critical_director_failure(tmp_path):
+    _, mock_run, success, state = _run_cycle_with_codes(tmp_path, [0, 1])
+
+    assert success is False
+    assert mock_run.call_count == 2
+    assert state["status"] == "producing"
+    assert state["total_productions"] == 0
+
+
+def test_cycle_continues_on_optional_flow_failure(tmp_path):
+    codes = [0] * 13
+    codes[6] = 1  # Google Flow dispatch (optional, fallback assets)
+
+    _, mock_run, success, state = _run_cycle_with_codes(tmp_path, codes)
+
+    assert success is True
+    assert mock_run.call_count == 13
+    assert len(state["completed_episodes"]) == 1
+
+
+def test_cycle_qc_hard_gate_blocks_publisher(tmp_path):
+    codes = [0] * 13
+    codes[11] = 1  # Compliance QC hard gate
+
+    _, mock_run, success, state = _run_cycle_with_codes(tmp_path, codes)
+
+    assert success is False
+    assert mock_run.call_count == 12  # publisher was never invoked
+    assert state["status"] != "awaiting_approval"

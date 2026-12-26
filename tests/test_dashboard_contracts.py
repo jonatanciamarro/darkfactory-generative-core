@@ -13,6 +13,7 @@ Invariants covered:
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,105 @@ def test_get_auth_status_returns_typed_dto_preserving_json_shape() -> None:
 
 
 # ---------------------------------------------------------------------------
+# 1b. get_auth_status characterization (IMP-0025 decomposition guard)
+# ---------------------------------------------------------------------------
+
+
+def _write_storage(base: Path, engine: str, payload: object) -> Path:
+    state = base / "chrome_session" / engine / "storage_state.json"
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps(payload), encoding="utf-8")
+    return state
+
+
+def test_get_auth_status_google_sid_cookie_authenticates_flow(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(readers, "BASE_DIR", tmp_path)
+    monkeypatch.delenv("RUNNINGHUB_API_KEY", raising=False)
+    _write_storage(
+        tmp_path,
+        "google_flow",
+        {"cookies": [{"name": "SID", "domain": ".google.com"}]},
+    )
+
+    status = readers.get_auth_status()
+
+    assert status.google_flow.authenticated is True
+    assert status.google_flow.status_label == "AUTENTICADO"
+    assert status.runninghub.authenticated is False
+    assert status.all_authenticated is False
+    assert status.preflight_gate_status == "PENDING_LOGIN"
+
+
+def test_get_auth_status_flowmusic_anonymous_origin_does_not_authenticate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(readers, "BASE_DIR", tmp_path)
+    _write_storage(
+        tmp_path,
+        "flowmusic",
+        {
+            "cookies": [],
+            "origins": [
+                {
+                    "origin": "https://flowmusic.app",
+                    "localStorage": [
+                        {
+                            "name": "session_token",
+                            "value": '{"user_state":"anonymous"}',
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert readers.get_auth_status().flowmusic.authenticated is False
+
+    _write_storage(
+        tmp_path,
+        "flowmusic",
+        {
+            "cookies": [],
+            "origins": [
+                {
+                    "origin": "https://flowmusic.app",
+                    "localStorage": [
+                        {
+                            "name": "session_token",
+                            "value": '{"user_state":"authenticated","id":1}',
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert readers.get_auth_status().flowmusic.authenticated is True
+
+
+def test_get_auth_status_runninghub_api_key_env_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(readers, "BASE_DIR", tmp_path)
+    monkeypatch.setenv("RUNNINGHUB_API_KEY", "test-key")
+
+    assert readers.get_auth_status().runninghub.authenticated is True
+
+
+def test_get_auth_status_malformed_storage_does_not_fall_back_to_default_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(readers, "BASE_DIR", tmp_path)
+    monkeypatch.delenv("RUNNINGHUB_API_KEY", raising=False)
+    flow_dir = tmp_path / "chrome_session" / "google_flow"
+    flow_dir.mkdir(parents=True)
+    (flow_dir / "storage_state.json").write_text("not-json{", encoding="utf-8")
+    (flow_dir / "Default").mkdir()
+
+    assert readers.get_auth_status().google_flow.authenticated is False
+
+
+# ---------------------------------------------------------------------------
 # 2. Cockpit KPIs
 # ---------------------------------------------------------------------------
 
@@ -156,7 +256,7 @@ def test_operation_result_closed_enum_and_frozen() -> None:
         schemas.OperationResult(status="not-a-status")  # type: ignore[arg-type]
 
     with pytest.raises(ValidationError):
-        schemas.OperationResult(status="started", unexpected_field=1)  # type: ignore[call-arg]
+        schemas.OperationResult(status="started", unexpected_field=1)  # type: ignore[arg-type, call-arg]
 
 
 def test_runner_operations_return_operation_result(

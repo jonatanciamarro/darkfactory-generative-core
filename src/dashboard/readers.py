@@ -77,108 +77,142 @@ def save_daemon_state(state: schemas.DaemonState | dict[str, Any]) -> None:
     tmp_path.replace(DAEMON_STATE_FILE)
 
 
-def get_auth_status() -> schemas.AuthStatusResponse:
-    """Returns persistent auth status for Google Flow and RunningHub."""
-    flow_dir = BASE_DIR / "chrome_session" / "google_flow"
-    flow_state = flow_dir / "storage_state.json"
-    flow_ok = False
+def _load_storage_state(state_path: Path) -> dict[str, Any] | None:
+    """Loads a Playwright storage_state.json, returning None when unreadable.
+
+    Missing file, malformed JSON, and non-dict payloads all map to None
+    (logged at debug level); callers keep their historical exists()-based
+    fallback semantics around this helper.
+    """
+    try:
+        with open(state_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as _exc_imp24:  # noqa: BLE001
+        logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _google_flow_authenticated(flow_dir: Path, flow_state: Path) -> bool:
     if flow_state.exists():
+        state_data = _load_storage_state(flow_state)
+        if state_data is None:
+            return False
         try:
-            with open(flow_state, "r", encoding="utf-8") as f:
-                state_data = json.load(f)
-            cookies = state_data.get("cookies", [])
-            flow_ok = any(
+            return any(
                 c.get("name") in ("SID", "__Secure-1PSID", "__Secure-3PSID")
                 and "google" in c.get("domain", "")
-                for c in cookies
+                for c in state_data.get("cookies", [])
             )
         except Exception as _exc_imp24:  # noqa: BLE001
             logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
-    elif (flow_dir / "Default").exists():
-        flow_ok = True
+            return False
+    return (flow_dir / "Default").exists()
 
-    rh_dir = BASE_DIR / "chrome_session" / "runninghub"
-    rh_state = rh_dir / "storage_state.json"
-    rh_api_key = bool(os.getenv("RUNNINGHUB_API_KEY", "").strip())
+
+def _runninghub_authenticated(rh_dir: Path, rh_state: Path) -> bool:
     rh_ok = False
     if rh_state.exists():
-        try:
-            with open(rh_state, "r", encoding="utf-8") as f:
-                state_data = json.load(f)
-            cookies = state_data.get("cookies", [])
-            rh_ok = any(
-                "runninghub" in c.get("domain", "").lower()
-                or "token" in c.get("name", "").lower()
-                for c in cookies
-            )
-        except Exception as _exc_imp24:  # noqa: BLE001
-            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+        state_data = _load_storage_state(rh_state)
+        if state_data is not None:
+            try:
+                rh_ok = any(
+                    "runninghub" in c.get("domain", "").lower()
+                    or "token" in c.get("name", "").lower()
+                    for c in state_data.get("cookies", [])
+                )
+            except Exception as _exc_imp24:  # noqa: BLE001
+                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
     elif (rh_dir / "Default").exists():
         rh_ok = True
 
-    if not rh_ok and rh_api_key:
+    if not rh_ok and bool(os.getenv("RUNNINGHUB_API_KEY", "").strip()):
         rh_ok = True
+    return rh_ok
 
-    fm_dir = BASE_DIR / "chrome_session" / "flowmusic"
-    fm_state = fm_dir / "storage_state.json"
-    fm_ok = False
+
+def _flowmusic_origin_authenticated(state_data: dict[str, Any]) -> bool:
+    for origin in state_data.get("origins", []):
+        if "flowmusic" not in origin.get("origin", "").lower():
+            continue
+        for item in origin.get("localStorage", []):
+            value = item.get("value", "")
+            key = item.get("name", "").lower()
+            if '"user_state":"anonymous"' in value:
+                continue
+            if "auth" in key or "token" in key or "user" in key:
+                return True
+    return False
+
+
+def _flowmusic_authenticated(fm_dir: Path, fm_state: Path) -> bool:
     if fm_state.exists():
+        state_data = _load_storage_state(fm_state)
+        if state_data is None:
+            return False
         try:
-            with open(fm_state, "r", encoding="utf-8") as f:
-                state_data = json.load(f)
-            cookies = state_data.get("cookies", [])
-            fm_ok = any(
+            cookies_ok = any(
                 "flowmusic" in c.get("domain", "").lower()
                 and (
                     "token" in c.get("name", "").lower()
                     or "auth" in c.get("name", "").lower()
                     or "session" in c.get("name", "").lower()
                 )
-                for c in cookies
+                for c in state_data.get("cookies", [])
             )
-            if not fm_ok:
-                origins = state_data.get("origins", [])
-                for o in origins:
-                    if "flowmusic" in o.get("origin", "").lower():
-                        for item in o.get("localStorage", []):
-                            val = item.get("value", "")
-                            key = item.get("name", "").lower()
-                            if '"user_state":"anonymous"' in val:
-                                continue
-                            if "auth" in key or "token" in key or "user" in key:
-                                fm_ok = True
-                                break
+            if cookies_ok:
+                return True
+            return _flowmusic_origin_authenticated(state_data)
         except Exception as _exc_imp24:  # noqa: BLE001
             logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
-    elif (fm_dir / "Default").exists():
-        fm_ok = True
+            return False
+    return (fm_dir / "Default").exists()
+
+
+def _auth_engine_status(
+    name: str, authenticated: bool, session_file: Path, url: str
+) -> schemas.AuthEngineStatus:
+    return schemas.AuthEngineStatus(
+        name=name,
+        authenticated=authenticated,
+        session_file=str(session_file),
+        url=url,
+        status_label="AUTENTICADO" if authenticated else "REQUER LOGIN",
+    )
+
+
+def get_auth_status() -> schemas.AuthStatusResponse:
+    """Returns persistent auth status for Google Flow and RunningHub."""
+    flow_dir = BASE_DIR / "chrome_session" / "google_flow"
+    rh_dir = BASE_DIR / "chrome_session" / "runninghub"
+    fm_dir = BASE_DIR / "chrome_session" / "flowmusic"
+
+    flow_ok = _google_flow_authenticated(flow_dir, flow_dir / "storage_state.json")
+    rh_ok = _runninghub_authenticated(rh_dir, rh_dir / "storage_state.json")
+    fm_ok = _flowmusic_authenticated(fm_dir, fm_dir / "storage_state.json")
+    all_authenticated = flow_ok and rh_ok and fm_ok
 
     return schemas.AuthStatusResponse(
-        google_flow=schemas.AuthEngineStatus(
-            name="Google Flow (Veo 3.1 & Omni Flash 1.2)",
-            authenticated=flow_ok,
-            session_file=str(flow_state),
-            url="https://flow.google.com",
-            status_label="AUTENTICADO" if flow_ok else "REQUER LOGIN",
+        google_flow=_auth_engine_status(
+            "Google Flow (Veo 3.1 & Omni Flash 1.2)",
+            flow_ok,
+            flow_dir / "storage_state.json",
+            "https://flow.google.com",
         ),
-        runninghub=schemas.AuthEngineStatus(
-            name="RunningHub (CosyVoice, MiniMax H3, MiniMax Music)",
-            authenticated=rh_ok,
-            session_file=str(rh_state),
-            url="https://www.runninghub.ai",
-            status_label="AUTENTICADO" if rh_ok else "REQUER LOGIN",
+        runninghub=_auth_engine_status(
+            "RunningHub (CosyVoice, MiniMax H3, MiniMax Music)",
+            rh_ok,
+            rh_dir / "storage_state.json",
+            "https://www.runninghub.ai",
         ),
-        flowmusic=schemas.AuthEngineStatus(
-            name="Flow Music (Hans Zimmer & Lyria OST)",
-            authenticated=fm_ok,
-            session_file=str(fm_state),
-            url="https://www.flowmusic.app",
-            status_label="AUTENTICADO" if fm_ok else "REQUER LOGIN",
+        flowmusic=_auth_engine_status(
+            "Flow Music (Hans Zimmer & Lyria OST)",
+            fm_ok,
+            fm_dir / "storage_state.json",
+            "https://www.flowmusic.app",
         ),
-        all_authenticated=flow_ok and rh_ok and fm_ok,
-        preflight_gate_status="READY"
-        if (flow_ok and rh_ok and fm_ok)
-        else "PENDING_LOGIN",
+        all_authenticated=all_authenticated,
+        preflight_gate_status="READY" if all_authenticated else "PENDING_LOGIN",
     )
 
 
