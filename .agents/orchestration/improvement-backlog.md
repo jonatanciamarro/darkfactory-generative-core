@@ -49,7 +49,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0021` | Estimativa pré-render + barra de progresso honesta no Step 3.5 (`render_progress.py`) | `CAPABILITY` | Média (M) | `IMPLEMENTED` (registro retroativo; ver `state.md` 2026-12-24) | `2026-12-24` |
 | `IMP-0022` | Gates locais verdes: mypy `cinematography_dop` + golden float-tie + CHAOS-001 flaky | `QUALITY` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0023` | Higiene de working tree: `.gitignore` de artefatos `data/` + sync `state.md`/`README.md` | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` ×15 + `subprocess.run` ×65) | `RELIABILITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` runtime ×48 + `subprocess.run` ×65) | `RELIABILITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
@@ -57,6 +57,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0032` | Required checks na `main` + ratchet por diff do CI que não se auto-pula em PRs | `GOVERNANCE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-26` |
 
 ---
 
@@ -268,7 +269,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 ### 🔹 IMP-0024: Falhas silenciosas restantes
 - **Categoria**: `RELIABILITY` | **Status**: `SAVED_NOT_APPROVED`
-- **Problema**: restam 15 blocos `except: pass` em `src/` (concentrados em `music_flow_bot.py`) e 65 chamadas `subprocess.run` sem auditoria atual de verificação de `returncode` (auditoria de 2026-11-16 tinha 133/62; HTTP sem timeout já foi zerado).
+- **Problema**: restam **85 blocos `except: pass` (pass-only) em `src/`** — contagem corrigida em 2026-12-26 (o regex anterior quebrava nos comentários `# noqa:` e subcontava): 33 são guards de import no topo de módulos (padrão legítimo de stubs, fora de escopo), 4 são fallbacks `ImportError` em runtime (`audio_mixer_master.py` ×3, `youtube_compliance_qc.py` ×1; verificar caso a caso) e **48 são blocos silenciosos em caminhos de runtime** (concentrados em `music_flow_bot.py` ×6, `dashboard/readers.py` ×5, `google_flow_bot.py` ×5). Somam-se 65 chamadas `subprocess.run` sem auditoria atual de verificação de `returncode` (auditoria de 2026-11-16 tinha 133/62; HTTP sem timeout já foi zerado).
 - **Solução Proposta**: auditoria por arquivo com logs/`check` explícito nos caminhos críticos (FFmpeg/bots), mantendo stubs de import funcionais como estão.
 - **Critérios de Aceite**: zero `except: pass` em caminhos de produção; subprocessos críticos com retorno verificado; testes comportamentais por caminho alterado.
 
@@ -313,3 +314,9 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Problema**: `docs/AUDIT_REPORT.md` (2026-11-16) superseded continua como documento corrente; JSONs regenerados a cada run estão trackeados e sujam todo diff (`stanislav_petrov.json`, `video_coverage_audit.json`, `sfx_manifest.json`); testes `test_sprint7–10_*` mantêm nomenclatura histórica.
 - **Solução Proposta**: arquivar/marcar o AUDIT_REPORT como histórico, decisão explícita de untrack dos JSONs gerados (com `.gitignore` correspondente) e rename dos testes de sprint para domínios.
 - **Critérios de Aceite**: `git status` limpo após execução completa do pipeline; nenhum doc superseded apresentado como atual.
+
+### 🔹 IMP-0032: Required checks + ratchet que não se auto-pula
+- **Categoria**: `GOVERNANCE` | **Status**: `IMPLEMENTED` (2026-12-26; proteção ativa via API + ADR-025) | **Branch**: `fix/IMP-0032-required-checks-ratchet`
+- **Problema**: no PR #58 o auto-merge mergeou 7s após o CI iniciar (`mergedAt` 02:53:28Z vs. conclusão 02:55:40Z) porque a `main` não tinha required checks; agravante: os steps bloqueantes de ruff/mypy por diff foram **pulados** (`count=0`) porque o step de coleta usava `git fetch origin main --depth=1` + `origin/main...HEAD` (sem merge-base no clone shallow) com `|| true` mascarando falhas.
+- **Solução**: (1) branch protection na `main` via API — PR obrigatório, check `Quality gates (diff ratchet)` obrigatório, force-push/deleção desabilitados (config no ADR-025); (2) coleta do diff a partir do base SHA do evento (`github.event.pull_request.base.sha || github.event.before`) sobre o histórico `fetch-depth: 0`, com `git cat-file -e` falhando alto se o base sumir — nunca diff vazio silencioso. Contratos pinados em `test_ci_workflow.py`.
+- **Critérios de Aceite**: proteção ativa conferida via GET; PR de entrega mergeando **depois** da conclusão verde do CI (provado por `mergedAt` > fim do run) com os steps de ratchet executando (não pulados).

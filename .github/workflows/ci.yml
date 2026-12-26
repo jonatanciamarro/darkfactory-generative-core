@@ -49,9 +49,18 @@ jobs:
 
       - name: Collect changed Python files (ratchet scope)
         id: changed
+        env:
+          # pull_request: base branch head SHA (ancestor of the merge commit
+          # checked out with fetch-depth: 0). push: previous main SHA.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          git fetch origin main --depth=1 || true
-          git diff --name-only --diff-filter=ACM origin/main...HEAD -- '*.py' > "$RUNNER_TEMP/changed_py.txt" || true
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            BASE_SHA=$(git rev-parse HEAD~1)
+          fi
+          # Fail loudly if the base commit is unavailable instead of silently
+          # computing an empty diff and skipping the ratchet (IMP-0032).
+          git cat-file -e "$BASE_SHA^{commit}"
+          git diff --name-only --diff-filter=ACM "$BASE_SHA" HEAD -- '*.py' > "$RUNNER_TEMP/changed_py.txt"
           echo "count=$(wc -l < "$RUNNER_TEMP/changed_py.txt" | tr -d ' ')" >> "$GITHUB_OUTPUT"
 
       - name: Ruff on changed files (blocking ratchet)
