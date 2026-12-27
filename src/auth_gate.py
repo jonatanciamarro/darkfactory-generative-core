@@ -321,6 +321,32 @@ def check_runninghub_session(session_dir: Path | None = None, headless: bool = T
         return False
 
 
+def _flowmusic_state_file_authenticated(state_file: Path) -> bool:
+    """True when a saved Flow Music storage_state proves an authenticated session."""
+    try:
+        state_data = json.loads(state_file.read_text(encoding="utf-8"))
+        cookies = state_data.get("cookies", [])
+        for c in cookies:
+            domain = c.get("domain", "").lower()
+            name = c.get("name", "").lower()
+            if "flowmusic" in domain and (name in ("token", "session", "auth", "session_id") or "token" in name or "auth" in name):
+                return True
+
+        origins = state_data.get("origins", [])
+        for o in origins:
+            if "flowmusic" in o.get("origin", "").lower():
+                for item in o.get("localStorage", []):
+                    val = item.get("value", "")
+                    key = item.get("name", "").lower()
+                    if '"user_state":"anonymous"' in val:
+                        continue
+                    if "auth" in key or "token" in key or "user" in key:
+                        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"Failed to read/parse Flow Music storage_state.json: {exc}")
+    return False
+
+
 def check_flowmusic_session(session_dir: Path | None = None, headless: bool = True, timeout_sec: int = 15) -> bool:
     """Verify whether Flow Music session is authenticated."""
     from playwright.sync_api import sync_playwright
@@ -331,27 +357,8 @@ def check_flowmusic_session(session_dir: Path | None = None, headless: bool = Tr
 
     # Fast verification if valid storage_state.json exists
     if state_file.exists():
-        try:
-            state_data = json.loads(state_file.read_text(encoding="utf-8"))
-            cookies = state_data.get("cookies", [])
-            for c in cookies:
-                domain = c.get("domain", "").lower()
-                name = c.get("name", "").lower()
-                if "flowmusic" in domain and (name in ("token", "session", "auth", "session_id") or "token" in name or "auth" in name):
-                    return True
-
-            origins = state_data.get("origins", [])
-            for o in origins:
-                if "flowmusic" in o.get("origin", "").lower():
-                    for item in o.get("localStorage", []):
-                        val = item.get("value", "")
-                        key = item.get("name", "").lower()
-                        if '"user_state":"anonymous"' in val:
-                            continue
-                        if "auth" in key or "token" in key or "user" in key:
-                            return True
-        except Exception as exc:  # noqa: BLE001
-            logger.warning(f"Failed to read/parse Flow Music storage_state.json: {exc}")
+        if _flowmusic_state_file_authenticated(state_file):
+            return True
     elif not (s_dir / "Default").exists():
         return False
 

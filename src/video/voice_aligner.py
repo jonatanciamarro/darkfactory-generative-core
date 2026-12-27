@@ -14,7 +14,7 @@ import re
 import sys
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -129,6 +129,26 @@ class VoiceAlignmentResult:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class _AlignOptions:
+    """Options bundle for align_transcript (IMP-0025 slice 12)."""
+
+    trigger_keywords: Sequence[str] | None = None
+    use_whisper: bool = False
+    save_srt: bool = True
+    srt_output_path: Path | str | None = None
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _AlignOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"align_transcript got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
 
 
 class VoiceAligner:
@@ -356,15 +376,24 @@ class VoiceAligner:
         return triggers
 
     def align_transcript(
-        self,
-        audio_path: Path | str,
-        transcript: str,
-        trigger_keywords: Sequence[str] | None = None,
-        use_whisper: bool = False,
-        save_srt: bool = True,
-        srt_output_path: Path | str | None = None,
+        self, audio_path: Path | str, transcript: str,
+        options: _AlignOptions | None = None, **legacy_kwargs: Any,
     ) -> VoiceAlignmentResult:
-        """Probe audio duration, align words to spoken audio, write SRT, and emit trigger cues."""
+        """Probe audio duration, align words to spoken audio, write SRT, and emit trigger cues.
+
+        Preferred form passes an _AlignOptions bundle; legacy keyword
+        arguments (trigger_keywords=, use_whisper=, ...) are still accepted.
+        """
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "align_transcript: pass either options= or legacy keyword arguments, not both"
+            )
+        resolved = options if options is not None else _AlignOptions.from_legacy(legacy_kwargs)
+        return self._align_transcript_with_options(audio_path, transcript, resolved)
+
+    def _align_transcript_with_options(
+        self, audio_path: Path | str, transcript: str, opts: _AlignOptions
+    ) -> VoiceAlignmentResult:
         src = Path(audio_path).resolve()
         if not src.is_file():
             raise FileNotFoundError(f"Narration audio file not found: {src}")
@@ -378,7 +407,7 @@ class VoiceAligner:
 
         word_timings: list[WordTiming] | None = None
         backend = "energy_syllabic_aligner"
-        if use_whisper:
+        if opts.use_whisper:
             whisper_words = self._try_whisper_word_alignment(src)
             if whisper_words:
                 word_timings = whisper_words
@@ -389,11 +418,11 @@ class VoiceAligner:
 
         srt_content = self.build_srt_from_word_timings(word_timings)
         srt_path: Path | None = None
-        if save_srt and srt_content:
-            srt_path = Path(srt_output_path).resolve() if srt_output_path else src.with_suffix(".srt")
+        if opts.save_srt and srt_content:
+            srt_path = Path(opts.srt_output_path).resolve() if opts.srt_output_path else src.with_suffix(".srt")
             _atomic_write_text(srt_path, srt_content)
 
-        triggers = self.extract_word_triggers(word_timings, trigger_keywords=trigger_keywords)
+        triggers = self.extract_word_triggers(word_timings, trigger_keywords=opts.trigger_keywords)
 
         return VoiceAlignmentResult(
             audio_path=src.as_posix(),

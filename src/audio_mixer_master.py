@@ -446,6 +446,33 @@ def create_procedural_foley_stem(
     _write_pure_python_foley_stem(output_wav, duration)
 
 
+def _write_sub_bass_stem_pure_python(output_wav: Path, duration: float, sample_rate: int) -> None:
+    """Pure-Python sub-bass stem writer used when NumPy is unavailable (slice 12 extraction)."""
+    total_samples = int(sample_rate * duration)
+    samples_py = [0.0] * total_samples
+    for i in range(total_samples):
+        t_val = i / sample_rate
+        val = 0.45 * math.sin(2 * math.pi * 35.0 * t_val) + 0.12 * math.sin(
+            2 * math.pi * 70.0 * t_val
+        )
+        samples_py[i] = max(-1.0, min(1.0, val))
+    tmp_path = output_wav.with_suffix(f".tmp.{os.getpid()}")
+    with wave.open(str(tmp_path), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        packed_frames = bytearray()
+        for s in samples_py:
+            val = max(-32767, min(32767, int(s * 32767)))
+            packed = struct.pack("<hh", val, val)
+            packed_frames.extend(packed)
+        wf.writeframes(packed_frames)
+    tmp_path.replace(output_wav)
+    logger.info(
+        f"Generated procedural 35Hz sub-bass stem: {output_wav.name} ({duration:.2f}s)"
+    )
+
+
 def create_procedural_sub_bass_stem(output_wav: Path, duration: float = 30.0) -> None:
     """Synthesize 35Hz deep sub-bass cinematic drone stem mathematically (16-bit 44.1kHz stereo)."""
     sample_rate = 44100
@@ -475,29 +502,7 @@ def create_procedural_sub_bass_stem(output_wav: Path, duration: float = 30.0) ->
         return
     except ImportError as _exc_imp24:
         logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
-    total_samples = int(sample_rate * duration)
-    samples_py = [0.0] * total_samples
-    for i in range(total_samples):
-        t_val = i / sample_rate
-        val = 0.45 * math.sin(2 * math.pi * 35.0 * t_val) + 0.12 * math.sin(
-            2 * math.pi * 70.0 * t_val
-        )
-        samples_py[i] = max(-1.0, min(1.0, val))
-    tmp_path = output_wav.with_suffix(f".tmp.{os.getpid()}")
-    with wave.open(str(tmp_path), "wb") as wf:
-        wf.setnchannels(2)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        packed_frames = bytearray()
-        for s in samples_py:
-            val = max(-32767, min(32767, int(s * 32767)))
-            packed = struct.pack("<hh", val, val)
-            packed_frames.extend(packed)
-        wf.writeframes(packed_frames)
-    tmp_path.replace(output_wav)
-    logger.info(
-        f"Generated procedural 35Hz sub-bass stem: {output_wav.name} ({duration:.2f}s)"
-    )
+    _write_sub_bass_stem_pure_python(output_wav, duration, sample_rate)
 
 
 class AudioMixerMaster:

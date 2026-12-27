@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -135,6 +135,35 @@ class _RepurposeRequest:
     word_triggers: list[dict[str, Any]] | None
     export_clean_broll: bool
 
+
+
+@dataclass(frozen=True)
+class _RepurposeOptions:
+    """Options bundle for repurpose_to_vertical_short (IMP-0025 slice 12)."""
+
+    script: str = ""
+    source_video_path: str | Path | None = None
+    audio_path: str | Path | None = None
+    output_dir: str | Path | None = None
+    style: str = "editorial_karaoke"
+    safe_zone_profile: str = "youtube_shorts"
+    target_duration_sec: float = 15.0
+    width: int = 1080
+    height: int = 1920
+    fps: int = 24
+    word_timings: list[dict[str, Any]] | None = None
+    word_triggers: list[dict[str, Any]] | None = None
+    export_clean_broll: bool = True
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _RepurposeOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"repurpose_to_vertical_short got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
 
 
 class ShortsRepurposerEngine:
@@ -573,18 +602,31 @@ class ShortsRepurposerEngine:
         return result
 
     def repurpose_to_vertical_short(
-        self, title: str, script: str = "", source_video_path: str | Path | None = None,
-        audio_path: str | Path | None = None, output_dir: str | Path | None = None, style: str = "editorial_karaoke",
-        safe_zone_profile: str = "youtube_shorts", target_duration_sec: float = 15.0, width: int = 1080,
-        height: int = 1920, fps: int = 24, word_timings: list[dict[str, Any]] | None = None,
-        word_triggers: list[dict[str, Any]] | None = None, export_clean_broll: bool = True,
+        self, title: str,
+        options: _RepurposeOptions | None = None, **legacy_kwargs: Any,
     ) -> ShortsRepurposeResult:
-        """Produce a 9:16 kinetic-captioned Short plus optional clean (-an) vertical B-roll."""
+        """Produce a 9:16 kinetic-captioned Short plus optional clean (-an) vertical B-roll.
+
+        Preferred form passes a _RepurposeOptions bundle; legacy keyword
+        arguments (script=, width=, ...) are still accepted.
+        """
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "repurpose_to_vertical_short: pass either options= or legacy keyword arguments, not both"
+            )
+        resolved = options if options is not None else _RepurposeOptions.from_legacy(legacy_kwargs)
+        return self._repurpose_with_options(title, resolved)
+
+    def _repurpose_with_options(
+        self, title: str, opts: _RepurposeOptions
+    ) -> ShortsRepurposeResult:
         prepared = self._prepare_repurpose(_RepurposeRequest(
-            title=title, script=script, source_video_path=source_video_path, audio_path=audio_path,
-            output_dir=output_dir, style=style, safe_zone_profile=safe_zone_profile,
-            target_duration_sec=target_duration_sec, width=width, height=height, fps=fps,
-            word_timings=word_timings, word_triggers=word_triggers, export_clean_broll=export_clean_broll,
+            title=title, script=opts.script, source_video_path=opts.source_video_path,
+            audio_path=opts.audio_path, output_dir=opts.output_dir, style=opts.style,
+            safe_zone_profile=opts.safe_zone_profile,
+            target_duration_sec=opts.target_duration_sec, width=opts.width, height=opts.height,
+            fps=opts.fps, word_timings=opts.word_timings, word_triggers=opts.word_triggers,
+            export_clean_broll=opts.export_clean_broll,
         ))
         if isinstance(prepared, ShortsRepurposeResult):
             return prepared

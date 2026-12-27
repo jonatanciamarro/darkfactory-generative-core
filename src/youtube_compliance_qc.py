@@ -235,6 +235,36 @@ class YouTubeComplianceQC:
 
         return remediated_title, remediated_description, issues, has_critical_blocker
 
+    def _audit_thumbnail_dimensions(
+        self, thumbnail_path: Path, issues: list[ComplianceIssue]
+    ) -> bool:
+        """Dimension/aspect checks for audit_thumbnail; False means fatal (slice 12 extraction)."""
+        try:
+            from PIL import Image
+            with Image.open(thumbnail_path) as img:
+                width, height = img.size
+                if width < 1280 or height < 720:
+                    issues.append(
+                        ComplianceIssue(
+                            category="thumbnail",
+                            severity="WARNING",
+                            message=f"Thumbnail resolution ({width}x{height}) is below optimal 1280x720",
+                        )
+                    )
+                aspect = width / height
+                if not (1.6 <= aspect <= 1.9):
+                    issues.append(
+                        ComplianceIssue(
+                            category="thumbnail",
+                            severity="ERROR",
+                            message=f"Thumbnail aspect ratio ({aspect:.2f}) deviates from required 16:9 (1.78)",
+                        )
+                    )
+                    return False
+        except ImportError as _exc_imp24:
+            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+        return True
+
     def audit_thumbnail(self, thumbnail_path: Path | None) -> tuple[bool, list[ComplianceIssue]]:
         """Audits custom thumbnail for size, dimensions and prohibited imagery."""
         issues: list[ComplianceIssue] = []
@@ -261,30 +291,8 @@ class YouTubeComplianceQC:
             return False, issues
 
         # Dimension check (min 1280x720, aspect ratio approx 16:9)
-        try:
-            from PIL import Image
-            with Image.open(thumbnail_path) as img:
-                width, height = img.size
-                if width < 1280 or height < 720:
-                    issues.append(
-                        ComplianceIssue(
-                            category="thumbnail",
-                            severity="WARNING",
-                            message=f"Thumbnail resolution ({width}x{height}) is below optimal 1280x720",
-                        )
-                    )
-                aspect = width / height
-                if not (1.6 <= aspect <= 1.9):
-                    issues.append(
-                        ComplianceIssue(
-                            category="thumbnail",
-                            severity="ERROR",
-                            message=f"Thumbnail aspect ratio ({aspect:.2f}) deviates from required 16:9 (1.78)",
-                        )
-                    )
-                    return False, issues
-        except ImportError as _exc_imp24:
-            logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+        if not self._audit_thumbnail_dimensions(thumbnail_path, issues):
+            return False, issues
 
         return True, issues
 

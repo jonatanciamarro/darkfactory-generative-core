@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -187,6 +188,28 @@ class CodecReadinessAudit(_FrozenDTO):
     is_4k_or_1440p: bool
     allocated_youtube_codec: str
     recommendation: str
+
+
+@dataclass(frozen=True)
+class _KeyMomentsOptions:
+    """Options bundle for generate_key_moments_json_ld (IMP-0025 slice 12)."""
+
+    project_id: str
+    title: str
+    description: str
+    duration_sec: float
+    chapters: list[dict[str, Any]]
+    video_url: str = ""
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> "_KeyMomentsOptions":
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"generate_key_moments_json_ld got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
 
 
 class YouTubeAlgorithmBooster:
@@ -416,21 +439,59 @@ class YouTubeAlgorithmBooster:
 
     def generate_key_moments_json_ld(
         self,
-        project_id: str,
-        title: str,
-        description: str,
-        duration_sec: float,
-        chapters: list[dict[str, Any]],
-        video_url: str = "",
+        *args: Any,
+        options: _KeyMomentsOptions | None = None,
+        **legacy_kwargs: Any,
     ) -> KeyMomentsJsonLd:
-        """Generates Schema.org VideoObject with Chapter Clip markup for Google Search 'Key Moments' carousels."""
+        """Generates Schema.org VideoObject with Chapter Clip markup for Google Search 'Key Moments' carousels.
+
+        Preferred form passes an _KeyMomentsOptions bundle; positional
+        arguments in field order and legacy keyword arguments still work.
+        """
+        field_order = (
+            "project_id",
+            "title",
+            "description",
+            "duration_sec",
+            "chapters",
+            "video_url",
+        )
+        if len(args) > len(field_order):
+            raise TypeError(
+                f"generate_key_moments_json_ld expected at most {len(field_order)} "
+                f"positional arguments, got {len(args)}"
+            )
+        if (args and (options is not None or legacy_kwargs)) or (
+            options is not None and legacy_kwargs
+        ):
+            raise TypeError(
+                "generate_key_moments_json_ld: pass either options= or legacy "
+                "keyword arguments, not both"
+            )
+        if args:
+            merged = dict(zip(field_order, args))
+            for key in legacy_kwargs:
+                if key in merged:
+                    raise TypeError(
+                        f"generate_key_moments_json_ld got multiple values for argument '{key}'"
+                    )
+            resolved = _KeyMomentsOptions.from_legacy({**merged, **legacy_kwargs})
+        elif options is not None:
+            resolved = options
+        else:
+            resolved = _KeyMomentsOptions.from_legacy(legacy_kwargs)
+        return self._generate_key_moments_with_options(resolved)
+
+    def _generate_key_moments_with_options(
+        self, opts: _KeyMomentsOptions
+    ) -> KeyMomentsJsonLd:
         clips = []
-        for i, ch in enumerate(chapters):
+        for i, ch in enumerate(opts.chapters):
             start_sec = ch.get("time_sec", 0.0)
             end_sec = (
-                chapters[i + 1].get("time_sec", duration_sec)
-                if i + 1 < len(chapters)
-                else duration_sec
+                opts.chapters[i + 1].get("time_sec", opts.duration_sec)
+                if i + 1 < len(opts.chapters)
+                else opts.duration_sec
             )
             clips.append(
                 {
@@ -438,20 +499,20 @@ class YouTubeAlgorithmBooster:
                     "name": ch.get("title_en", f"Chapter {i + 1}"),
                     "startOffset": int(start_sec),
                     "endOffset": int(end_sec),
-                    "url": f"{video_url}&t={int(start_sec)}s"
-                    if video_url
-                    else f"https://youtu.be/{project_id}&t={int(start_sec)}s",
+                    "url": f"{opts.video_url}&t={int(start_sec)}s"
+                    if opts.video_url
+                    else f"https://youtu.be/{opts.project_id}&t={int(start_sec)}s",
                 }
             )
-        duration_min = int(duration_sec // 60)
-        duration_s = int(duration_sec % 60)
+        duration_min = int(opts.duration_sec // 60)
+        duration_s = int(opts.duration_sec % 60)
         iso_duration = f"PT{duration_min}M{duration_s}S"
         return KeyMomentsJsonLd.model_validate(
             {
                 "@context": "https://schema.org",
                 "@type": "VideoObject",
-                "name": title,
-                "description": description[:200],
+                "name": opts.title,
+                "description": opts.description[:200],
                 "duration": iso_duration,
                 "hasPart": clips,
             }
@@ -1011,7 +1072,11 @@ class YouTubeAlgorithmBooster:
                     width = int(streams[0].get("width", width))
                     height = int(streams[0].get("height", height))
             except Exception as _exc_imp24:  # noqa: BLE001
-                logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+                logger.debug(
+                    "Suppressed exception (%s): %s",
+                    type(_exc_imp24).__name__,
+                    _exc_imp24,
+                )
         is_4k_or_1440p = (
             width >= 2560 and height >= 1440 or (width >= 3840 and height >= 2160)
         )

@@ -17,7 +17,7 @@ import logging
 import shutil
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -104,26 +104,50 @@ class _SceneWorkContext:
     jobs_by_scene: dict[int, dict[str, RenderJobSpec]]
 
 
+@dataclass(frozen=True)
+class _MotionAssetOptions:
+    """Settings bundle for MotionAssetPipeline (IMP-0025 slice 12)."""
+
+    broll_dir: Path | str | None = None
+    dry_run: bool = False
+    force: bool = False
+    enable_cinetic: bool = True
+    enable_argon: bool = True
+    enable_render_progress: bool = True
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _MotionAssetOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"MotionAssetPipeline got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 class MotionAssetPipeline:
     """Orchestrates pre-synthesis of motion graphics and tactical visual assets."""
 
     def __init__(
         self,
         output_dir: Path | str | None = None,
-        broll_dir: Path | str | None = None,
-        dry_run: bool = False,
-        force: bool = False,
-        enable_cinetic: bool = True,
-        enable_argon: bool = True,
-        enable_render_progress: bool = True,
+        *,
+        options: _MotionAssetOptions | None = None,
+        **legacy_kwargs: Any,
     ) -> None:
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "MotionAssetPipeline: pass either options= or legacy keyword arguments, not both"
+            )
+        opts = options if options is not None else _MotionAssetOptions.from_legacy(legacy_kwargs)
         self.output_dir = Path(output_dir).resolve() if output_dir else MOTION_DIR.resolve()
-        self.broll_dir = Path(broll_dir).resolve() if broll_dir else BROLL_DIR.resolve()
-        self.dry_run = dry_run
-        self.force = force
-        self.enable_cinetic = enable_cinetic
-        self.enable_argon = enable_argon
-        self.enable_render_progress = enable_render_progress
+        self.broll_dir = Path(opts.broll_dir).resolve() if opts.broll_dir else BROLL_DIR.resolve()
+        self.dry_run = opts.dry_run
+        self.force = opts.force
+        self.enable_cinetic = opts.enable_cinetic
+        self.enable_argon = opts.enable_argon
+        self.enable_render_progress = opts.enable_render_progress
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.broll_dir.mkdir(parents=True, exist_ok=True)

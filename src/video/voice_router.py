@@ -123,6 +123,20 @@ class RoutedNarrationResult:
     metadata: NarrationMetadata = field(default_factory=NarrationMetadata)
 
 
+@dataclass(frozen=True)
+class _EngineExecutionRequest:
+    """Bundle for MasterVoiceRouter._execute_specific_engine (IMP-0025 slice 12)."""
+
+    video_id: str
+    scene_id: str
+    script: str
+    emotion: str
+    speed: float
+    engine: str
+    voice_id: str
+    lock: NarratorLock
+
+
 class MasterVoiceRouter:
     """Orchestrates narration across tiers while strictly enforcing single-narrator unity."""
 
@@ -225,7 +239,7 @@ class MasterVoiceRouter:
             logger.info(
                 f"Enforcing Narrator Lock for video '{video_id}' scene '{scene_id}': {target_engine} ({target_voice})"
             )
-            return self._execute_specific_engine(
+            return self._execute_specific_engine(_EngineExecutionRequest(
                 video_id=video_id,
                 scene_id=scene_id,
                 script=script,
@@ -234,7 +248,7 @@ class MasterVoiceRouter:
                 engine=target_engine,
                 voice_id=target_voice,
                 lock=existing_lock,
-            )
+            ))
         candidates = [ENGINE_COSYVOICE, ENGINE_KOKORO_LOCAL, ENGINE_DEEPGRAM]
         if preferred_engine and preferred_engine in candidates:
             candidates.remove(preferred_engine)
@@ -268,17 +282,12 @@ class MasterVoiceRouter:
         )
 
     def _execute_specific_engine(
-        self,
-        video_id: str,
-        scene_id: str,
-        script: str,
-        emotion: str,
-        speed: float,
-        engine: str,
-        voice_id: str,
-        lock: NarratorLock,
+        self, request: _EngineExecutionRequest
     ) -> RoutedNarrationResult:
         """Execute the exact locked engine. Fails fast if locked engine is unavailable."""
+        video_id, scene_id, script = request.video_id, request.scene_id, request.script
+        emotion, speed, engine = request.emotion, request.speed, request.engine
+        voice_id, lock = request.voice_id, request.lock
         try:
             result = self._attempt_engine(
                 video_id=video_id,

@@ -10,7 +10,7 @@ import logging
 import os
 import sys
 import wave
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -128,6 +128,27 @@ class AutoFoleyMixResult:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class _AutoFoleyOptions:
+    """Options bundle for mix_with_auto_foley (IMP-0025 slice 12)."""
+
+    trigger_events: list[dict[str, Any]] | None = None
+    soundtrack_path: Path | str | None = None
+    music_volume: float = 0.22
+    foley_volume: float = 0.45
+    ducking: bool = True
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _AutoFoleyOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"mix_with_auto_foley got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
 
 
 class DarkFactoryAudioEngine:
@@ -731,16 +752,24 @@ class DarkFactoryAudioEngine:
         )
 
     def mix_with_auto_foley(
-        self,
-        voice_path: Path | str,
-        output_path: Path | str,
-        trigger_events: list[dict[str, Any]] | None = None,
-        soundtrack_path: Path | str | None = None,
-        music_volume: float = 0.22,
-        foley_volume: float = 0.45,
-        ducking: bool = True,
+        self, voice_path: Path | str, output_path: Path | str,
+        options: _AutoFoleyOptions | None = None, **legacy_kwargs: Any,
     ) -> AutoFoleyMixResult:
-        """Synthesize CC0 foley stem from timeline triggers and mix 3-stem documentary audio."""
+        """Synthesize CC0 foley stem from timeline triggers and mix 3-stem documentary audio.
+
+        Preferred form passes an _AutoFoleyOptions bundle; legacy keyword
+        arguments (trigger_events=, music_volume=, ...) are still accepted.
+        """
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "mix_with_auto_foley: pass either options= or legacy keyword arguments, not both"
+            )
+        resolved = options if options is not None else _AutoFoleyOptions.from_legacy(legacy_kwargs)
+        return self._mix_with_auto_foley_with_options(voice_path, output_path, resolved)
+
+    def _mix_with_auto_foley_with_options(
+        self, voice_path: Path | str, output_path: Path | str, opts: _AutoFoleyOptions
+    ) -> AutoFoleyMixResult:
         from src.video.ffmpeg_processor import probe_audio_duration
         from src.video.foley_library import FoleyLibrary
 
@@ -750,7 +779,7 @@ class DarkFactoryAudioEngine:
 
         total_dur = max(1.0, probe_audio_duration(v_path))
         lib = FoleyLibrary()
-        cues = lib.build_cues_from_triggers(trigger_events or [])
+        cues = lib.build_cues_from_triggers(opts.trigger_events or [])
         out_p = Path(output_path).resolve()
         foley_wav = out_p.with_name(f"{out_p.stem}_foley.wav")
         foley_res = lib.build_foley_stem(
@@ -761,12 +790,12 @@ class DarkFactoryAudioEngine:
 
         mixed_path = self.mix_multitrack_documentary(
             voice_path=v_path,
-            soundtrack_path=soundtrack_path,
+            soundtrack_path=opts.soundtrack_path,
             foley_path=foley_res.sfx_track_path,
             output_path=out_p,
-            music_volume=music_volume,
-            foley_volume=foley_volume,
-            ducking=ducking,
+            music_volume=opts.music_volume,
+            foley_volume=opts.foley_volume,
+            ducking=opts.ducking,
         )
         return AutoFoleyMixResult(
             mixed_audio_path=Path(mixed_path).as_posix(),

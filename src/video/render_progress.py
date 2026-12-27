@@ -27,6 +27,7 @@ import statistics
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import IO, Any, Literal
 
@@ -144,27 +145,49 @@ def work_units_for(engine: str, frames: int, width: int, height: int) -> float:
     return max(1, frames) * pixel_ratio * cost
 
 
+@dataclass(frozen=True)
+class _RenderJobInput:
+    """Bundle for make_render_job (IMP-0025 slice 12)."""
+
+    job_id: str
+    engine: str
+    scene_id: int
+    duration_sec: float
+    fps: int
+    width: int
+    height: int
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _RenderJobInput:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"make_render_job got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 def make_render_job(
-    *,
-    job_id: str,
-    engine: str,
-    scene_id: int,
-    duration_sec: float,
-    fps: int,
-    width: int,
-    height: int,
+    spec: _RenderJobInput | None = None, **legacy_kwargs: Any
 ) -> RenderJobSpec:
-    frames = max(1, round(duration_sec * fps))
+    """Builds a RenderJobSpec from a spec bundle or legacy keyword arguments."""
+    if spec is not None and legacy_kwargs:
+        raise TypeError(
+            "make_render_job: pass either options= or legacy keyword arguments, not both"
+        )
+    resolved = spec if spec is not None else _RenderJobInput.from_legacy(legacy_kwargs)
+    frames = max(1, round(resolved.duration_sec * resolved.fps))
     return RenderJobSpec(
-        job_id=job_id,
-        engine=engine,
-        scene_id=scene_id,
-        duration_sec=duration_sec,
-        fps=fps,
-        width=width,
-        height=height,
+        job_id=resolved.job_id,
+        engine=resolved.engine,
+        scene_id=resolved.scene_id,
+        duration_sec=resolved.duration_sec,
+        fps=resolved.fps,
+        width=resolved.width,
+        height=resolved.height,
         frames=frames,
-        work_units=work_units_for(engine, frames, width, height),
+        work_units=work_units_for(resolved.engine, frames, resolved.width, resolved.height),
     )
 
 
@@ -272,6 +295,35 @@ def _engine_rate(
     return DEFAULT_WORK_UNITS_PER_SEC.get(engine, _DEFAULT_ENGINE_RATE), 0, False
 
 
+def _estimate_engine_jobs(
+    engine: str,
+    engine_jobs: list[RenderJobSpec],
+    history: RenderTimingHistory | None,
+) -> tuple[EngineEstimate, float, float, float, float, bool]:
+    """Estimate one engine's share of the plan (IMP-0025 slice 12 extraction)."""
+    work = sum(j.work_units for j in engine_jobs)
+    rate, samples, calibrated = _engine_rate(engine, history)
+    exp = work / rate
+    if calibrated:
+        lo, hi = exp * _CALIBRATED_LOW, exp * _CALIBRATED_HIGH
+    elif samples > 0:
+        lo, hi = exp * 0.6, exp * 1.8
+    else:
+        lo, hi = exp * _UNCALIBRATED_LOW, exp * _UNCALIBRATED_HIGH
+    entry = EngineEstimate(
+        engine=engine,
+        jobs=len(engine_jobs),
+        work_units=work,
+        expected_sec=exp,
+        low_sec=lo,
+        high_sec=hi,
+        work_units_per_sec=rate,
+        samples=samples,
+        calibrated=calibrated,
+    )
+    return entry, work, exp, lo, hi, calibrated
+
+
 def estimate_render(
     jobs: list[RenderJobSpec] | tuple[RenderJobSpec, ...],
     *,
@@ -288,27 +340,11 @@ def estimate_render(
     expected = low = high = 0.0
     all_calibrated = bool(by_engine)
     for engine, engine_jobs in by_engine.items():
-        work = sum(j.work_units for j in engine_jobs)
-        rate, samples, calibrated = _engine_rate(engine, history)
-        exp = work / rate
-        if calibrated:
-            lo, hi = exp * _CALIBRATED_LOW, exp * _CALIBRATED_HIGH
-        elif samples > 0:
-            lo, hi = exp * 0.6, exp * 1.8
-        else:
-            lo, hi = exp * _UNCALIBRATED_LOW, exp * _UNCALIBRATED_HIGH
-        all_calibrated = all_calibrated and calibrated
-        breakdown[engine] = EngineEstimate(
-            engine=engine,
-            jobs=len(engine_jobs),
-            work_units=work,
-            expected_sec=exp,
-            low_sec=lo,
-            high_sec=hi,
-            work_units_per_sec=rate,
-            samples=samples,
-            calibrated=calibrated,
+        entry, work, exp, lo, hi, calibrated = _estimate_engine_jobs(
+            engine, engine_jobs, history
         )
+        all_calibrated = all_calibrated and calibrated
+        breakdown[engine] = entry
         total_work += work
         expected += exp
         low += lo
@@ -381,36 +417,64 @@ def format_progress_line(snapshot: RenderSnapshot, width: int = 24) -> str:
     )
 
 
+@dataclass(frozen=True)
+class _RenderTrackerOptions:
+    """Settings bundle for RenderProgressTracker (IMP-0025 slice 12)."""
+
+    estimate: RenderEstimate | None = None
+    history: RenderTimingHistory | None = None
+    snapshot_path: Path | str | None = None
+    clock: Callable[[], float] = time.monotonic
+    stream: IO[str] | None = None
+    emit_terminal: bool | None = None
+    min_emit_interval: float = 0.25
+    record_history: bool = True
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _RenderTrackerOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"RenderProgressTracker got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 class RenderProgressTracker:
     """Acompanha execução real do plano: frames -> percentual ponderado -> ETA observado."""
 
     def __init__(
         self,
-        jobs: list[RenderJobSpec] | tuple[RenderJobSpec, ...],
+        jobs: list[RenderJobSpec] | tuple[RenderJobSpec, ...] | None = None,
         *,
-        estimate: RenderEstimate | None = None,
-        history: RenderTimingHistory | None = None,
-        snapshot_path: Path | str | None = None,
-        clock: Callable[[], float] = time.monotonic,
-        stream: IO[str] | None = None,
-        emit_terminal: bool | None = None,
-        min_emit_interval: float = 0.25,
-        record_history: bool = True,
+        options: _RenderTrackerOptions | None = None,
+        **legacy_kwargs: Any,
     ) -> None:
+        if jobs is None:
+            jobs = legacy_kwargs.pop("jobs", None)
+        if jobs is None:
+            raise TypeError("RenderProgressTracker missing required argument: 'jobs'")
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "RenderProgressTracker: pass either options= or legacy keyword arguments, not both"
+            )
+        opts = options if options is not None else _RenderTrackerOptions.from_legacy(legacy_kwargs)
         self._jobs: dict[str, RenderJobSpec] = {j.job_id: j for j in jobs}
-        self._estimate = estimate or estimate_render(list(jobs), history=history)
-        self._history = history
-        self._snapshot_path = Path(snapshot_path) if snapshot_path else None
-        self._clock = clock
-        self._stream: IO[str] = stream if stream is not None else sys.stdout
+        self._estimate = opts.estimate or estimate_render(list(jobs), history=opts.history)
+        self._history = opts.history
+        self._snapshot_path = Path(opts.snapshot_path) if opts.snapshot_path else None
+        self._clock = opts.clock
+        self._stream: IO[str] = opts.stream if opts.stream is not None else sys.stdout
+        emit_terminal = opts.emit_terminal
         if emit_terminal is None:
             is_tty = bool(getattr(self._stream, "isatty", lambda: False)())
             emit_terminal = (
                 is_tty and os.environ.get("DARKFACTORY_RENDER_PROGRESS") != "off"
             )
         self._emit_terminal = emit_terminal
-        self._min_emit_interval = max(0.0, min_emit_interval)
-        self._record_history = record_history
+        self._min_emit_interval = max(0.0, opts.min_emit_interval)
+        self._record_history = opts.record_history
 
         self._t0: float | None = None
         self._last_emit = 0.0

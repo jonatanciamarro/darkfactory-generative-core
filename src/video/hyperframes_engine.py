@@ -18,7 +18,7 @@ import re
 import subprocess
 import uuid
 import zlib
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -343,6 +343,36 @@ class _TypographyStampContext:
     accent_rgb: tuple[int, int, int]
 
 
+@dataclass(frozen=True)
+class _PreviewGateOptions:
+    """Options bundle for render_preview_gate (IMP-0025 slice 12)."""
+
+    subtitle: str = ""
+    output_path: str | Path | None = None
+    duration_sec: float = 20.0
+    max_duration_sec: float = 20.0
+    width: int | None = None
+    height: int | None = None
+    fps: int | None = None
+    data: dict[str, Any] | None = None
+    use_hyperframes_cli: bool = False
+    force_procedural: bool = True
+    seed: int | None = None
+    personality: str | None = None
+    run_qa_gate: bool = True
+    vision_critique: bool = False
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _PreviewGateOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"render_preview_gate got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 class HyperFramesMotionEngine:
     """Deterministic motion overlay & isometric diagram generator."""
 
@@ -542,44 +572,43 @@ class HyperFramesMotionEngine:
 """
 
     def render_preview_gate(
-        self,
-        template: str,
-        title: str,
-        subtitle: str = "",
-        output_path: str | Path | None = None,
-        duration_sec: float = 20.0,
-        max_duration_sec: float = 20.0,
-        width: int | None = None,
-        height: int | None = None,
-        fps: int | None = None,
-        data: dict[str, Any] | None = None,
-        use_hyperframes_cli: bool = False,
-        force_procedural: bool = True,
-        seed: int | None = None,
-        personality: str | None = None,
-        run_qa_gate: bool = True,
-        vision_critique: bool = False,
+        self, template: str, title: str,
+        options: _PreviewGateOptions | None = None, **legacy_kwargs: Any,
     ) -> MotionCompositionResult:
-        """Render a deterministic preview clamped strictly to <= 20s before full commitment."""
-        capped_limit = min(float(max_duration_sec), 20.0)
-        clamped_duration = max(0.5, min(float(duration_sec), capped_limit))
+        """Render a deterministic preview clamped strictly to <= 20s before full commitment.
+
+        Preferred form passes a _PreviewGateOptions bundle; legacy keyword
+        arguments (subtitle=, duration_sec=, ...) are still accepted.
+        """
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "render_preview_gate: pass either options= or legacy keyword arguments, not both"
+            )
+        resolved = options if options is not None else _PreviewGateOptions.from_legacy(legacy_kwargs)
+        return self._render_preview_gate_with_options(template, title, resolved)
+
+    def _render_preview_gate_with_options(
+        self, template: str, title: str, opts: _PreviewGateOptions
+    ) -> MotionCompositionResult:
+        capped_limit = min(float(opts.max_duration_sec), 20.0)
+        clamped_duration = max(0.5, min(float(opts.duration_sec), capped_limit))
         result = self.render_motion_clip(
             template=template,
             title=title,
-            subtitle=subtitle,
-            output_path=output_path,
+            subtitle=opts.subtitle,
+            output_path=opts.output_path,
             duration_sec=clamped_duration,
-            width=width,
-            height=height,
-            fps=fps,
-            data=data,
-            use_hyperframes_cli=use_hyperframes_cli,
-            force_procedural=force_procedural,
+            width=opts.width,
+            height=opts.height,
+            fps=opts.fps,
+            data=opts.data,
+            use_hyperframes_cli=opts.use_hyperframes_cli,
+            force_procedural=opts.force_procedural,
             muted=True,
-            seed=seed,
-            personality=personality,
-            run_qa_gate=run_qa_gate,
-            vision_critique=vision_critique,
+            seed=opts.seed,
+            personality=opts.personality,
+            run_qa_gate=opts.run_qa_gate,
+            vision_critique=opts.vision_critique,
         )
         result.is_preview_gate = True
         return result

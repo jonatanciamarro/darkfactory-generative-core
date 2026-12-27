@@ -19,7 +19,7 @@ import subprocess
 import sys
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -91,25 +91,49 @@ class DocumentaryCompositionResult:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class _ComposerOptions:
+    """Settings bundle for DocumentaryComposer (IMP-0025 slice 12)."""
+
+    research_engine: PublicDomainResearchEngine | None = None
+    voice_aligner: VoiceAligner | None = None
+    map_animator: MapAnimator | None = None
+    graphics_engine: TacticalGraphicsEngine | None = None
+    otio_exporter: UniversalTimelineExporter | None = None
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _ComposerOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"DocumentaryComposer got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 class DocumentaryComposer:
     """Assembles word-timed documentary episodes from PD dossiers and vector maps."""
 
     def __init__(
         self,
         output_dir: Path | str | None = None,
-        research_engine: PublicDomainResearchEngine | None = None,
-        voice_aligner: VoiceAligner | None = None,
-        map_animator: MapAnimator | None = None,
-        graphics_engine: TacticalGraphicsEngine | None = None,
-        otio_exporter: UniversalTimelineExporter | None = None,
+        *,
+        options: _ComposerOptions | None = None,
+        **legacy_kwargs: Any,
     ) -> None:
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "DocumentaryComposer: pass either options= or legacy keyword arguments, not both"
+            )
+        opts = options if options is not None else _ComposerOptions.from_legacy(legacy_kwargs)
         self.output_dir = Path(output_dir).resolve() if output_dir else DEFAULT_EPISODES_DIR.resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.research_engine = research_engine or PublicDomainResearchEngine()
-        self.voice_aligner = voice_aligner or VoiceAligner()
-        self.map_animator = map_animator or MapAnimator(output_dir=self.output_dir / "maps")
-        self.graphics_engine = graphics_engine or TacticalGraphicsEngine()
-        self.otio_exporter = otio_exporter or UniversalTimelineExporter(fps=24.0)
+        self.research_engine = opts.research_engine or PublicDomainResearchEngine()
+        self.voice_aligner = opts.voice_aligner or VoiceAligner()
+        self.map_animator = opts.map_animator or MapAnimator(output_dir=self.output_dir / "maps")
+        self.graphics_engine = opts.graphics_engine or TacticalGraphicsEngine()
+        self.otio_exporter = opts.otio_exporter or UniversalTimelineExporter(fps=24.0)
 
     @staticmethod
     def _build_archival_ken_burns_clip(

@@ -104,6 +104,25 @@ class _DryRunInputs:
 
 
 @dataclass(frozen=True)
+class _UploadRecordInputs:
+    """Bundle for _build_upload_record (IMP-0025 slice 12)."""
+
+    video_id: Any
+    video_url: str
+    title: str
+    privacy_status: str
+    video_path: Path
+    is_dry_run: bool
+    localizations: dict[str, dict[str, str]] | None
+    caption_tracks: dict[str, Path] | None
+    audio_tracks: dict[str, Any] | None
+    chapters: list[dict[str, Any]] | None
+    allow_audio_remixing: bool
+    qc_report: Any = None
+    pinned_comment_text: str | None = None
+
+
+@dataclass(frozen=True)
 class _UploadOptions:
     """Optional upload settings bundle; legacy kwargs are mapped onto it by upload_video."""
 
@@ -239,29 +258,27 @@ class YouTubePublisher:
             logger.warning(f"Could not generate automatic algorithm booster metadata: {e}")
         return metadata
 
-    def _build_upload_record(
-        self, *, video_id: Any, video_url: str, title: str, privacy_status: str, video_path: Path,
-        is_dry_run: bool, localizations: dict[str, dict[str, str]] | None,
-        caption_tracks: dict[str, Path] | None, audio_tracks: dict[str, Any] | None,
-        chapters: list[dict[str, Any]] | None, allow_audio_remixing: bool,
-        qc_report: Any = None, pinned_comment_text: str | None = None,
-    ) -> dict[str, Any]:
+    def _build_upload_record(self, inputs: _UploadRecordInputs) -> dict[str, Any]:
         """Builds the history record shared in shape by dry-run and real uploads."""
         record: dict[str, Any] = {
-            "video_id": video_id,
-            "video_url": video_url,
-            "title": title,
-            "privacy_status": privacy_status,
+            "video_id": inputs.video_id,
+            "video_url": inputs.video_url,
+            "title": inputs.title,
+            "privacy_status": inputs.privacy_status,
             "uploaded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "file_path": str(video_path),
-            "is_dry_run": is_dry_run,
+            "file_path": str(inputs.video_path),
+            "is_dry_run": inputs.is_dry_run,
         }
-        if is_dry_run:
-            record["compliance_score"] = qc_report.compliance_score if qc_report else 100
-            record["compliance_status"] = qc_report.status.value if qc_report else "SKIPPED"
-        record.update(self._record_metadata(localizations, caption_tracks, audio_tracks, chapters, allow_audio_remixing))
-        if is_dry_run:
-            record["pinned_comment_preview"] = pinned_comment_text[:120] if pinned_comment_text else ""
+        if inputs.is_dry_run:
+            record["compliance_score"] = inputs.qc_report.compliance_score if inputs.qc_report else 100
+            record["compliance_status"] = inputs.qc_report.status.value if inputs.qc_report else "SKIPPED"
+        record.update(self._record_metadata(
+            inputs.localizations, inputs.caption_tracks, inputs.audio_tracks,
+            inputs.chapters, inputs.allow_audio_remixing))
+        if inputs.is_dry_run:
+            record["pinned_comment_preview"] = (
+                inputs.pinned_comment_text[:120] if inputs.pinned_comment_text else ""
+            )
         return record
 
     @staticmethod
@@ -383,14 +400,14 @@ class YouTubePublisher:
         """Simulates the upload, records the dry-run ledger entry, and returns it."""
         logger.info(f"[DRY-RUN] Simulating upload of '{inputs.video_path.name}' as '{inputs.privacy_status}'")
         simulated_id = f"simulated_yt_{int(time.time())}"
-        record = self._build_upload_record(
+        record = self._build_upload_record(_UploadRecordInputs(
             video_id=simulated_id, video_url=f"https://youtu.be/{simulated_id}", title=inputs.title,
             privacy_status=inputs.privacy_status, video_path=inputs.video_path, is_dry_run=True,
             localizations=inputs.localizations, caption_tracks=inputs.caption_tracks,
             audio_tracks=inputs.audio_tracks, chapters=inputs.chapters,
             allow_audio_remixing=inputs.allow_audio_remixing,
             qc_report=inputs.qc_report, pinned_comment_text=inputs.pinned_comment_text,
-        )
+        ))
         self.record_upload(record)
         return record
 
@@ -442,12 +459,12 @@ class YouTubePublisher:
         self._post_pinned_comment(video_id, metadata.pinned_comment_text)
         self._upload_caption_tracks(service, opts.caption_tracks, video_id)
 
-        record = self._build_upload_record(
+        record = self._build_upload_record(_UploadRecordInputs(
             video_id=video_id, video_url=video_url, title=title, privacy_status=opts.privacy_status,
             video_path=video_path, is_dry_run=False, localizations=metadata.localizations,
             caption_tracks=opts.caption_tracks, audio_tracks=metadata.audio_tracks,
             chapters=metadata.chapters, allow_audio_remixing=opts.allow_audio_remixing,
-        )
+        ))
         self.record_upload(record)
         return record
 

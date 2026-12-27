@@ -334,6 +334,24 @@ class WikipediaResearcher:
         )
         return report
 
+    @staticmethod
+    def _annotate_scenes_with_facts(script_data: dict[str, Any], research: ResearchReport) -> None:
+        """Annotates scenes with fact-check notes matching verified facts (slice 12 extraction)."""
+        scenes = script_data.get("scenes", [])
+        for scene in scenes:
+            scene_text = scene.get("audio_text", "").lower()
+            scene_facts = []
+            for fact in research.verified_facts:
+                words = [
+                    w
+                    for w in re.findall("\\w+", fact["statement"].lower())
+                    if len(w) > 4
+                ]
+                if any(w in scene_text for w in words):
+                    scene_facts.append(fact["statement"])
+            if scene_facts:
+                scene["fact_check_notes"] = scene_facts[:2]
+
     def enrich_script(
         self,
         script_path: Path,
@@ -364,20 +382,7 @@ class WikipediaResearcher:
                     ]
             except Exception as _exc_imp24:  # noqa: BLE001
                 logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
-        scenes = script_data.get("scenes", [])
-        for scene in scenes:
-            scene_text = scene.get("audio_text", "").lower()
-            scene_facts = []
-            for fact in research.verified_facts:
-                words = [
-                    w
-                    for w in re.findall("\\w+", fact["statement"].lower())
-                    if len(w) > 4
-                ]
-                if any(w in scene_text for w in words):
-                    scene_facts.append(fact["statement"])
-            if scene_facts:
-                scene["fact_check_notes"] = scene_facts[:2]
+        self._annotate_scenes_with_facts(script_data, research)
         target_out = output_path or script_path
         tmp_path = target_out.with_suffix(f".tmp.{os.getpid()}")
         with open(tmp_path, "w", encoding="utf-8") as f:

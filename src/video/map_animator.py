@@ -209,6 +209,18 @@ class MapAnimationResult:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class _ProjectionRequest:
+    """Bundle for MapAnimator._project_point (IMP-0025 slice 12)."""
+
+    lat: float
+    lon: float
+    bounds: tuple[float, float, float, float]
+    width: int
+    height: int
+    pad_ratio: float = 0.08
+
+
 class MapAnimator:
     """Deterministic offline editorial vector map animation engine."""
 
@@ -217,14 +229,9 @@ class MapAnimator:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
     @staticmethod
-    def _project_point(
-        lat: float,
-        lon: float,
-        bounds: tuple[float, float, float, float],
-        width: int,
-        height: int,
-        pad_ratio: float = 0.08,
-    ) -> tuple[float, float]:
+    def _project_point(request: _ProjectionRequest) -> tuple[float, float]:
+        lat, lon, bounds = request.lat, request.lon, request.bounds
+        width, height, pad_ratio = request.width, request.height, request.pad_ratio
         min_lon, max_lon, min_lat, max_lat = bounds
         lon_span = max(1e-3, max_lon - min_lon)
         lat_span = max(1e-3, max_lat - min_lat)
@@ -270,7 +277,7 @@ class MapAnimator:
 
         land_paths: list[str] = []
         for idx, poly in enumerate(spec["polygons"]):
-            pts = [self._project_point(lat, lon, bounds, width, height) for lon, lat in poly]
+            pts = [self._project_point(_ProjectionRequest(lat, lon, bounds, width, height)) for lon, lat in poly]
             pt_str = " ".join(f"{x},{y}" for x, y in pts)
             land_paths.append(
                 f'<polygon id="land_{idx}" points="{pt_str}" fill="{land_hex}" stroke="{stroke_hex}" stroke-width="2" />'
@@ -278,8 +285,8 @@ class MapAnimator:
 
         route_elems: list[str] = []
         for idx, rt in enumerate(routes or ()):
-            p0 = self._project_point(rt.origin_lat, rt.origin_lon, bounds, width, height)
-            p1 = self._project_point(rt.dest_lat, rt.dest_lon, bounds, width, height)
+            p0 = self._project_point(_ProjectionRequest(rt.origin_lat, rt.origin_lon, bounds, width, height))
+            p1 = self._project_point(_ProjectionRequest(rt.dest_lat, rt.dest_lon, bounds, width, height))
             cx = round((p0[0] + p1[0]) / 2.0, 2)
             cy = round(min(p0[1], p1[1]) - max(35.0, abs(p1[0] - p0[0]) * 0.18), 2)
             rt_col = _safe_hex(rt.color_hex, accent_hex)
@@ -291,7 +298,7 @@ class MapAnimator:
 
         pin_elems: list[str] = []
         for idx, pin in enumerate(pins or ()):
-            px, py = self._project_point(pin.lat, pin.lon, bounds, width, height)
+            px, py = self._project_point(_ProjectionRequest(pin.lat, pin.lon, bounds, width, height))
             p_col = _safe_hex(pin.color_hex, "#EF4444")
             pin_elems.append(
                 f'<g class="map-pin" data-start="{pin.timestamp_sec}" transform="translate({px},{py})">'
@@ -519,7 +526,7 @@ class MapAnimator:
                 # Landmass polygons
                 for poly in spec["polygons"]:
                     pts = np.array(
-                        [_zoom_pt(self._project_point(lat, lon, bounds, width, height)) for lon, lat in poly],
+                        [_zoom_pt(self._project_point(_ProjectionRequest(lat, lon, bounds, width, height))) for lon, lat in poly],
                         dtype=np.int32,
                     )
                     cv2.fillPoly(frame, [pts], land_bgr)
@@ -530,8 +537,8 @@ class MapAnimator:
                     if t_sec < rt.start_sec:
                         continue
                     rt_frac = min(1.0, (t_sec - rt.start_sec) / max(0.05, rt.duration_sec))
-                    p0 = _zoom_pt(self._project_point(rt.origin_lat, rt.origin_lon, bounds, width, height))
-                    p1 = _zoom_pt(self._project_point(rt.dest_lat, rt.dest_lon, bounds, width, height))
+                    p0 = _zoom_pt(self._project_point(_ProjectionRequest(rt.origin_lat, rt.origin_lon, bounds, width, height)))
+                    p1 = _zoom_pt(self._project_point(_ProjectionRequest(rt.dest_lat, rt.dest_lon, bounds, width, height)))
                     ctrl = (
                         int((p0[0] + p1[0]) * 0.5),
                         int(min(p0[1], p1[1]) - max(30, abs(p1[0] - p0[0]) * 0.18)),
@@ -558,7 +565,7 @@ class MapAnimator:
                 for pin in pins:
                     if t_sec < pin.timestamp_sec:
                         continue
-                    px, py = _zoom_pt(self._project_point(pin.lat, pin.lon, bounds, width, height))
+                    px, py = _zoom_pt(self._project_point(_ProjectionRequest(pin.lat, pin.lon, bounds, width, height)))
                     pin_bgr = _hex_to_bgr(pin.color_hex)
                     pulse_r = 9 + int(6 * abs(math.sin((t_sec - pin.timestamp_sec) * 5.0)))
                     cv2.circle(frame, (px, py), pulse_r, pin_bgr, 2, lineType=cv2.LINE_AA)
