@@ -162,6 +162,8 @@ def test_generated_data_artifacts_are_gitignored() -> None:
 def test_imp0031_generated_json_artifacts_are_gitignored() -> None:
     # IMP-0031: JSONs regenerados a cada run/suíte saem do tracking; a árvore
     # fica limpa após execução completa (templates/workflows permanecem).
+    # sfx_manifest.json fica trackeado: é o catálogo/index exigido pelo resolver
+    # de foley em clone limpo (os WAVs locais ficam ignorados).
     lines = {
         line.strip()
         for line in GITIGNORE_PATH.read_text(encoding="utf-8").splitlines()
@@ -176,12 +178,11 @@ def test_imp0031_generated_json_artifacts_are_gitignored() -> None:
         "data/processed/research_dossiers/",
         "data/processed/knowledge_audits/",
         "data/processed/video_coverage_audit.json",
-        "data/sfx/sfx_manifest.json",
     ):
         assert pattern in lines, f".gitignore must ignore generated artifact: {pattern}"
-    assert "!data/sfx/sfx_manifest.json" not in lines, (
-        "sfx_manifest.json is generated from local (untracked) SFX files; "
-        "the tracking exception must be removed"
+    assert "data/sfx/sfx_manifest.json" not in lines, (
+        "sfx_manifest.json is the tracked SFX catalog index required by foley "
+        "resolution/tests on clean clones; do not ignore it"
     )
 
 
