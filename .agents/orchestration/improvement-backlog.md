@@ -56,7 +56,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
-| `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0032` | Required checks na `main` + ratchet por diff do CI que não se auto-pula em PRs | `GOVERNANCE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-26` |
 
 ---
@@ -324,10 +324,11 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Critérios de Aceite**: `doctor` 5/5 PASS neste workspace; paridade local×CI de versão do Python.
 
 ### 🔹 IMP-0031: Higiene documental e artefatos versionados
-- **Categoria**: `GOVERNANCE` | **Status**: `SAVED_NOT_APPROVED`
+- **Categoria**: `GOVERNANCE` | **Status**: `IMPLEMENTED` (2026-12-27; branch `fix/IMP-0031-hygiene`; plan-v2 executado — `docs/plans/imp-0031-hygiene-plan.md`, blast 10/10, DAG t1→t6)
 - **Problema**: `docs/AUDIT_REPORT.md` (2026-11-16) superseded continua como documento corrente; JSONs regenerados a cada run estão trackeados e sujam todo diff (`stanislav_petrov.json`, `video_coverage_audit.json`, `sfx_manifest.json`); testes `test_sprint7–10_*` mantêm nomenclatura histórica.
 - **Solução Proposta**: arquivar/marcar o AUDIT_REPORT como histórico, decisão explícita de untrack dos JSONs gerados (com `.gitignore` correspondente) e rename dos testes de sprint para domínios.
 - **Critérios de Aceite**: `git status` limpo após execução completa do pipeline; nenhum doc superseded apresentado como atual.
+- **Resolução (2026-12-27)**: 18 JSONs gerados fora do tracking via `git rm --cached` (trio explícito + 6 `*self_certification_manifest.json` + `darkfactory_daemon_state.json` + filas `google_veo/minimax_t2v` + `compliance_report.json` + `research_dossiers/` + `knowledge_audits/`), com padrões explícitos no `.gitignore` pinados em `test_ci_workflow.py` (RED→GREEN) e remoção da exceção `!data/sfx/sfx_manifest.json` (manifesto deriva dos SFX locais, eles próprios fora do repo); permanecem trackeados apenas `data/templates/` e `data/workflows/`. AUDIT_REPORT arquivado em `docs/history/AUDIT_REPORT_2026-11-16.md` com banner superseded. Renames: `test_documentary_sync`, `test_foley_and_reverse`, `test_storyboard_and_monetization`, `test_shorts_and_captions`. Suíte completa **663 passed, 3 skipped** com status limpo de JSONs ao final; clone limpo simulado (arquivos fora do disco) **128 passed** nas consumidoras.
 
 ### 🔹 IMP-0032: Required checks + ratchet que não se auto-pula
 - **Categoria**: `GOVERNANCE` | **Status**: `IMPLEMENTED` (2026-12-26; proteção ativa via API + ADR-025) | **Branch**: `fix/IMP-0032-required-checks-ratchet`
