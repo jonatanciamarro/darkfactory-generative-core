@@ -132,7 +132,9 @@ def test_changed_files_ratchet_uses_event_base_sha(workflow_text: str) -> None:
     assert "--depth=1" not in workflow_text
 
 
-def test_changed_files_collection_fails_loudly_on_missing_base(workflow_text: str) -> None:
+def test_changed_files_collection_fails_loudly_on_missing_base(
+    workflow_text: str,
+) -> None:
     # IMP-0032: a missing base commit must fail the job, never degrade to an
     # empty diff that skips the ratchet without anyone noticing.
     assert "git cat-file -e" in workflow_text
@@ -155,6 +157,32 @@ def test_generated_data_artifacts_are_gitignored() -> None:
         "data/processed/narrator_locks.json",
     ):
         assert pattern in lines, f".gitignore must ignore generated artifact: {pattern}"
+
+
+def test_imp0031_generated_json_artifacts_are_gitignored() -> None:
+    # IMP-0031: JSONs regenerados a cada run/suíte saem do tracking; a árvore
+    # fica limpa após execução completa (templates/workflows permanecem).
+    lines = {
+        line.strip()
+        for line in GITIGNORE_PATH.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    }
+    for pattern in (
+        "data/processed/*self_certification_manifest.json",
+        "data/processed/darkfactory_daemon_state.json",
+        "data/processed/google_veo_queue.json",
+        "data/processed/minimax_t2v_queue.json",
+        "data/processed/compliance_report.json",
+        "data/processed/research_dossiers/",
+        "data/processed/knowledge_audits/",
+        "data/processed/video_coverage_audit.json",
+        "data/sfx/sfx_manifest.json",
+    ):
+        assert pattern in lines, f".gitignore must ignore generated artifact: {pattern}"
+    assert "!data/sfx/sfx_manifest.json" not in lines, (
+        "sfx_manifest.json is generated from local (untracked) SFX files; "
+        "the tracking exception must be removed"
+    )
 
 
 def test_integration_tests_guard_local_dependencies() -> None:

@@ -1,6 +1,6 @@
 # Plan: DarkFactory Codebase Hardening & Refactoring
 
-**Source PRD**: `docs/AUDIT_REPORT.md`  
+**Source PRD**: `docs/history/AUDIT_REPORT_2026-11-16.md` (histórico/superseded pelo IMP-0031)  
 **Complexity**: Medium  
 **Estimated Effort**: 1 Sessão Focada (3 a 4 horas)  
 **Status**: Proposto (Aguardando Confirmação do Usuário)

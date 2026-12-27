@@ -1,4 +1,4 @@
-"""Sprint 10 TDD Suite: Mobile UI Safe-Zones, Kinetic Captions & 9:16 Vertical Shorts Repurposer."""
+"""Mobile UI Safe-Zones, Kinetic Captions & 9:16 Vertical Shorts Repurposer."""
 
 from __future__ import annotations
 
@@ -225,7 +225,7 @@ def test_shorts_repurposer_crops_16x9_with_salience_and_clean_broll(tmp_path):
     assert Path(res.ass_path).is_file()
 
 
-def test_sprint10_endpoint_and_security_guards():
+def test_shorts_and_captions_endpoint_and_security_guards():
     client = TestClient(app)
     paths_to_clean: list[Path] = []
 

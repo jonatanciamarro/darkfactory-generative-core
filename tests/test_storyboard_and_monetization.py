@@ -1,4 +1,4 @@
-"""Sprint 9 TDD Suite: 0.5s Overlay Overlap Auditor, Storyboard Compiler & Dual Monetization."""
+"""0.5s Overlay Overlap Auditor, Storyboard Compiler & Dual Monetization."""
 
 from __future__ import annotations
 
@@ -132,7 +132,7 @@ def test_youtube_booster_renders_physical_thumbnails(tmp_path):
             assert im.format == "JPEG"
 
 
-def test_sprint9_endpoints_and_path_containment():
+def test_storyboard_and_monetization_endpoints_and_path_containment():
     client = TestClient(app)
     created_manifest: Path | None = None
 
