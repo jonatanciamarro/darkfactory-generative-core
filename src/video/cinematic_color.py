@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -134,6 +134,27 @@ LOOK_REGISTRY: dict[FilmLookProfile, LookSpecification] = {
 }
 
 
+@dataclass(frozen=True)
+class _GradeOptions:
+    """Options bundle for apply_grade (IMP-0025 slice 12)."""
+
+    profile: str | FilmLookProfile = FilmLookProfile.KODAK_2383
+    film_grain: bool = True
+    grain_strength: float | None = None
+    letterbox_239: bool = False
+    custom_lut_path: str | Path | None = None
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _GradeOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"apply_grade got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 class CinematicColorGrader:
     """Motor de color grading e emulação de película via FFmpeg."""
 
@@ -228,18 +249,25 @@ class CinematicColorGrader:
         return ",".join(filters)
 
     def apply_grade(
-        self,
-        input_path: str | Path,
-        output_path: str | Path,
-        profile: str | FilmLookProfile = FilmLookProfile.KODAK_2383,
-        film_grain: bool = True,
-        grain_strength: float | None = None,
-        letterbox_239: bool = False,
-        custom_lut_path: str | Path | None = None,
+        self, input_path: str | Path, output_path: str | Path,
+        options: _GradeOptions | None = None, **legacy_kwargs: Any,
     ) -> bool:
         """
         Executa a aplicação do color grading no arquivo de vídeo com aceleração libx264.
+
+        Preferred form passes a _GradeOptions bundle; legacy keyword
+        arguments (profile=, film_grain=, ...) are still accepted.
         """
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "apply_grade: pass either options= or legacy keyword arguments, not both"
+            )
+        resolved = options if options is not None else _GradeOptions.from_legacy(legacy_kwargs)
+        return self._apply_grade_with_options(input_path, output_path, resolved)
+
+    def _apply_grade_with_options(
+        self, input_path: str | Path, output_path: str | Path, opts: _GradeOptions
+    ) -> bool:
         in_file = Path(input_path)
         out_file = Path(output_path)
 
@@ -249,11 +277,11 @@ class CinematicColorGrader:
 
         out_file.parent.mkdir(parents=True, exist_ok=True)
         filter_str = self.build_filter_graph(
-            profile=profile,
-            film_grain=film_grain,
-            grain_strength=grain_strength,
-            letterbox_239=letterbox_239,
-            custom_lut_path=custom_lut_path,
+            profile=opts.profile,
+            film_grain=opts.film_grain,
+            grain_strength=opts.grain_strength,
+            letterbox_239=opts.letterbox_239,
+            custom_lut_path=opts.custom_lut_path,
         )
 
         cmd = [
@@ -269,7 +297,7 @@ class CinematicColorGrader:
             str(out_file),
         ]
 
-        logger.info(f"Aplicando Look '{profile}' no vídeo: {in_file.name} ➔ {out_file.name}")
+        logger.info(f"Aplicando Look '{opts.profile}' no vídeo: {in_file.name} ➔ {out_file.name}")
         try:
             subprocess.run(cmd, capture_output=True, text=True, check=True)
             return out_file.exists() and out_file.stat().st_size > 0

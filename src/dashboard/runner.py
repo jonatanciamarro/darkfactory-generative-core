@@ -91,6 +91,24 @@ def terminate_task(task_name: str) -> bool:
     return False
 
 
+def _launch_background_process(cmd: list[str], cwd: Path | None) -> subprocess.Popen[str]:
+    """Spawns the background subprocess with UTF-8 streaming env (slice 12 extraction)."""
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUNBUFFERED"] = "1"
+    return subprocess.Popen(
+        cmd,
+        cwd=str(cwd or BASE_DIR),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+        env=env,
+    )
+
+
 def _run_cmd_background(
     task_name: str, cmd: list[str], cwd: Path | None = None
 ) -> None:
@@ -103,21 +121,7 @@ def _run_cmd_background(
     }
 
     try:
-        env = os.environ.copy()
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["PYTHONUNBUFFERED"] = "1"
-
-        proc = subprocess.Popen(
-            cmd,
-            cwd=str(cwd or BASE_DIR),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-            env=env,
-        )
+        proc = _launch_background_process(cmd, cwd)
         _running_tasks[task_name] = proc
 
         # Stream lines in real-time

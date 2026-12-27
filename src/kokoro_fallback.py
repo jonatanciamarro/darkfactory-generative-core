@@ -274,10 +274,10 @@ class KokoroNarrator:
             return False
         return False
 
-    def _transcode_to_wav(self, input_audio: Path, output_wav: Path) -> None:
-        """Converts any audio file to broadcast standard 44.1kHz 16-bit PCM WAV."""
+    @staticmethod
+    def _resolve_ffmpeg_binary() -> str | None:
+        """Resolves ffmpeg via PATH, imageio-ffmpeg, then well-known locations."""
         import shutil
-        import subprocess
 
         ffmpeg_bin = shutil.which("ffmpeg")
         if not ffmpeg_bin:
@@ -304,6 +304,14 @@ class KokoroNarrator:
                 if c.is_file():
                     ffmpeg_bin = str(c)
                     break
+        return ffmpeg_bin
+
+    def _transcode_to_wav(self, input_audio: Path, output_wav: Path) -> None:
+        """Converts any audio file to broadcast standard 44.1kHz 16-bit PCM WAV."""
+        import shutil
+        import subprocess
+
+        ffmpeg_bin = self._resolve_ffmpeg_binary()
         if ffmpeg_bin:
             cmd = [
                 ffmpeg_bin,

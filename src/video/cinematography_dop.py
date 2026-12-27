@@ -20,9 +20,10 @@ from __future__ import annotations
 
 import logging
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -203,6 +204,30 @@ class KeyframeCompositionAudit:
     annotated_guide_path: str | None = None
 
 
+@dataclass(frozen=True)
+class _ShotPlanOptions:
+    """Options bundle for build_shot_plan (IMP-0025 slice 12)."""
+
+    lens_type: LensOpticsType = LensOpticsType.ANAMORPHIC_COOKE
+    composition: CompositionGeometry = CompositionGeometry.RULE_OF_THIRDS
+    lighting_ratio: LightingRatio = LightingRatio.HIGH_CONTRAST_8_1
+    kelvin_key: int = 2800
+    kelvin_fill: int = 6500
+    camera_movement: str = "Slow mechanical push-in dolly track"
+    shutter_angle: str = "180-degree (1/48s cinematic motion blur)"
+    haze_density: str = "Volumetric atmospheric haze with sharp Tyndall shafts"
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _ShotPlanOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"build_shot_plan got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 class CinematographyEngine:
     """Motor de Direção de Fotografia e Auditoria de Composição."""
 
@@ -210,32 +235,58 @@ class CinematographyEngine:
         self.default_camera = default_camera
 
     def build_shot_plan(
-        self,
-        shot_name: str,
-        lens_type: LensOpticsType = LensOpticsType.ANAMORPHIC_COOKE,
-        composition: CompositionGeometry = CompositionGeometry.RULE_OF_THIRDS,
-        lighting_ratio: LightingRatio = LightingRatio.HIGH_CONTRAST_8_1,
-        kelvin_key: int = 2800,
-        kelvin_fill: int = 6500,
-        camera_movement: str = "Slow mechanical push-in dolly track",
-        shutter_angle: str = "180-degree (1/48s cinematic motion blur)",
-        haze_density: str = "Volumetric atmospheric haze with sharp Tyndall shafts",
+        self, shot_name: str,
+        options: _ShotPlanOptions | None = None, **legacy_kwargs: Any,
     ) -> CinematographyShotPlan:
-        """Cria uma especificação detalhada de DoP para qualquer tomada."""
-        lens_spec = LENS_CATALOG.get(lens_type, LENS_CATALOG[LensOpticsType.ANAMORPHIC_COOKE])
+        """Cria uma especificação detalhada de DoP para qualquer tomada.
+
+        Preferred form passes a _ShotPlanOptions bundle; legacy keyword
+        arguments (lens_type=, kelvin_key=, ...) are still accepted.
+        """
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "build_shot_plan: pass either options= or legacy keyword arguments, not both"
+            )
+        resolved = options if options is not None else _ShotPlanOptions.from_legacy(legacy_kwargs)
+        return self._build_shot_plan_with_options(shot_name, resolved)
+
+    def _build_shot_plan_with_options(
+        self, shot_name: str, opts: _ShotPlanOptions
+    ) -> CinematographyShotPlan:
+        lens_spec = LENS_CATALOG.get(opts.lens_type, LENS_CATALOG[LensOpticsType.ANAMORPHIC_COOKE])
         return CinematographyShotPlan(
             shot_name=shot_name,
             camera_body=self.default_camera,
             lens=lens_spec,
-            composition=composition,
-            lighting_ratio=lighting_ratio,
-            kelvin_key=kelvin_key,
-            kelvin_fill=kelvin_fill,
-            shutter_angle=shutter_angle,
-            camera_movement=camera_movement,
-            haze_density=haze_density,
+            composition=opts.composition,
+            lighting_ratio=opts.lighting_ratio,
+            kelvin_key=opts.kelvin_key,
+            kelvin_fill=opts.kelvin_fill,
+            shutter_angle=opts.shutter_angle,
+            camera_movement=opts.camera_movement,
+            haze_density=opts.haze_density,
             aspect_ratio="2.39:1 CinemaScope",
         )
+
+    def _extract_single_keyframe(
+        self, in_vid: Path, out_img: Path, timestamp: float, ffmpeg_bin: str, tag: str
+    ) -> bool:
+        """Extracts one keyframe image; True when a non-empty file landed."""
+        cmd = [
+            ffmpeg_bin,
+            "-y",
+            "-ss", f"{timestamp:.3f}",
+            "-i", str(in_vid),
+            "-vframes", "1",
+            "-q:v", "2",
+            str(out_img),
+        ]
+        try:
+            subprocess.run(cmd, capture_output=True, check=True)
+            return out_img.exists() and out_img.stat().st_size > 0
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"Falha ao extrair keyframe {tag} em {timestamp:.2f}s: {e}")
+            return False
 
     def extract_cinematic_keyframes(
         self,
@@ -270,21 +321,8 @@ class CinematographyEngine:
         extracted: list[Path] = []
         for tag, timestamp in sample_times:
             out_img = out_folder / f"{in_vid.stem}_{tag}.jpg"
-            cmd = [
-                ffmpeg_bin,
-                "-y",
-                "-ss", f"{timestamp:.3f}",
-                "-i", str(in_vid),
-                "-vframes", "1",
-                "-q:v", "2",
-                str(out_img),
-            ]
-            try:
-                subprocess.run(cmd, capture_output=True, check=True)
-                if out_img.exists() and out_img.stat().st_size > 0:
-                    extracted.append(out_img)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"Falha ao extrair keyframe {tag} em {timestamp:.2f}s: {e}")
+            if self._extract_single_keyframe(in_vid, out_img, timestamp, ffmpeg_bin, tag):
+                extracted.append(out_img)
 
         logger.info(f"Extraídos {len(extracted)} keyframes cinematográficos para {in_vid.name}")
         return extracted

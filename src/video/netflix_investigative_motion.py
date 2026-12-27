@@ -34,6 +34,7 @@ import math
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass, fields
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -958,26 +959,50 @@ def render_netflix_osint_desktop_scene(
 # ═════════════════════════════════════════════════════════════════════════
 
 
+@dataclass(frozen=True)
+class _NetflixEngineOptions:
+    """Settings bundle for NetflixInvestigativeMotionEngine (IMP-0025 slice 12)."""
+
+    output_dir: Path | str | None = None
+    sfx_dir: Path | str | None = None
+    width: int = 1920
+    height: int = 1080
+    fps: int = 30
+
+    @classmethod
+    def from_legacy(cls, legacy: dict[str, Any]) -> _NetflixEngineOptions:
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(legacy) - valid)
+        if unknown:
+            raise TypeError(
+                f"NetflixInvestigativeMotionEngine got unexpected keyword argument(s): {', '.join(unknown)}"
+            )
+        return cls(**legacy)
+
+
 class NetflixInvestigativeMotionEngine:
     """Master engine orchestrating the 3 Netflix investigative motion archetypes."""
 
     def __init__(
         self,
         broll_dir: Path | str | None = None,
-        output_dir: Path | str | None = None,
-        sfx_dir: Path | str | None = None,
-        width: int = 1920,
-        height: int = 1080,
-        fps: int = 30,
+        *,
+        options: _NetflixEngineOptions | None = None,
+        **legacy_kwargs: Any,
     ) -> None:
-        self.width = width
-        self.height = height
-        self.fps = fps
+        if options is not None and legacy_kwargs:
+            raise TypeError(
+                "NetflixInvestigativeMotionEngine: pass either options= or legacy keyword arguments, not both"
+            )
+        opts = options if options is not None else _NetflixEngineOptions.from_legacy(legacy_kwargs)
+        self.width = opts.width
+        self.height = opts.height
+        self.fps = opts.fps
         self.broll_dir = Path(broll_dir).resolve() if broll_dir else BROLL_DIR.resolve()
         self.output_dir = (
-            Path(output_dir).resolve() if output_dir else DEFAULT_MOTION_DIR.resolve()
+            Path(opts.output_dir).resolve() if opts.output_dir else DEFAULT_MOTION_DIR.resolve()
         )
-        self.sfx_dir = Path(sfx_dir).resolve() if sfx_dir else SFX_DIR.resolve()
+        self.sfx_dir = Path(opts.sfx_dir).resolve() if opts.sfx_dir else SFX_DIR.resolve()
 
         self.broll_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
