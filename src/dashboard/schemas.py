@@ -62,6 +62,39 @@ class DaemonControlRequest(BaseModel):
     action: str = Field(..., description="'start' | 'stop' | 'restart' | 'run_once'")
 
 
+class ApprovalQueueItem(BaseModel):
+    """Typed approval queue item (IMP-0026 slice 6)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    video_id: str
+    filename: str
+    url: str
+    size_mb: float = 0.0
+    duration_est: str = ""
+    aspect_ratio: str = ""
+    seo_package: dict[str, Any] = Field(default_factory=dict)
+    dispute_kit: str = ""
+    subtitles: list[dict[str, Any]] = Field(default_factory=list)
+    thumbnails: list[dict[str, Any]] = Field(default_factory=list)
+    green_dollar: dict[str, Any] = Field(default_factory=dict)
+    status: str = "waiting_approval"
+
+    def __getitem__(self, key: str) -> Any:
+        if key in self.__class__.model_fields:
+            return getattr(self, key)
+        extra = self.__pydantic_extra__ or {}
+        if key in extra:
+            return extra[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+
 class ScreenplayItem(BaseModel):
     """Typed screenplay/dossier summary for dashboard listing (IMP-0026 slice 5)."""
 
