@@ -20,7 +20,7 @@ __all__ = [
     "motion_qa",
     "otio_exporter",
     "pacing_analyzer",
-    "research_engine",
+    "public_domain_research",
     "shorts_repurposer",
     "shot_cards",
     "story_validator",
