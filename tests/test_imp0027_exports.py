@@ -9,6 +9,6 @@ def test_video_all_has_no_phantom_research_engine() -> None:
 
 
 def test_public_domain_research_importable() -> None:
-    from src.video import public_domain_research  # noqa: F401
+    from src.video import public_domain_research
 
     assert hasattr(public_domain_research, "PublicDomainResearchEngine")
