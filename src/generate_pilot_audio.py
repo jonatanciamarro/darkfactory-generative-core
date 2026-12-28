@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict
+
 logger = logging.getLogger("generate_pilot_audio")
 
 # Force UTF-8 on Windows stdout/stderr (ADR-01)
@@ -526,10 +528,37 @@ def _load_pipeline_context(
     return scenes, router, target_engine, voice, project_id
 
 
+
+class PilotAudioPipelineResult(BaseModel):
+    """Typed result for pilot audio pipeline (IMP-0026 slice 3)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    voice: str
+    wav: str
+    mp3: str
+    srt: str
+    durations: list[float]
+
+    def __getitem__(self, key: str) -> Any:
+        if key in self.__class__.model_fields:
+            return getattr(self, key)
+        extra = self.__pydantic_extra__ or {}
+        if key in extra:
+            return extra[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+
 def run_pipeline(
     voice: str = DEFAULT_VOICE, speed: float = DEFAULT_SPEED, dry_run: bool = False,
     teaser: bool = False, preferred_engine: str = "cosyvoice",
-) -> dict:
+) -> PilotAudioPipelineResult:
     """Executes full pilot audio synthesis, broadcast mastering, and SRT generation."""
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     SUBS_DIR.mkdir(parents=True, exist_ok=True)
@@ -566,7 +595,7 @@ def run_pipeline(
         voice=voice, full_wav=full_wav, full_mp3=full_mp3, full_srt=full_srt,
         durations=durations, scenes_count=len(scenes),
     ))
-    return {"voice": voice, "wav": str(full_wav), "mp3": str(full_mp3), "srt": str(full_srt), "durations": durations}
+    return PilotAudioPipelineResult(voice=voice, wav=str(full_wav), mp3=str(full_mp3), srt=str(full_srt), durations=durations)
 
 
 def main() -> None:
