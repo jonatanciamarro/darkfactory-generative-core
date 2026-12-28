@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 if hasattr(sys.stderr, "reconfigure"):
@@ -22,12 +24,43 @@ logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
 )
 logger = logging.getLogger("KokoroFallback")
+
+class KokoroInstructProfile(BaseModel):
+    """Maps acting keywords to a concrete Kokoro voice profile."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    keywords: list[str]
+    voice: str
+    speed: float
+    pitch: str
+    edge_fallback: str
+    style_desc: str
+
+
+class KokoroVoiceProfile(BaseModel):
+    """Resolved voice profile returned by instruct mapping."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    voice: str
+    speed: float
+    pitch: str
+    edge_fallback: str
+    matched_style: str
+
+    def __getitem__(self, key: str) -> Any:
+        return getattr(self, key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return getattr(self, key, default)
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 SCRIPTS_DIR = DATA_DIR / "scripts"
 AUDIO_DIR = DATA_DIR / "audio"
 RAW_AUDIO_DIR = AUDIO_DIR / "raw"
-INSTRUCT_PROFILE_MAP: list[dict[str, Any]] = [
+INSTRUCT_PROFILE_MAP: list[KokoroInstructProfile] = [KokoroInstructProfile.model_validate(x) for x in [
     {
         "keywords": ["urgent", "urgency", "mounting dread", "alarm", "crisis"],
         "voice": "bm_lewis",
@@ -76,7 +109,7 @@ INSTRUCT_PROFILE_MAP: list[dict[str, Any]] = [
         "edge_fallback": "en-US-ChristopherNeural",
         "style_desc": "Modern energetic American narrator (Adam)",
     },
-]
+]]
 DEFAULT_VOICE = "bm_george"
 DEFAULT_SPEED = 0.98
 
@@ -155,41 +188,42 @@ class KokoroNarrator:
             logger.warning(f"Could not load Kokoro-ONNX: {e}")
 
     @staticmethod
-    def map_instruct_to_voice_profile(instruct_text: str) -> dict[str, Any]:
+    def map_instruct_to_voice_profile(instruct_text: str) -> KokoroVoiceProfile:
         """Maps natural language acting instructions to concrete voice parameters."""
         instruct_lower = (instruct_text or "").lower()
         best_match = None
         max_matches = 0
         for profile in INSTRUCT_PROFILE_MAP:
-            matched_count = sum(1 for kw in profile["keywords"] if kw in instruct_lower)
+            matched_count = sum(1 for kw in profile.keywords if kw in instruct_lower)
             if matched_count > max_matches:
                 max_matches = matched_count
                 best_match = profile
         if best_match and max_matches > 0:
-            return {
-                "voice": best_match["voice"],
-                "speed": best_match["speed"],
-                "pitch": best_match["pitch"],
-                "edge_fallback": best_match["edge_fallback"],
-                "matched_style": best_match["style_desc"],
-            }
-        return {
-            "voice": DEFAULT_VOICE,
-            "speed": DEFAULT_SPEED,
-            "pitch": "-1Hz",
-            "edge_fallback": "en-US-ChristopherNeural",
-            "matched_style": "Default cinematic documentary narrator",
-        }
+            return KokoroVoiceProfile(
+                voice=best_match.voice,
+                speed=best_match.speed,
+                pitch=best_match.pitch,
+                edge_fallback=best_match.edge_fallback,
+                matched_style=best_match.style_desc,
+            )
+        return KokoroVoiceProfile(
+            voice=DEFAULT_VOICE,
+            speed=DEFAULT_SPEED,
+            pitch="-1Hz",
+            edge_fallback="en-US-ChristopherNeural",
+            matched_style="Default cinematic documentary narrator",
+        )
 
     async def _synthesize_edge_fallback(
-        self, text: str, voice_profile: dict[str, Any], output_path: Path
+        self, text: str, voice_profile: KokoroVoiceProfile | dict[str, Any], output_path: Path
     ) -> bool:
         """Synthesizes high-fidelity voice using Edge-TTS as reliable local proxy."""
         import edge_tts
 
-        rate_pct = f"{int((voice_profile['speed'] - 1.0) * 100):+d}%"
-        pitch_str = voice_profile.get("pitch", "-1Hz")
-        voice_id = voice_profile.get("edge_fallback", "en-US-ChristopherNeural")
+        _vp = voice_profile if isinstance(voice_profile, KokoroVoiceProfile) else KokoroVoiceProfile.model_validate(voice_profile)
+        rate_pct = f"{int((_vp.speed - 1.0) * 100):+d}%"
+        pitch_str = _vp.pitch
+        voice_id = _vp.edge_fallback
         logger.info(
             f"Synthesizing via Edge-TTS proxy ({voice_id}, rate={rate_pct}, pitch={pitch_str})..."
         )
