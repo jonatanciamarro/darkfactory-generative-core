@@ -469,9 +469,9 @@ def get_audio_library() -> schemas.AudioLibraryReport:
     return schemas.AudioLibraryReport.model_validate(stems)
 
 
-def get_approval_queue() -> list[dict[str, Any]]:
+def get_approval_queue() -> list[schemas.ApprovalQueueItem]:
     """Builds the 1-Click Approval Queue with full packaging, thumbnails, and SEO."""
-    queue: list[dict[str, Any]] = []
+    queue: list[schemas.ApprovalQueueItem] = []
 
     # Check outputs
     if not OUTPUT_DIR.exists():
@@ -567,20 +567,20 @@ def get_approval_queue() -> list[dict[str, Any]]:
         }
 
         queue.append(
-            {
-                "video_id": vid_id,
-                "filename": vid.name,
-                "url": video_url,
-                "size_mb": size_mb,
-                "duration_est": "14:28",
-                "aspect_ratio": "2.39:1 (16:9 Letterbox Master)",
-                "seo_package": pkg,
-                "dispute_kit": dispute_kit_text,
-                "subtitles": subtitles,
-                "thumbnails": thumbnails,
-                "green_dollar": green_dollar,
-                "status": "waiting_approval",
-            }
+            schemas.ApprovalQueueItem(
+                video_id=vid_id,
+                filename=vid.name,
+                url=video_url,
+                size_mb=size_mb,
+                duration_est="14:28",
+                aspect_ratio="2.39:1 (16:9 Letterbox Master)",
+                seo_package=pkg if isinstance(pkg, dict) else {},
+                dispute_kit=dispute_kit_text,
+                subtitles=subtitles,
+                thumbnails=thumbnails,
+                green_dollar=green_dollar,
+                status="waiting_approval",
+            )
         )
 
     return queue
