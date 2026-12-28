@@ -62,6 +62,36 @@ class DaemonControlRequest(BaseModel):
     action: str = Field(..., description="'start' | 'stop' | 'restart' | 'run_once'")
 
 
+class ScreenplayItem(BaseModel):
+    """Typed screenplay/dossier summary for dashboard listing (IMP-0026 slice 5)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    filename: str
+    is_nolan: bool = False
+    title: str = ""
+    logline: str = ""
+    timelines: dict[str, Any] = Field(default_factory=dict)
+    scene_count: int = 0
+    scenes: list[dict[str, Any]] = Field(default_factory=list)
+    alternative_titles: list[str] = Field(default_factory=list)
+    modified_at: str = ""
+
+    def __getitem__(self, key: str) -> Any:
+        if key in self.__class__.model_fields:
+            return getattr(self, key)
+        extra = self.__pydantic_extra__ or {}
+        if key in extra:
+            return extra[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+
 class ScreenplaySaveRequest(BaseModel):
     """Payload to manually edit or update a screenplay script."""
 
