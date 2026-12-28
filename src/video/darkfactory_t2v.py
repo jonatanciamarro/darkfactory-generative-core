@@ -17,6 +17,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict, Field
+
 if sys.platform.startswith("win"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
@@ -189,6 +191,32 @@ def format_google_veo_prompt(
     if dop_prompt:
         return f"{base_prompt} Cinematography & Framing Direction: {dop_prompt.strip()}"
     return base_prompt
+
+
+
+class DarkFactoryT2VStats(BaseModel):
+    """Summary metrics for the DarkFactory T2V pipeline (IMP-0026 slice 7)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    total_scenes: int = 0
+    total_shots: int = 0
+    pending_shots: int = 0
+    archetypes_available: list[str] = Field(default_factory=list)
+
+    def __getitem__(self, key: str) -> Any:
+        if key in self.__class__.model_fields:
+            return getattr(self, key)
+        extra = self.__pydantic_extra__ or {}
+        if key in extra:
+            return extra[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            return default
 
 
 class DarkFactoryT2VDirector:
@@ -405,7 +433,7 @@ class DarkFactoryT2VDirector:
         )
         return (MINIMAX_QUEUE_FILE, GOOGLE_VEO_QUEUE_FILE)
 
-    def get_stats(self) -> dict[str, Any]:
+    def get_stats(self) -> DarkFactoryT2VStats:
         """Summary metrics for the DarkFactory T2V pipeline."""
         total_scenes = len(self.scenes)
         total_shots = sum(len(s.get("shots", [])) for s in self.scenes)
@@ -417,12 +445,12 @@ class DarkFactoryT2VDirector:
                 if sh.get("status") == "pending"
             
         )
-        return {
-            "total_scenes": total_scenes,
-            "total_shots": total_shots,
-            "pending_shots": pending_shots,
-            "archetypes_available": list(NARRATIVE_ARCHETYPES.keys()),
-        }
+        return DarkFactoryT2VStats(
+            total_scenes=total_scenes,
+            total_shots=total_shots,
+            pending_shots=pending_shots,
+            archetypes_available=list(NARRATIVE_ARCHETYPES.keys()),
+        )
 
 
 def initialize_default_darkfactory_pipeline() -> DarkFactoryT2VDirector:
