@@ -12,6 +12,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 from playwright.sync_api import Frame, Page, sync_playwright
+from pydantic import BaseModel, ConfigDict
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - [%(levelname)s] - %(message)s"
@@ -181,7 +182,30 @@ def get_account_config(account: int | str = 1) -> dict[str, Any]:
     return dict(CONTA_COSYVOICE_CONFIG)
 
 
-def _load_next_pending_minimax_prompt() -> dict[str, Any] | None:
+class MinimaxPendingPrompt(BaseModel):
+    """Pending MiniMax T2V queue item (IMP-0026 slice 4)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    index: int
+    prompt: str
+
+    def __getitem__(self, key: str) -> Any:
+        if key in self.__class__.model_fields:
+            return getattr(self, key)
+        extra = self.__pydantic_extra__ or {}
+        if key in extra:
+            return extra[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+
+def _load_next_pending_minimax_prompt() -> MinimaxPendingPrompt | None:
     """Carrega o próximo prompt pendente de minimax_t2v_queue.json (se existir)."""
     if not MINIMAX_T2V_QUEUE_FILE.is_file():
         return None
@@ -193,10 +217,10 @@ def _load_next_pending_minimax_prompt() -> dict[str, Any] | None:
                     isinstance(item, dict)
                     and item.get("status", "pending") == "pending"
                 ):
-                    return {
-                        "index": idx,
-                        "prompt": item.get("prompt") or item.get("text") or "",
-                    }
+                    return MinimaxPendingPrompt(
+                        index=idx,
+                        prompt=item.get("prompt") or item.get("text") or "",
+                    )
     except Exception as exc:  # noqa: BLE001
         logger.debug("Falha ao ler minimax_t2v_queue.json: %s", exc)
     return None
