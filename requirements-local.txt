@@ -1,0 +1,6 @@
+﻿# Local/workspace-only dependencies (IMP-0029).
+# The corporate-engineer framework is installed from the sibling repo/junction
+# on this machine. Fresh clones of darkfactory-generative-core should NOT
+# depend on this path; install base deps from requirements.txt first, then:
+#   pip install -r requirements-local.txt
+-e "../corporate engineer"

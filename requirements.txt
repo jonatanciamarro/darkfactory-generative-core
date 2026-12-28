@@ -31,7 +31,7 @@ scenedetect>=0.6.0
 opentimelineio>=0.17.0
 google-genai>=1.0.0
 # Corporate Software Engineer Enterprise Framework & Orquestrador Corp-Pipeline
--e "../corporate engineer"
+# (local/junction only) install separately: pip install -r requirements-local.txt
 # System-One ONNX NLI runtime (corporate-engineer [onnx] extra) - tokenizers 1.x
 # removed the classic Encoding API (encode/ids/attention_mask/type_ids) the NLI
 # runtime relies on, so the 0.x series is pinned.
