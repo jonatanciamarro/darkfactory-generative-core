@@ -329,9 +329,9 @@ def get_kpis() -> schemas.KpiSnapshot:
     )
 
 
-def get_screenplays() -> list[dict[str, Any]]:
+def get_screenplays() -> list[schemas.ScreenplayItem]:
     """Retrieves all generated Nolan screenplays and research dossiers."""
-    items: list[dict[str, Any]] = []
+    items: list[schemas.ScreenplayItem] = []
     if not SCRIPTS_DIR.exists():
         return items
 
@@ -361,19 +361,19 @@ def get_screenplays() -> list[dict[str, Any]]:
         titles_alt = data.get("alternative_titles", [])
 
         items.append(
-            {
-                "filename": filename,
-                "is_nolan": is_nolan,
-                "title": title,
-                "logline": logline,
-                "timelines": timelines,
-                "scene_count": len(scenes),
-                "scenes": scenes,
-                "alternative_titles": titles_alt,
-                "modified_at": datetime.datetime.fromtimestamp(
+            schemas.ScreenplayItem(
+                filename=filename,
+                is_nolan=is_nolan,
+                title=title,
+                logline=logline,
+                timelines=timelines if isinstance(timelines, dict) else {},
+                scene_count=len(scenes),
+                scenes=scenes if isinstance(scenes, list) else [],
+                alternative_titles=titles_alt if isinstance(titles_alt, list) else [],
+                modified_at=datetime.datetime.fromtimestamp(
                     script_file.stat().st_mtime
                 ).isoformat(),
-            }
+            )
         )
 
     return items
