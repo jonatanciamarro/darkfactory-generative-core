@@ -53,7 +53,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `IMPLEMENTED` (fatias 1-12 entregues; eixos EDD ≥80% atingidos) | `2026-12-25` |
 | `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
-| `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
@@ -307,10 +307,11 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Resolução (2026-12-28)**: `__all__` trocado para `public_domain_research` + teste de contrato (`tests/test_imp0027_exports.py`). Confirmado: `youtube_algorithm_booster.py` = engine/CLI canônico; `video.youtube_booster` = bridge DTO sobre o root; `audio_mixer_master.py` compõe `video.audio_engine` (composição). Dedup DTO youtube deixada como oportunidade futura de baixo risco.
 
 ### 🔹 IMP-0028: Módulos test-only sem consumidor
-- **Categoria**: `ARCHITECTURE` | **Status**: `SAVED_NOT_APPROVED`
-- **Problema**: `cinematography_dop.py`, `color_psychology.py`, `shot_cards.py` e `runninghub_foley_bot.py` não têm consumidor em `src/` (só testes/`__all__`) — tensão com a regra Zero-Zombie/`codebase-freshness-sentinel`.
+- **Categoria**: `ARCHITECTURE` | **Status**: `IMPLEMENTED` (2026-12-28; escopo conservador aprovado)
+- **Problema**: `cinematography_dop.py`, `color_psychology.py`, `shot_cards.py` e `runninghub_foley_bot.py` sem consumidor em `src/` (só testes/`__all__`).
 - **Solução Proposta**: decisão explícita por módulo: delegar do pipeline/remove testes órfãos ou arquivar módulo+testes juntos.
 - **Critérios de Aceite**: nenhuma capability sem caminho de produção nem teste órfão mascarando não-uso.
+- **Resolução (2026-12-28)**: removidos de `src/video/__all__` os 3 módulos de vídeo sem consumidor src (`cinematography_dop`, `color_psychology`, `shot_cards`) — módulos/testes preservados como biblioteca (não anunciados como superfície pública). `runninghub_foley_bot.py` mantido como bot standalone com contrato de freshness/teste de erro estruturado (não órfão de teste; não é import de runtime src). Contrato: `tests/test_imp0028_module_surface.py`.
 
 ### 🔹 IMP-0029: Reprodutibilidade do `requirements.txt`
 - **Categoria**: `PORTABILITY` | **Status**: `IMPLEMENTED` (2026-12-28; branch fix/IMP-0029-requirements-repro)

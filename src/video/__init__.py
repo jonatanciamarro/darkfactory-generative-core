@@ -3,8 +3,6 @@
 __all__ = [
     "audio_engine",
     "cinematic_color",
-    "cinematography_dop",
-    "color_psychology",
     "darkfactory_t2v",
     "dashboard_routes",
     "documentary_composer",
@@ -22,7 +20,6 @@ __all__ = [
     "pacing_analyzer",
     "public_domain_research",
     "shorts_repurposer",
-    "shot_cards",
     "story_validator",
     "storyboard_compiler",
     "svg_deconstructor",
