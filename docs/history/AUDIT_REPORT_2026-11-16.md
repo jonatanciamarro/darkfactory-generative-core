@@ -1,3 +1,5 @@
+> ⚠️ **Documento histórico — SUPERSEDED (arquivado pelo IMP-0031, 2026-12-27)**: esta auditoria de 2026-11-16 não reflete o estado atual do repositório; o débito nela listado foi tratado pelas IMPs seguintes (ver `state.md` e `.agents/orchestration/improvement-backlog.md`). Mantido apenas como registro histórico.
+
 # Relatório de Auditoria Técnica Profunda — DarkFactory
 
 > **Data da Auditoria:** 16 de Novembro de 2026  

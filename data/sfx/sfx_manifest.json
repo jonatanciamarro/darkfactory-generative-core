@@ -1,5 +1,5 @@
 {
-  "total_count": 1220,
+  "total_count": 1225,
   "categories": {
     "general": 341,
     "camera": 24,
@@ -27999,6 +27999,96 @@
       ],
       "origin_pack": "SOUND EFFECTS",
       "absolute_path": "E:/projcts/darkfactory/data/sfx/sound_effects/Whoosh/Woosh_cinematic_6.mp3"
+    },
+    {
+      "id": "lib_stamp_slam",
+      "name": "Neural: lib_stamp_slam",
+      "category": "neural_generated",
+      "subcategory": "auto_cached",
+      "relative_path": "generated_foley/lib_stamp_slam.wav",
+      "format": "wav",
+      "duration_sec": 1.4999773242630385,
+      "sample_rate": 44100,
+      "tags": [
+        "neural",
+        "foley",
+        "darkfactory",
+        "lib_stamp_slam"
+      ],
+      "origin_pack": "Neural_Tier2",
+      "absolute_path": null
+    },
+    {
+      "id": "lib_radar_ping",
+      "name": "Neural: lib_radar_ping",
+      "category": "neural_generated",
+      "subcategory": "auto_cached",
+      "relative_path": "generated_foley/lib_radar_ping.wav",
+      "format": "wav",
+      "duration_sec": 1.4999773242630385,
+      "sample_rate": 44100,
+      "tags": [
+        "neural",
+        "foley",
+        "darkfactory",
+        "lib_radar_ping"
+      ],
+      "origin_pack": "Neural_Tier2",
+      "absolute_path": null
+    },
+    {
+      "id": "lib_whoosh_subtle",
+      "name": "Neural: lib_whoosh_subtle",
+      "category": "neural_generated",
+      "subcategory": "auto_cached",
+      "relative_path": "generated_foley/lib_whoosh_subtle.wav",
+      "format": "wav",
+      "duration_sec": 1.4999773242630385,
+      "sample_rate": 44100,
+      "tags": [
+        "neural",
+        "foley",
+        "darkfactory",
+        "lib_whoosh_subtle"
+      ],
+      "origin_pack": "Neural_Tier2",
+      "absolute_path": null
+    },
+    {
+      "id": "lib_teletype_burst",
+      "name": "Neural: lib_teletype_burst",
+      "category": "neural_generated",
+      "subcategory": "auto_cached",
+      "relative_path": "generated_foley/lib_teletype_burst.wav",
+      "format": "wav",
+      "duration_sec": 1.4999773242630385,
+      "sample_rate": 44100,
+      "tags": [
+        "neural",
+        "foley",
+        "darkfactory",
+        "lib_teletype_burst"
+      ],
+      "origin_pack": "Neural_Tier2",
+      "absolute_path": null
+    },
+    {
+      "id": "lib_sub_riser",
+      "name": "Neural: lib_sub_riser",
+      "category": "neural_generated",
+      "subcategory": "auto_cached",
+      "relative_path": "generated_foley/lib_sub_riser.wav",
+      "format": "wav",
+      "duration_sec": 1.4999773242630385,
+      "sample_rate": 44100,
+      "tags": [
+        "neural",
+        "foley",
+        "darkfactory",
+        "lib_sub_riser"
+      ],
+      "origin_pack": "Neural_Tier2",
+      "absolute_path": null
     }
   ]
 }

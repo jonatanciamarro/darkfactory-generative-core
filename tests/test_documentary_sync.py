@@ -1,4 +1,4 @@
-"""Sprint 7 tests: Word-Timed Voice Alignment, Vector Map Animator & Documentary Composer."""
+"""Documentary sync: Word-Timed Voice Alignment, Vector Map Animator & Documentary Composer."""
 
 from __future__ import annotations
 
@@ -280,7 +280,7 @@ def test_documentary_composer_golden_slice_end_to_end(tmp_path):
     assert props.duration_seconds >= 2.8
 
 
-def test_sprint7_endpoints_and_path_containment(tmp_path, monkeypatch):
+def test_documentary_sync_endpoints_and_path_containment(tmp_path, monkeypatch):
     monkeypatch.delenv("DASHBOARD_ACCESS_TOKEN", raising=False)
     client = TestClient(app)
 

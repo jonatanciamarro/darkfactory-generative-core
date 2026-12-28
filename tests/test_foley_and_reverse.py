@@ -1,4 +1,4 @@
-"""Sprint 8 TDD Suite: CC0 Foley Library, Dead-Air Trim, J/L-Cuts & Video Reverse-Engineer."""
+"""CC0 Foley Library, Dead-Air Trim, J/L-Cuts & Video Reverse-Engineer."""
 
 from __future__ import annotations
 
@@ -219,7 +219,7 @@ def test_video_reverse_engineer_extracts_shots_and_prompts(tmp_path):
     assert res.story_audit["overall_retention_score"] > 0
 
 
-def test_sprint8_endpoints_and_path_containment():
+def test_foley_and_reverse_endpoints_and_path_containment():
     client = TestClient(app)
 
     res_foley = client.post(
