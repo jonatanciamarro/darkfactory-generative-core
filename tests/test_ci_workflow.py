@@ -1,4 +1,4 @@
-"""Contract tests for the GitHub Actions CI workflow (IMP-0016 Block B / ADR-023).
+﻿"""Contract tests for the GitHub Actions CI workflow (IMP-0016 Block B / ADR-023).
 
 These tests pin the agreed CI design: fast quality gates on ubuntu-latest with
 Python 3.12, read-only permissions, and a diff-based ratchet for ruff/mypy while
@@ -160,9 +160,9 @@ def test_generated_data_artifacts_are_gitignored() -> None:
 
 
 def test_imp0031_generated_json_artifacts_are_gitignored() -> None:
-    # IMP-0031: JSONs regenerados a cada run/suíte saem do tracking; a árvore
-    # fica limpa após execução completa (templates/workflows permanecem).
-    # sfx_manifest.json fica trackeado: é o catálogo/index exigido pelo resolver
+    # IMP-0031: JSONs regenerados a cada run/suÃ­te saem do tracking; a Ã¡rvore
+    # fica limpa apÃ³s execuÃ§Ã£o completa (templates/workflows permanecem).
+    # sfx_manifest.json fica trackeado: Ã© o catÃ¡logo/index exigido pelo resolver
     # de foley em clone limpo (os WAVs locais ficam ignorados).
     lines = {
         line.strip()
@@ -192,3 +192,19 @@ def test_integration_tests_guard_local_dependencies() -> None:
         "Package test must skip when corporate_engineer is not installed"
     )
     assert "skipif" in content, "Checkout-dependent tests must be skipped when absent"
+
+
+def test_imp0029_requirements_local_editable_is_isolated() -> None:
+    # IMP-0029: fresh clone must not require the sibling corporate-engineer repo.
+    # The editable dep lives in requirements-local.txt (workspace/junction only).
+    req = (PROJECT_ROOT / "requirements.txt").read_text(encoding="utf-8")
+    local = PROJECT_ROOT / "requirements-local.txt"
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    assert '-e "../corporate engineer"' not in req, (
+        "requirements.txt must not contain local editable path (breaks fresh clone)"
+    )
+    assert local.is_file(), "requirements-local.txt must exist for local/junction installs"
+    local_text = local.read_text(encoding="utf-8")
+    assert '-e "../corporate engineer"' in local_text
+    assert "requirements-local.txt" in readme
+

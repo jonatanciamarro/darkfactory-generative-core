@@ -361,6 +361,9 @@ pip install -r requirements.txt
 
 # Instale as ferramentas de desenvolvimento (ruff, mypy, pytest-timeout)
 pip install -r requirements-dev.txt
+
+# (Opcional/local) framework corporate-engineer via junction/repo irmão
+pip install -r requirements-local.txt
 ```
 
 ### 3. Configuração de Variáveis de Ambiente (`.env`)

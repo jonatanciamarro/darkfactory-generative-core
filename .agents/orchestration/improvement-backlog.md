@@ -54,7 +54,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
-| `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0032` | Required checks na `main` + ratchet por diff do CI que não se auto-pula em PRs | `GOVERNANCE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-26` |
@@ -312,7 +312,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Critérios de Aceite**: nenhuma capability sem caminho de produção nem teste órfão mascarando não-uso.
 
 ### 🔹 IMP-0029: Reprodutibilidade do `requirements.txt`
-- **Categoria**: `PORTABILITY` | **Status**: `SAVED_NOT_APPROVED`
+- **Categoria**: `PORTABILITY` | **Status**: `IMPLEMENTED` (2026-12-28; branch fix/IMP-0029-requirements-repro)
 - **Problema**: `-e "../corporate engineer"` (junction local) quebra fresh clone fora desta máquina; o CI filtra a linha (`ci.yml:34`), mas devs novos não.
 - **Solução Proposta**: publicar/pinar `corporate-engineer` como dependência instalável (pacote/índice) ou mover o editable para `requirements-local.txt` documentado.
 - **Critérios de Aceite**: `pip install -r requirements.txt` verde em clone limpo sem o repo irmão.
