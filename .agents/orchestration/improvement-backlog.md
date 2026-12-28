@@ -51,7 +51,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0023` | Higiene de working tree: `.gitignore` de artefatos `data/` + sync `state.md`/`README.md` | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` runtime ×51 + `subprocess.run` bare ×13/65) | `RELIABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `IMPLEMENTED` (fatias 1-12 entregues; eixos EDD ≥80% atingidos) | `2026-12-25` |
-| `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `IN_PROGRESS` | `2026-12-25` |
+| `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
@@ -294,10 +294,11 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Fatia 12 (2026-12-27; Fase 0 `/sysinit` + Gate 1 CONFIRM + `staff-brief` na abertura)**: conversão dos 16 params-only restantes — bundles internos (`_UploadRecordInputs`, `_EngineExecutionRequest`, `_ProjectionRequest`), options-object com shim legado em 12 APIs/construtores (`_PreviewGateOptions`, `_RepurposeOptions`, `_KeyMomentsOptions` via `*args` posicional, `_ShotPlanOptions`, `_AutoFoleyOptions`, `_GradeOptions`, `_AlignOptions`, `_RenderJobInput` + `_RenderTrackerOptions`, `_MotionAssetOptions`, `_Cinetic/_NetflixEngineOptions`, `_ComposerOptions`) e 8 extrações de 51–52 linhas. APIs públicas preservadas (`options=` novo + kwargs legados; conflito/desconhecido = `TypeError`), contrato pinado em `tests/test_imp0025_slice12_contracts.py` (7 testes RED→GREEN). Métricas: modularidade **77,3% → 80,8% PASS** (657/850 → 709/878), params-only **16 → 0**, EDD **90.8 Grade A — 5/5 eixos PASS** (complexidade 82,1% PASS). **Critério de aceite atingido (eixos ≥80%, zero regressão) → IMP-0025 `IMPLEMENTED`.** Suíte completa **662 passed, 3 skipped**; ruff/mypy limpos nos alterados; secret scan PASS.
 
 ### 🔹 IMP-0026: Retornos `dict` nus restantes
-- **Categoria**: `QUALITY` | **Status**: `SAVED_NOT_APPROVED`
+- **Categoria**: `QUALITY` | **Status**: `IMPLEMENTED` (2026-12-28; 7 fatias, domínio priorizado; remanescente triado como protocolo/justificado)
 - **Problema**: IMP-0013/ADR-022 concluiu a triagem nos bridges, mas o EDD ainda aponta 54+ retornos `dict` nus em `src/` (ex.: `daemon_darkfactory.load_state`, `generate_pilot_audio.run_pipeline`, `kokoro_fallback`).
 - **Solução Proposta**: nova triagem arquivo a arquivo (domínio → DTO Pydantic frozen; protocolo/mapa → `dict` justificado), slices TDD por consumidor.
 - **Critérios de Aceite**: eixo Strong Typing do EDD sem violações fora exceções documentadas no ADR-022.
+- **Resolução (2026-12-28, fatias 1–7 / PRs #78–#84):** DTOs dict-compat para superfícies de domínio: `DaemonState` (daemon load/save), `KokoroInstructProfile`/`KokoroVoiceProfile` (kokoro_fallback), `PilotAudioPipelineResult` (generate_pilot_audio.run_pipeline), `MinimaxPendingPrompt` (runninghub queue), `ScreenplayItem` + `get_screenplays` (dashboard), `ApprovalQueueItem` + `get_approval_queue` (dashboard), `DarkFactoryT2VStats` (darkfactory_t2v.get_stats). Remanescente `dict[str, Any]` no `src/` é majoritariamente protocolo/wire/MCP/JSON-RPC, payloads externos, `to_dict()`/serialização ou mapas dinâmicos — mantidos como `dict` justificado conforme ADR-022 (ganho marginal baixo vs custo).
 
 ### 🔹 IMP-0027: Módulos duplicados + export fantasma
 - **Categoria**: `ARCHITECTURE` | **Status**: `IMPLEMENTED` (2026-12-28; export fantasma corrigido; youtube/audio mapeados como bridge/composição)
