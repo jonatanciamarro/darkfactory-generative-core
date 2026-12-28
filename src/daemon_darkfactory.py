@@ -23,6 +23,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict, Field
+
 # ADR-01: Windows UTF-8 stdout/stderr
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
@@ -53,6 +55,37 @@ except Exception:  # noqa: BLE001
     ]
 
 
+
+class DaemonState(BaseModel):
+    """Typed daemon state (IMP-0026 slice 1). Dict-compat for legacy callers."""
+
+    model_config = ConfigDict(extra="allow")
+
+    status: str = "idle"
+    last_heartbeat: str | None = None
+    current_topic_index: int = 0
+    current_topic: str | None = None
+    completed_episodes: list[dict[str, Any]] = Field(default_factory=list)
+    pending_approval_queue: list[dict[str, Any]] = Field(default_factory=list)
+    total_productions: int = 0
+
+    def __getitem__(self, key: str) -> Any:
+        if key in self.__class__.model_fields:
+            return getattr(self, key)
+        extra = self.__pydantic_extra__ or {}
+        if key in extra:
+            return extra[key]
+        raise KeyError(key)
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        setattr(self, key, value)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
 class DarkFactoryDaemon:
     """Orchestrates 24/7 autonomous historical documentary production."""
 
@@ -62,29 +95,26 @@ class DarkFactoryDaemon:
         self.running = True
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
 
-    def load_state(self) -> dict[str, Any]:
+    def load_state(self) -> DaemonState:
         """Loads daemon state from atomic JSON."""
         if self.state_file.exists():
             try:
                 with open(self.state_file, "r", encoding="utf-8") as f:
-                    return json.load(f)
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    return DaemonState.model_validate(data)
+                logger.warning("Daemon state was not a JSON object, initializing default")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Could not read daemon state, initializing default: {e}")
-        return {
-            "status": "idle",
-            "last_heartbeat": None,
-            "current_topic_index": 0,
-            "completed_episodes": [],
-            "pending_approval_queue": [],
-            "total_productions": 0,
-        }
+        return DaemonState()
 
-    def save_state(self, state: dict[str, Any]) -> None:
+    def save_state(self, state: DaemonState | dict[str, Any]) -> None:
         """Saves daemon state atomically per ADR-02."""
-        state["last_heartbeat"] = datetime.datetime.now(datetime.UTC).isoformat()
+        payload = state if isinstance(state, DaemonState) else DaemonState.model_validate(state)
+        payload.last_heartbeat = datetime.datetime.now(datetime.UTC).isoformat()
         tmp_target = self.state_file.with_suffix(f".tmp.{os.getpid()}")
         with open(tmp_target, "w", encoding="utf-8") as f:
-            json.dump(state, f, indent=2, ensure_ascii=False)
+            json.dump(payload.model_dump(mode="json"), f, indent=2, ensure_ascii=False)
         tmp_target.replace(self.state_file)
 
     def _run_step(self, cmd: list[str], failure_message: str, *, critical: bool) -> bool:
