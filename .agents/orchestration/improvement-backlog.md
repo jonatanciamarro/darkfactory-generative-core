@@ -55,7 +55,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `VERIFIED` | `2026-12-25` |
 | `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0032` | Required checks na `main` + ratchet por diff do CI que não se auto-pula em PRs | `GOVERNANCE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-26` |
 
@@ -320,10 +320,10 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Critérios de Aceite**: `pip install -r requirements.txt` verde em clone limpo sem o repo irmão.
 
 ### 🔹 IMP-0030: Toolchain e probes de ambiente
-- **Categoria**: `PORTABILITY` | **Status**: `SAVED_NOT_APPROVED`
-- **Problema**: (1) venv local é Python 3.11.9 (`venv/`) vs. alvo py312 do `pyproject.toml`/CI e probe `.venv` do doctor (junction documentada no `README.md:438` ausente); (2) `git`/`node` fora do PATH do shell do OpenCode (existem em `C:\Program Files\...`); (3) doctor procura artefatos ONNX em `models/` do workspace, mas eles vivem em `../corporate engineer/models/` (`model.onnx` 602 MB, `model_int8.onnx` 164 MB, `tokenizer.json`) — WARN permanente apesar dos artefatos existirem.
-- **Solução Proposta**: junction `.venv → venv` (ou migração py312), probe do doctor resolvendo o path do pacote instalado, e registro explícito do layout de artefatos.
-- **Critérios de Aceite**: `doctor` 5/5 PASS neste workspace; paridade local×CI de versão do Python.
+- **Categoria**: `PORTABILITY` | **Status**: `VERIFIED` (2026-12-28; stale-closed com evidência)
+- **Problema (histórico)**: (1) venv local py311 vs py312/CI e probe `.venv`; (2) `git`/`node` fora do PATH do shell; (3) doctor procurando ONNX em `models/` do workspace.
+- **Evidência (2026-12-28, main):** `venv\Scripts\python.exe --version` = Python 3.12.15 (paridade com CI 3.12); `.venv` existe; `corporate-engineer sysinit` reportou Doctor HEALTHY 5/5 PASS + ONNX NLI PASS + MCP 27/27 PASS + fast gate PASS. Itens (2)/(3) são ambiente/OS ou repo irmão (`corporate-engineer`) — fora do escopo de código deste repo.
+- **Critérios de Aceite**: atendidos no ambiente atual (doctor 5/5 PASS; paridade Python local×CI). Sem mudança de código.
 
 ### 🔹 IMP-0031: Higiene documental e artefatos versionados
 - **Categoria**: `GOVERNANCE` | **Status**: `IMPLEMENTED` (2026-12-27; branch `fix/IMP-0031-hygiene`; plan-v2 executado — `docs/plans/imp-0031-hygiene-plan.md`, blast 10/10, DAG t1→t6)
