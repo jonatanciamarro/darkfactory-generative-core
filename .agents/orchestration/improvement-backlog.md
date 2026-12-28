@@ -51,7 +51,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0023` | Higiene de working tree: `.gitignore` de artefatos `data/` + sync `state.md`/`README.md` | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` runtime ×51 + `subprocess.run` bare ×13/65) | `RELIABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `IMPLEMENTED` (fatias 1-12 entregues; eixos EDD ≥80% atingidos) | `2026-12-25` |
-| `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `IN_PROGRESS` | `2026-12-25` |
 | `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
 | `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |

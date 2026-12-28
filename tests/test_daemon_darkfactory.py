@@ -103,3 +103,20 @@ def test_cycle_qc_hard_gate_blocks_publisher(tmp_path):
     assert success is False
     assert mock_run.call_count == 12  # publisher was never invoked
     assert state["status"] != "awaiting_approval"
+
+def test_daemon_state_is_typed_dto_with_dict_compat(tmp_path: Path) -> None:
+    state_file = tmp_path / "daemon_state.json"
+    daemon = DarkFactoryDaemon(state_file=state_file, dry_run=True)
+
+    state = daemon.load_state()
+    assert type(state).__name__ == 'DaemonState'
+    assert state.status == "idle"
+    assert state["status"] == "idle"  # compat
+    state.total_productions = 2
+    state["current_topic"] = "x"
+    daemon.save_state(state)
+
+    reloaded = daemon.load_state()
+    assert type(reloaded).__name__ == 'DaemonState'
+    assert reloaded.total_productions == 2
+    assert reloaded.current_topic == "x"
