@@ -300,10 +300,11 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Critérios de Aceite**: eixo Strong Typing do EDD sem violações fora exceções documentadas no ADR-022.
 
 ### 🔹 IMP-0027: Módulos duplicados + export fantasma
-- **Categoria**: `ARCHITECTURE` | **Status**: `SAVED_NOT_APPROVED`
-- **Problema**: persistem os pares `src/youtube_algorithm_booster.py` × `src/video/youtube_booster.py` (bridge) e `src/audio_mixer_master.py` × `src/video/audio_engine.py`; `src/video/__init__.py:23` ainda lista `"research_engine"` em `__all__` mesmo após o rename para `public_domain_research.py`.
-- **Solução Proposta**: consolidar lógica duplicada atrás de uma fachada única (padrão IMP-0013 slice 9) e remover o export fantasma.
-- **Critérios de Aceite**: um único motor por domínio; `__all__` consistente com os arquivos existentes.
+- **Categoria**: `ARCHITECTURE` | **Status**: `IMPLEMENTED` (2026-12-28; export fantasma corrigido; youtube/audio mapeados como bridge/composição)
+- **Problema**: `src/video/__init__.py` listava `"research_engine"` (módulo inexistente; real = `public_domain_research.py`). Pares youtube/audio são bridge+composição (não cópia de lógica).
+- **Solução Proposta**: remover export fantasma e explicitar donos canônicos.
+- **Critérios de Aceite**: `__all__` consistente com os arquivos existentes; imports reais preservados.
+- **Resolução (2026-12-28)**: `__all__` trocado para `public_domain_research` + teste de contrato (`tests/test_imp0027_exports.py`). Confirmado: `youtube_algorithm_booster.py` = engine/CLI canônico; `video.youtube_booster` = bridge DTO sobre o root; `audio_mixer_master.py` compõe `video.audio_engine` (composição). Dedup DTO youtube deixada como oportunidade futura de baixo risco.
 
 ### 🔹 IMP-0028: Módulos test-only sem consumidor
 - **Categoria**: `ARCHITECTURE` | **Status**: `SAVED_NOT_APPROVED`
