@@ -240,7 +240,15 @@ async def generate_scene_edge_fallback(text: str, output_mp3: Path, voice: str =
     return bytes(audio_data)
 
 
-def _resolve_script_file(teaser: bool) -> Path:
+def _resolve_script_file(teaser: bool, script_path: str | Path | None = None) -> Path:
+    if script_path:
+        candidate = Path(script_path)
+        if not candidate.is_absolute():
+            candidate = PROJECT_ROOT / candidate
+        if not candidate.exists():
+            print(f"Error: Script file not found: {candidate}", file=sys.stderr)
+            sys.exit(1)
+        return candidate
     target_file = SCRIPT_FILE
     if teaser:
         teaser_file = SCRIPTS_DIR / "nolan_soviet_glitch_teaser.json"
@@ -510,17 +518,36 @@ def _print_pipeline_summary(summary: _PipelineSummary) -> None:
     print(f"   Total Duration: {sum(summary.durations):.2f}s across {summary.scenes_count} scenes")
 
 
+def _normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
+    normalized = dict(scene)
+    if not normalized.get("audio_text"):
+        normalized["audio_text"] = (
+            normalized.get("narracao_ptbr")
+            or normalized.get("narration")
+            or normalized.get("text")
+            or ""
+        )
+    if "scene" not in normalized:
+        normalized["scene"] = index
+    if not normalized.get("scene_id"):
+        scene_num = normalized.get("scene", index)
+        normalized["scene_id"] = f"scene_{int(scene_num):02d}"
+    if "estimated_duration_sec" not in normalized and normalized.get("duracao_sec"):
+        normalized["estimated_duration_sec"] = float(normalized["duracao_sec"])
+    return normalized
+
+
 def _load_pipeline_context(
-    teaser: bool, preferred_engine: str, voice: str, speed: float
+    teaser: bool, preferred_engine: str, voice: str, speed: float, script_path: str | Path | None = None,
 ) -> tuple[list[dict[str, Any]], Any, str | None, str, str]:
     """Loads the script, resolves the narrator lock, and applies teaser slicing."""
-    target_file = _resolve_script_file(teaser)
+    target_file = _resolve_script_file(teaser, script_path=script_path)
     with open(target_file, "r", encoding="utf-8") as f:
         script_data = json.load(f)
-    project_id = script_data.get("project_id", "pilot_soviet_glitch")
+    project_id = script_data.get("project_id") or script_data.get("episode_id") or "pilot_soviet_glitch"
     # Enforce MasterVoiceRouter and Single-Narrator Lock
     router, target_engine, voice = _resolve_narrator_lock(project_id, preferred_engine, voice)
-    scenes = script_data.get("scenes", [])
+    scenes = [_normalize_scene(s, i) for i, s in enumerate(script_data.get("scenes", []), start=1) if isinstance(s, dict)]
     if teaser:
         scenes = scenes[:3]
     print(f"Loaded script: {script_data.get('title')} ({len(scenes)} scenes)")
@@ -557,14 +584,14 @@ class PilotAudioPipelineResult(BaseModel):
 
 def run_pipeline(
     voice: str = DEFAULT_VOICE, speed: float = DEFAULT_SPEED, dry_run: bool = False,
-    teaser: bool = False, preferred_engine: str = "cosyvoice",
+    teaser: bool = False, preferred_engine: str = "cosyvoice", script_path: str | Path | None = None,
 ) -> PilotAudioPipelineResult:
     """Executes full pilot audio synthesis, broadcast mastering, and SRT generation."""
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     SUBS_DIR.mkdir(parents=True, exist_ok=True)
 
     scenes, router, target_engine, voice, project_id = _load_pipeline_context(
-        teaser, preferred_engine, voice, speed
+        teaser, preferred_engine, voice, speed, script_path=script_path
     )
 
     kokoro = _init_kokoro_runtime()
@@ -605,6 +632,7 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Simulate fast audio generation using existing stems or silent plates")
     parser.add_argument("--teaser", action="store_true", help="Synthesize only 3-scene teaser")
     parser.add_argument("--engine", type=str, choices=["cosyvoice", "kokoro"], default="cosyvoice", help="Preferred TTS engine: cosyvoice (RunningHub Tier 1 with Kokoro fallback) or kokoro (direct local ONNX)")
+    parser.add_argument("--script", type=str, default="", help="Path to script/shotlist JSON (defaults to pilot soviet glitch script)")
     args = parser.parse_args()
 
     run_pipeline(
@@ -613,6 +641,7 @@ def main() -> None:
         dry_run=args.dry_run,
         teaser=args.teaser,
         preferred_engine=args.engine,
+        script_path=args.script or None,
     )
 
 

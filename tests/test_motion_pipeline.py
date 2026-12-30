@@ -566,3 +566,4 @@ class TestMotionAssetPipelineRenderProfile:
         assert draft.profile == "draft"
         assert draft.target_width == 1280
         assert draft.motion_fps == 24
+
