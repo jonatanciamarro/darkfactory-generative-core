@@ -798,6 +798,24 @@ class MotionAssetPipeline:
             self._complete_job(ctx.tracker, argon_job, False, str(exc))
             logger.warning(f"Argon motion skipped for scene {ctx.s_id}: {exc}")
 
+    @staticmethod
+    def _normalize_scene_fields(s: dict[str, Any], index: int) -> tuple[int, float, str]:
+        raw_id = s.get("scene_id", s.get("scene", index))
+        try:
+            s_id = int(raw_id)
+        except Exception:
+            digits = "".join(ch for ch in str(raw_id) if ch.isdigit())
+            s_id = int(digits) if digits else index
+        if s_id <= 0:
+            s_id = index
+        dur_raw = s.get("estimated_duration_sec", s.get("duracao_sec", 6.0))
+        try:
+            dur = float(dur_raw)
+        except Exception:
+            dur = 6.0
+        style = s.get("visual_style_type", "HERO_AI_DUAL_SHOT")
+        return s_id, dur, style
+
     def _process_scene(
         self,
         s: dict[str, Any],
@@ -805,9 +823,7 @@ class MotionAssetPipeline:
         tracker: RenderProgressTracker | None,
         jobs_by_scene: dict[int, dict[str, RenderJobSpec]],
     ) -> None:
-        s_id = s.get("scene_id", 0)
-        style = s.get("visual_style_type", "HERO_AI_DUAL_SHOT")
-        dur = float(s.get("estimated_duration_sec", 6.0))
+        s_id, dur, style = self._normalize_scene_fields(s, int(results.get("scenes_processed", 0)) + 1)
         ctx = _SceneWorkContext(
             s=s, s_id=s_id, style=style, dur=dur,
             results=results, tracker=tracker, jobs_by_scene=jobs_by_scene,
@@ -827,9 +843,19 @@ class MotionAssetPipeline:
         with open(script_path, "r", encoding="utf-8") as f:
             script_data = json.load(f)
 
-        scenes: list[dict[str, Any]] = script_data.get("scenes", [])
+        raw_scenes: list[dict[str, Any]] = script_data.get("scenes", [])
         if limit > 0:
-            scenes = scenes[:limit]
+            raw_scenes = raw_scenes[:limit]
+        scenes = []
+        for idx, s in enumerate(raw_scenes, start=1):
+            if not isinstance(s, dict):
+                continue
+            s_id, dur, style = self._normalize_scene_fields(s, idx)
+            normalized = dict(s)
+            normalized["scene_id"] = s_id
+            normalized["estimated_duration_sec"] = dur
+            normalized.setdefault("visual_style_type", style)
+            scenes.append(normalized)
 
         logger.info(
             f"🎬 Motion Asset Synthesis initiated for {len(scenes)} scenes "
