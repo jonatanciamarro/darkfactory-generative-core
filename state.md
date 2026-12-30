@@ -2,16 +2,17 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Branch Ativa | feat/IMP-0033-pipeline-default-draft (local, commit 30fe6eb; PR #94/#96 abertos para EP001) |
+| Branch Ativa | feat/IMP-0033-pipeline-default-draft (handoff EP001; PR #94/#96 mergeados) |
 
 > Sincronizado em **2026-12-26** com **DTOs de Domínio do Voice Router (IMP-0013 / ADR-022, PR #27)** e com **Episódio Completo Renderizado de Ponta a Ponta** (40 Cenas / 834.77s / 13.91 Minutos), conformidade EBU R128 (-14 LUFS / -1.0 dBTP), **Corporate 5-Phase Pipeline (`/corp-pipeline`) integrado com Shift-Left TDD**, **Orchestrator v2.0 Autônomo Multivetorial (`/orch-v2`)**, **Grill-Me v2.0 Socrático (`/grill-v2`)**, **Plan v2.0 com Blast-Radius & DAG (`/plan-v2`)**, **Orquestração Visual Quádrupla Concluída**, **3 Shorts Funnel 9:16 Produzidos**, **Pacote Completo de Distribuição Algorítmica em 7 Idiomas**, **Auditoria Green Dollar 100/100 Aprovada** e **Suíte Pytest 100% Verde**.
 ## Handoff ? EP001 (Chernobyl 1986 PT-BR) / 2026-12-30
 
 - **EP001 base renderizado (skeleton-first, sem Flow/IA):** `data/output/ep001_final_1080p.mp4` (118,31 MB, 1920x1080, 2.39:1, 60 cenas / ~13 min) ? por?m com **fallback procedural Ken Burns** (`--allow-procedural-fallback`), pois os clips reais de motion n?o estavam prontos.
 - **Narra??o local Kokoro conclu?da:** `data/audio/pilot_bm_george_mastered.mp3` / `.wav` e `data/subtitles/pilot_bm_george_full.srt` (60/60 cenas, `bm_george`, 781,72s).
-- **PRs abertos (CI/merge n?o verificado no fim da sess?o):**
-  - #94 ? `fix(audio): support EP001 shotlist/script input for local Kokoro TTS` (branch TTS/shotlist).
-  - #96 ? `fix(render): support EP001 shotlist/script for skeleton-first render` + `fix(motion): normalize EP001 scene_id and duration in motion asset pipeline` (branch `fix/ep001-render-shotlist-input-v2`).
+- **PRs mergeados (squash, CI verde):**
+  - #94 ? `fix(audio): support EP001 shotlist/script input for local Kokoro TTS` ? merge `2d0e5b2`.
+  - #96 ? `fix(render): support EP001 shotlist/script for skeleton-first render` + `fix(motion): normalize EP001 scene_id and duration in motion asset pipeline` ? merge `e58223e` (conflito com `main` resolvido localmente; 28 testes alvo OK).
+  - Sem PRs abertas no reposit?rio ao fim da sess?o.
 - **Motion integrado testado (NetflixInvestigative/Argon, profile draft):** cenas 1?5 geradas (`data/broll/scene_1..5.mp4`, `data/final/motion_overlays/investigative_scene_*` / `argon_scene_*`), mas o usu?rio considerou o visual **"muito procedural"** ? n?o ? o estilo do teste de 20s.
 - **Refer?ncia visual correta = Evidence Board (teste de ~20s):** `scripts/render_evidence_board_motion.py` (21s, 1920x1080@24fps, c?mera 3D em quadro de corti?a, cart?es/teletype/radar/fios vermelhos, sa?da pretendida `data/output/motion_test_board/evidence_board_final.mp4`). Tamb?m existe `scripts/render_bbc_motion_test.py` (Argon 21s). As sa?das desses testes e as placas locais (`data/broll/pexels_cork.jpg`, `pexels_desk.jpg`, `pexels_papers.jpg`, `stanislav_petrov_2016*.jpg`, `data/output/motion_test_20s/narration_kokoro.wav`) **n?o est?o no disco** (n?o versionadas / limpeza); o script e as fontes (`scripts/fonts/Archivo-800.woff2`, `Inter-600.woff2`) permanecem, com fallback de textura procedural. `PEXELS_API_KEY` ausente no `.env`.
 - **Pr?ximo passo combinado (n?o iniciado):** generalizar `scripts/render_evidence_board_motion.py` para ler cenas do `data/scripts/ep001_chernobyl_ptbr_shotlist.json` e gerar um clipe Evidence Board por cena; rodar **draft 1280x720@24**, come?ar com **1 cena de amostra para aprova??o (Gate 1)**, depois lote e re-render do EP001 usando os `.mp4` como b-roll (evitar procedural). Confirmar com o usu?rio antes de alterar c?digo de produ??o.
