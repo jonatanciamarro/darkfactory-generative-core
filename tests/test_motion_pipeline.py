@@ -548,3 +548,21 @@ class TestMotionAssetPipelineRenderProfile:
         assert by_engine["hyperframes"].width == 1920
         assert by_engine["hyperframes"].height == 1080
         assert by_engine["hyperframes"].fps == 30
+    def test_profile_aliases_accept_final_render_resolution(self, tmp_path: Path):
+        from src.generate_motion_assets import _MotionAssetOptions
+
+        master = MotionAssetPipeline(
+            output_dir=tmp_path / "m",
+            options=_MotionAssetOptions(profile="1920x1080@30fps"),
+        )
+        draft = MotionAssetPipeline(
+            output_dir=tmp_path / "d",
+            options=_MotionAssetOptions(profile="720p"),
+        )
+        assert master.profile == "master"
+        assert master.target_width == 1920
+        assert master.motion_fps == 30
+        assert draft.profile == "draft"
+        assert draft.target_width == 1280
+        assert draft.motion_fps == 24
+
