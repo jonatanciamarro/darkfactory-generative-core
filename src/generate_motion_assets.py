@@ -9,6 +9,7 @@ Pre-generates all vector motion graphics, tactical maps, CAD isometric blueprint
 4. Broadcast Tactical Graphics: High-DPI HUDs and classified stamps via TacticalGraphicsEngine.
 5. Auto-populates data/final/motion_overlays/ and links to data/broll/ for instant video assembly.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,7 +30,9 @@ if hasattr(sys.stdout, "reconfigure"):
     except Exception:  # noqa: BLE001, S110
         pass
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("MotionAssetGenerator")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -104,6 +107,13 @@ class _SceneWorkContext:
     jobs_by_scene: dict[int, dict[str, RenderJobSpec]]
 
 
+# IMP-0033: render profiles for iteration speed (master preserves legacy defaults)
+_RENDER_PROFILES: dict[str, dict[str, int]] = {
+    "master": {"width": 1920, "height": 1080, "motion_fps": 30, "map_fps": 24},
+    "draft": {"width": 1280, "height": 720, "motion_fps": 24, "map_fps": 24},
+}
+
+
 @dataclass(frozen=True)
 class _MotionAssetOptions:
     """Settings bundle for MotionAssetPipeline (IMP-0025 slice 12)."""
@@ -114,6 +124,7 @@ class _MotionAssetOptions:
     enable_cinetic: bool = True
     enable_argon: bool = True
     enable_render_progress: bool = True
+    profile: str = "master"
 
     @classmethod
     def from_legacy(cls, legacy: dict[str, Any]) -> _MotionAssetOptions:
@@ -140,14 +151,33 @@ class MotionAssetPipeline:
             raise TypeError(
                 "MotionAssetPipeline: pass either options= or legacy keyword arguments, not both"
             )
-        opts = options if options is not None else _MotionAssetOptions.from_legacy(legacy_kwargs)
-        self.output_dir = Path(output_dir).resolve() if output_dir else MOTION_DIR.resolve()
-        self.broll_dir = Path(opts.broll_dir).resolve() if opts.broll_dir else BROLL_DIR.resolve()
+        opts = (
+            options
+            if options is not None
+            else _MotionAssetOptions.from_legacy(legacy_kwargs)
+        )
+        self.output_dir = (
+            Path(output_dir).resolve() if output_dir else MOTION_DIR.resolve()
+        )
+        self.broll_dir = (
+            Path(opts.broll_dir).resolve() if opts.broll_dir else BROLL_DIR.resolve()
+        )
         self.dry_run = opts.dry_run
         self.force = opts.force
         self.enable_cinetic = opts.enable_cinetic
         self.enable_argon = opts.enable_argon
         self.enable_render_progress = opts.enable_render_progress
+        profile = str(opts.profile or "master").lower()
+        if profile not in _RENDER_PROFILES:
+            raise ValueError(
+                f"Unknown render profile: {profile!r}. Expected one of {sorted(_RENDER_PROFILES)}"
+            )
+        self.profile = profile
+        preset = _RENDER_PROFILES[profile]
+        self.target_width = int(preset["width"])
+        self.target_height = int(preset["height"])
+        self.motion_fps = int(preset["motion_fps"])
+        self.map_fps = int(preset["map_fps"])
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.broll_dir.mkdir(parents=True, exist_ok=True)
@@ -166,7 +196,9 @@ class MotionAssetPipeline:
         map_out = MAPS_DIR / f"tactical_map_scene_{scene_id}.mp4"
 
         if map_out.is_file() and not self.force:
-            logger.info(f"Tactical map for Scene {scene_id} already exists: {map_out.name}")
+            logger.info(
+                f"Tactical map for Scene {scene_id} already exists: {map_out.name}"
+            )
             return map_out
 
         try:
@@ -175,11 +207,30 @@ class MotionAssetPipeline:
             animator = MapAnimator(output_dir=MAPS_DIR)
             theater = "europe_cold_war"
             pins = [
-                MapPin(label="SERPUKHOV-15", lat=54.91, lon=37.41, timestamp_sec=0.4, color_hex="#EF4444"),
-                MapPin(label="MOSCOW", lat=55.75, lon=37.61, timestamp_sec=0.8, color_hex="#38BDF8"),
+                MapPin(
+                    label="SERPUKHOV-15",
+                    lat=54.91,
+                    lon=37.41,
+                    timestamp_sec=0.4,
+                    color_hex="#EF4444",
+                ),
+                MapPin(
+                    label="MOSCOW",
+                    lat=55.75,
+                    lon=37.61,
+                    timestamp_sec=0.8,
+                    color_hex="#38BDF8",
+                ),
             ]
             routes = [
-                MapRoute(origin_lat=47.5, origin_lon=-111.3, dest_lat=54.91, dest_lon=37.41, label="MINUTEMAN-III TRAJECTORY", color_hex="#F59E0B")
+                MapRoute(
+                    origin_lat=47.5,
+                    origin_lon=-111.3,
+                    dest_lat=54.91,
+                    dest_lon=37.41,
+                    label="MINUTEMAN-III TRAJECTORY",
+                    color_hex="#F59E0B",
+                )
             ]
 
             title = scene.get("timestamp_marker", "TACTICAL TELEMETRY")
@@ -192,19 +243,23 @@ class MotionAssetPipeline:
                 pins=pins,
                 routes=routes,
                 duration_sec=duration_sec,
-                width=1920,
-                height=1080,
-                fps=24,
+                width=self.target_width,
+                height=self.target_height,
+                fps=self.map_fps,
                 on_frame=on_frame,
             )
 
             if res.success and res.video_path and Path(res.video_path).is_file():
                 # Copy or symlink to final map_out
                 final_path = Path(res.video_path)
-                logger.info(f"Generated tactical map video for Scene {scene_id}: {final_path.name}")
+                logger.info(
+                    f"Generated tactical map video for Scene {scene_id}: {final_path.name}"
+                )
                 return final_path
             else:
-                logger.warning(f"Map render returned unsuccessful for Scene {scene_id}: {res.error}")
+                logger.warning(
+                    f"Map render returned unsuccessful for Scene {scene_id}: {res.error}"
+                )
         except Exception as exc:  # noqa: BLE001
             logger.error(f"Failed to generate tactical map for Scene {scene_id}: {exc}")
 
@@ -228,7 +283,9 @@ class MotionAssetPipeline:
 
         clip_out = self.output_dir / f"hyperframes_scene_{scene_id}_{template}.mp4"
         if clip_out.is_file() and not self.force:
-            logger.info(f"HyperFrames clip for Scene {scene_id} already exists: {clip_out.name}")
+            logger.info(
+                f"HyperFrames clip for Scene {scene_id} already exists: {clip_out.name}"
+            )
             return clip_out
 
         try:
@@ -244,19 +301,27 @@ class MotionAssetPipeline:
                 subtitle=subtitle[:45],
                 output_path=clip_out,
                 duration_sec=duration_sec,
-                width=1920,
-                height=1080,
-                fps=30,
+                width=self.target_width,
+                height=self.target_height,
+                fps=self.motion_fps,
                 force_procedural=True,  # Fast offline deterministic render
                 muted=True,
                 on_frame=on_frame,
             )
 
-            if res.success and res.output_video_path and Path(res.output_video_path).is_file():
-                logger.info(f"Generated HyperFrames clip for Scene {scene_id}: {res.output_video_path.name}")
+            if (
+                res.success
+                and res.output_video_path
+                and Path(res.output_video_path).is_file()
+            ):
+                logger.info(
+                    f"Generated HyperFrames clip for Scene {scene_id}: {res.output_video_path.name}"
+                )
                 return Path(res.output_video_path)
         except Exception as exc:  # noqa: BLE001
-            logger.error(f"Failed to generate HyperFrames clip for Scene {scene_id}: {exc}")
+            logger.error(
+                f"Failed to generate HyperFrames clip for Scene {scene_id}: {exc}"
+            )
 
         return None
 
@@ -269,7 +334,9 @@ class MotionAssetPipeline:
         target_4k = IMAGES_4K_DIR / f"scene_{scene_id}_archival_4k.jpg"
 
         if target_4k.is_file() and not self.force:
-            logger.info(f"4K Archival photo for Scene {scene_id} already exists: {target_4k.name}")
+            logger.info(
+                f"4K Archival photo for Scene {scene_id} already exists: {target_4k.name}"
+            )
             return target_4k
 
         # Locate base archival photo or create high-resolution source
@@ -286,17 +353,31 @@ class MotionAssetPipeline:
             base_src = self.broll_dir / f"scene_{scene_id}.jpg"
             try:
                 from src.render_pilot_video import create_procedural_broll_image
+
                 create_procedural_broll_image(
                     base_src,
                     scene_id=scene_id,
-                    scene_title=scene.get("timestamp_marker", f"Historical Scene {scene_id}"),
+                    scene_title=scene.get(
+                        "timestamp_marker", f"Historical Scene {scene_id}"
+                    ),
                     scene_info=scene,
                 )
             except Exception:  # noqa: BLE001
                 import cv2
                 import numpy as np
-                dummy = np.full((1080, 1920, 3), 30, dtype=np.uint8)
-                cv2.putText(dummy, f"ARCHIVAL PLATE {scene_id}", (100, 200), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (200, 200, 200), 3)
+
+                dummy = np.full(
+                    (self.target_height, self.target_width, 3), 30, dtype=np.uint8
+                )
+                cv2.putText(
+                    dummy,
+                    f"ARCHIVAL PLATE {scene_id}",
+                    (100, 200),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    2.0,
+                    (200, 200, 200),
+                    3,
+                )
                 cv2.imwrite(str(base_src), dummy)
 
         try:
@@ -306,18 +387,24 @@ class MotionAssetPipeline:
             res = upscaler.upscale_image(
                 input_image_path=base_src,
                 output_image_path=target_4k,
-                target_width=3840,
-                target_height=2160,
+                target_width=(3840 if self.profile == "master" else self.target_width),
+                target_height=(
+                    2160 if self.profile == "master" else self.target_height
+                ),
                 dry_run=self.dry_run,
                 denoise=True,
                 grain_strength=0.10,
             )
 
             if res.success and target_4k.is_file():
-                logger.info(f"Generated 4K archival photo for Scene {scene_id}: {target_4k.name}")
+                logger.info(
+                    f"Generated 4K archival photo for Scene {scene_id}: {target_4k.name}"
+                )
                 return target_4k
         except Exception as exc:  # noqa: BLE001
-            logger.error(f"Failed to upscale archival photo for Scene {scene_id}: {exc}")
+            logger.error(
+                f"Failed to upscale archival photo for Scene {scene_id}: {exc}"
+            )
 
         return None
 
@@ -343,7 +430,9 @@ class MotionAssetPipeline:
                 TacticalGraphicsEngine,
             )
 
-            tg = TacticalGraphicsEngine(default_width=1920, default_height=1080)
+            tg = TacticalGraphicsEngine(
+                default_width=self.target_width, default_height=self.target_height
+            )
             template = recipe.get("template", "tactical_hud")
             stamp_text = recipe.get("stamp_text", "TOP SECRET // DECLASSIFIED")
 
@@ -351,7 +440,9 @@ class MotionAssetPipeline:
                 tg.create_declassified_stamp_overlay(
                     output_png_path=out_png,
                     stamp_text=stamp_text,
-                    sub_text=scene.get("timestamp_marker", "ARCHIVE ORDER NO. 49-B // EYES ONLY"),
+                    sub_text=scene.get(
+                        "timestamp_marker", "ARCHIVE ORDER NO. 49-B // EYES ONLY"
+                    ),
                 )
             elif template == "lower_third":
                 ltd = recipe.get("lower_third_data", {})
@@ -367,17 +458,23 @@ class MotionAssetPipeline:
                 tg.create_tactical_hud_overlay(
                     output_png_path=out_png,
                     coordinates=recipe.get("coordinates", "54°54'57\"N 37°24'42\"E"),
-                    target_name=scene.get("timestamp_marker", f"TARGET SCENE {scene_id}"),
+                    target_name=scene.get(
+                        "timestamp_marker", f"TARGET SCENE {scene_id}"
+                    ),
                     warning_status=stamp_text,
                 )
 
             if out_png.is_file():
                 # Also keep temp_overlay in data/output/ for direct renderer compatibility
                 shutil.copy2(out_png, temp_out)
-                logger.info(f"Generated tactical overlay PNG for Scene {scene_id}: {out_png.name}")
+                logger.info(
+                    f"Generated tactical overlay PNG for Scene {scene_id}: {out_png.name}"
+                )
                 return out_png
         except Exception as exc:  # noqa: BLE001
-            logger.error(f"Failed to generate tactical overlay for Scene {scene_id}: {exc}")
+            logger.error(
+                f"Failed to generate tactical overlay for Scene {scene_id}: {exc}"
+            )
 
         return None
 
@@ -422,20 +519,48 @@ class MotionAssetPipeline:
         if style == "TACTICAL_MAP_MOTION":
             target = MAPS_DIR / f"tactical_map_scene_{s_id}.mp4"
             delta = self._add_job_unless_cached(
-                jobs, target, _JobSpec("tactical_map", s_id, min(dur, 8.0), 24, 1920, 1080)
+                jobs,
+                target,
+                _JobSpec(
+                    "tactical_map",
+                    s_id,
+                    min(dur, 8.0),
+                    self.map_fps,
+                    self.target_width,
+                    self.target_height,
+                ),
             )
             return True, delta
-        if style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER") or "blueprint" in style.lower():
+        if (
+            style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER")
+            or "blueprint" in style.lower()
+        ):
             template = self._hyperframes_template(style)
             clip_out = self.output_dir / f"hyperframes_scene_{s_id}_{template}.mp4"
             delta = self._add_job_unless_cached(
-                jobs, clip_out, _JobSpec("hyperframes", s_id, min(dur, 8.0), 30, 1920, 1080)
+                jobs,
+                clip_out,
+                _JobSpec(
+                    "hyperframes",
+                    s_id,
+                    min(dur, 8.0),
+                    self.motion_fps,
+                    self.target_width,
+                    self.target_height,
+                ),
             )
             return True, delta
         if style == "ARCHIVAL_KEN_BURNS" or "archival" in style.lower():
             target_4k = IMAGES_4K_DIR / f"scene_{s_id}_archival_4k.jpg"
+            upscale_w, upscale_h = (
+                (3840, 2160)
+                if self.profile == "master"
+                else (self.target_width, self.target_height)
+            )
             delta = self._add_job_unless_cached(
-                jobs, target_4k, _JobSpec("seedvr_4k_still", s_id, 1.0, 1, 3840, 2160)
+                jobs,
+                target_4k,
+                _JobSpec("seedvr_4k_still", s_id, 1.0, 1, upscale_w, upscale_h),
             )
             return False, delta
         return False, 0
@@ -447,7 +572,11 @@ class MotionAssetPipeline:
             return 0
         target = self.output_dir / f"overlay_scene_{s_id}.png"
         return self._add_job_unless_cached(
-            jobs, target, _JobSpec("tactical_overlay", s_id, 1.0, 1, 1920, 1080)
+            jobs,
+            target,
+            _JobSpec(
+                "tactical_overlay", s_id, 1.0, 1, self.target_width, self.target_height
+            ),
         )
 
     def _plan_cinetic_job(
@@ -462,18 +591,35 @@ class MotionAssetPipeline:
             or (not target_broll.is_file() and not creates_broll_mp4)
         )
         if will_render:
-            self._append_render_job(jobs, _JobSpec("netflix_investigative", s_id, dur, 30, 1920, 1080))
+            self._append_render_job(
+                jobs,
+                _JobSpec(
+                    "netflix_investigative",
+                    s_id,
+                    dur,
+                    self.motion_fps,
+                    self.target_width,
+                    self.target_height,
+                ),
+            )
             return 0
         return 1
 
-    def _plan_argon_job(
-        self, s_id: int, dur: float, jobs: list[RenderJobSpec]
-    ) -> int:
+    def _plan_argon_job(self, s_id: int, dur: float, jobs: list[RenderJobSpec]) -> int:
         if not self.enable_argon:
             return 0
         target = self.output_dir / f"argon_scene_{s_id}.mp4"
         return self._add_job_unless_cached(
-            jobs, target, _JobSpec("argon_documentary", s_id, dur, 30, 1920, 1080)
+            jobs,
+            target,
+            _JobSpec(
+                "argon_documentary",
+                s_id,
+                dur,
+                self.motion_fps,
+                self.target_width,
+                self.target_height,
+            ),
         )
 
     def build_render_plan(
@@ -517,7 +663,9 @@ class MotionAssetPipeline:
         return None
 
     @staticmethod
-    def _start_job(tracker: RenderProgressTracker | None, job: RenderJobSpec | None) -> None:
+    def _start_job(
+        tracker: RenderProgressTracker | None, job: RenderJobSpec | None
+    ) -> None:
         if tracker is not None and job is not None:
             tracker.start_job(job.job_id)
 
@@ -546,7 +694,9 @@ class MotionAssetPipeline:
         # jobs em cache fora da conta, ETA recalibrado pelo tempo real.
         planned_jobs, skipped_cached = self.build_render_plan(scenes)
         history = RenderTimingHistory(self.output_dir / "render_timing_history.json")
-        estimate = estimate_render(planned_jobs, history=history, skipped_cached_jobs=skipped_cached)
+        estimate = estimate_render(
+            planned_jobs, history=history, skipped_cached_jobs=skipped_cached
+        )
         results["render_jobs_planned"] = len(planned_jobs)
         results["render_skipped_cached"] = skipped_cached
         results["render_estimate_expected_sec"] = round(estimate.expected_sec, 2)
@@ -574,13 +724,18 @@ class MotionAssetPipeline:
     def _count_dry_run_primary(style: str, results: dict[str, Any]) -> None:
         if style == "TACTICAL_MAP_MOTION":
             results["maps_rendered"] += 1
-        elif style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER") or "blueprint" in style.lower():
+        elif (
+            style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER")
+            or "blueprint" in style.lower()
+        ):
             results["hyperframes_rendered"] += 1
         elif style == "ARCHIVAL_KEN_BURNS" or "archival" in style.lower():
             results["photos_4k_upscaled"] += 1
 
     def _simulate_dry_run_scene(self, ctx: _SceneWorkContext) -> None:
-        logger.info(f"[DRY-RUN] Simulating motion assets for Scene {ctx.s_id} ({ctx.style})")
+        logger.info(
+            f"[DRY-RUN] Simulating motion assets for Scene {ctx.s_id} ({ctx.style})"
+        )
         self._count_dry_run_primary(ctx.style, ctx.results)
         if ctx.s.get("overlay_recipe"):
             ctx.results["overlays_rendered"] += 1
@@ -624,7 +779,9 @@ class MotionAssetPipeline:
         seedvr_job = self._job_for(ctx.jobs_by_scene, ctx.s_id, "seedvr_4k_still")
         self._start_job(ctx.tracker, seedvr_job)
         img_path = self.generate_4k_archival_photo_for_scene(ctx.s)
-        self._complete_job(ctx.tracker, seedvr_job, bool(img_path and img_path.is_file()))
+        self._complete_job(
+            ctx.tracker, seedvr_job, bool(img_path and img_path.is_file())
+        )
         if img_path and img_path.is_file():
             ctx.results["photos_4k_upscaled"] += 1
             self._copy_to_broll(img_path, self.broll_dir / f"scene_{ctx.s_id}.jpg")
@@ -634,7 +791,10 @@ class MotionAssetPipeline:
         if ctx.style == "TACTICAL_MAP_MOTION":
             self._render_map_asset(ctx)
         # 2. Isometric blueprints & declassified dossiers
-        elif ctx.style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER") or "blueprint" in ctx.style.lower():
+        elif (
+            ctx.style in ("ANATOMY_ISOMETRIC", "DECLASSIFIED_DOSSIER")
+            or "blueprint" in ctx.style.lower()
+        ):
             self._render_hyperframes_asset(ctx)
         # 3. Archival Stills 4K Upscale
         elif ctx.style == "ARCHIVAL_KEN_BURNS" or "archival" in ctx.style.lower():
@@ -647,7 +807,9 @@ class MotionAssetPipeline:
         overlay_job = self._job_for(ctx.jobs_by_scene, ctx.s_id, "tactical_overlay")
         self._start_job(ctx.tracker, overlay_job)
         ol_path = self.generate_tactical_overlay_stamp_for_scene(ctx.s)
-        self._complete_job(ctx.tracker, overlay_job, bool(ol_path and ol_path.is_file()))
+        self._complete_job(
+            ctx.tracker, overlay_job, bool(ol_path and ol_path.is_file())
+        )
         if ol_path and ol_path.is_file():
             ctx.results["overlays_rendered"] += 1
 
@@ -704,8 +866,12 @@ class MotionAssetPipeline:
                 ),
             ],
             red_strings=[
-                RedStringConnection(from_item_id=f"photo_{s_id}", to_item_id=f"map_{s_id}"),
-                RedStringConnection(from_item_id=f"map_{s_id}", to_item_id=f"note_{s_id}"),
+                RedStringConnection(
+                    from_item_id=f"photo_{s_id}", to_item_id=f"map_{s_id}"
+                ),
+                RedStringConnection(
+                    from_item_id=f"map_{s_id}", to_item_id=f"note_{s_id}"
+                ),
             ],
             mirror_to_broll=True,
         )
@@ -717,7 +883,9 @@ class MotionAssetPipeline:
         target_broll = self.broll_dir / f"scene_{ctx.s_id}.mp4"
         if target_broll.exists() and not self.force:
             return
-        netflix_job = self._job_for(ctx.jobs_by_scene, ctx.s_id, "netflix_investigative")
+        netflix_job = self._job_for(
+            ctx.jobs_by_scene, ctx.s_id, "netflix_investigative"
+        )
         self._start_job(ctx.tracker, netflix_job)
         try:
             from src.video.netflix_investigative_motion import (
@@ -734,12 +902,16 @@ class MotionAssetPipeline:
                 dto,
                 on_frame=self._frame_callback(ctx.tracker, netflix_job),
             )
-            self._complete_job(ctx.tracker, netflix_job, bool(c_path and c_path.is_file()))
+            self._complete_job(
+                ctx.tracker, netflix_job, bool(c_path and c_path.is_file())
+            )
             if c_path and c_path.is_file():
                 ctx.results["cinetic_rendered"] += 1
         except Exception as exc:  # noqa: BLE001
             self._complete_job(ctx.tracker, netflix_job, False, str(exc))
-            logger.warning(f"Netflix investigative motion skipped for scene {ctx.s_id}: {exc}")
+            logger.warning(
+                f"Netflix investigative motion skipped for scene {ctx.s_id}: {exc}"
+            )
 
     def _build_argon_config(self, s: dict[str, Any], s_id: Any, dur: float) -> Any:
         from src.video.argon_documentary_motion import (
@@ -758,12 +930,14 @@ class MotionAssetPipeline:
             archetype=arch_map[s_id % 4],
             title=s.get("title") or s.get("timestamp_marker") or f"SCENE {s_id}",
             subtitle=s.get("subtitle") or "SERPUKHOV-15 INCIDENT 1983",
-            narrative_thesis=s.get("narration_pt", "")[:120] if s.get("narration_pt") else "Cold War Early Warning Incident.",
-            telemetry_code=f"SERPUKHOV-15 // ACT {((s_id-1)//8)+1}",
+            narrative_thesis=s.get("narration_pt", "")[:120]
+            if s.get("narration_pt")
+            else "Cold War Early Warning Incident.",
+            telemetry_code=f"SERPUKHOV-15 // ACT {((s_id - 1) // 8) + 1}",
             metrics={"DEFCON": "1", "CONFIDENCE": "99.8%", "RADAR": "+4.82σ"},
             archival_image_path=str(self.broll_dir / f"scene_{s_id}.jpg"),
             duration_sec=dur,
-            fps=30,
+            fps=self.motion_fps,
         )
 
     def _process_argon_scene(self, ctx: _SceneWorkContext) -> None:
@@ -793,7 +967,9 @@ class MotionAssetPipeline:
             if a_res.video_path.is_file():
                 ctx.results["argon_rendered"] += 1
                 # Mirror to broll for video assembler
-                self._copy_to_broll(a_res.video_path, self.broll_dir / f"scene_{ctx.s_id}.mp4")
+                self._copy_to_broll(
+                    a_res.video_path, self.broll_dir / f"scene_{ctx.s_id}.mp4"
+                )
         except Exception as exc:  # noqa: BLE001
             self._complete_job(ctx.tracker, argon_job, False, str(exc))
             logger.warning(f"Argon motion skipped for scene {ctx.s_id}: {exc}")
@@ -809,8 +985,13 @@ class MotionAssetPipeline:
         style = s.get("visual_style_type", "HERO_AI_DUAL_SHOT")
         dur = float(s.get("estimated_duration_sec", 6.0))
         ctx = _SceneWorkContext(
-            s=s, s_id=s_id, style=style, dur=dur,
-            results=results, tracker=tracker, jobs_by_scene=jobs_by_scene,
+            s=s,
+            s_id=s_id,
+            style=style,
+            dur=dur,
+            results=results,
+            tracker=tracker,
+            jobs_by_scene=jobs_by_scene,
         )
 
         if self.dry_run:
@@ -867,15 +1048,41 @@ class MotionAssetPipeline:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DarkFactory Motion Asset Generator (Step 6.5)")
-    parser.add_argument("--script", type=str, default="", help="Path to screenplay JSON manifest")
-    parser.add_argument("--output-dir", type=str, default="", help="Directory for motion overlays")
-    parser.add_argument("--broll-dir", type=str, default="", help="Directory for B-roll clips")
-    parser.add_argument("--dry-run", action="store_true", help="Simulate fast generation for testing")
-    parser.add_argument("--force", action="store_true", help="Overwrite existing pre-rendered assets")
-    parser.add_argument("--teaser", action="store_true", help="Only process the 3-scene teaser")
-    parser.add_argument("--limit-scenes", type=int, default=0, help="Limit number of scenes (0 for all)")
-    parser.add_argument("--no-progress", action="store_true", help="Disable render estimate, progress bar and snapshot JSON")
+    parser = argparse.ArgumentParser(
+        description="DarkFactory Motion Asset Generator (Step 6.5)"
+    )
+    parser.add_argument(
+        "--script", type=str, default="", help="Path to screenplay JSON manifest"
+    )
+    parser.add_argument(
+        "--output-dir", type=str, default="", help="Directory for motion overlays"
+    )
+    parser.add_argument(
+        "--broll-dir", type=str, default="", help="Directory for B-roll clips"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Simulate fast generation for testing"
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="Overwrite existing pre-rendered assets"
+    )
+    parser.add_argument(
+        "--teaser", action="store_true", help="Only process the 3-scene teaser"
+    )
+    parser.add_argument(
+        "--limit-scenes", type=int, default=0, help="Limit number of scenes (0 for all)"
+    )
+    parser.add_argument(
+        "--no-progress",
+        action="store_true",
+        help="Disable render estimate, progress bar and snapshot JSON",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=["draft", "master"],
+        default="master",
+        help="Render profile: draft=1280x720@24fps (fast iteration), master=1920x1080@30fps (default)",
+    )
     args = parser.parse_args()
 
     script_path = resolve_script_path(args.script)
@@ -887,6 +1094,7 @@ def main() -> None:
         dry_run=args.dry_run,
         force=args.force,
         enable_render_progress=not args.no_progress,
+        profile=args.profile,
     )
 
     t0 = time.time()
