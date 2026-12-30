@@ -112,6 +112,28 @@ _RENDER_PROFILES: dict[str, dict[str, int]] = {
     "master": {"width": 1920, "height": 1080, "motion_fps": 30, "map_fps": 24},
     "draft": {"width": 1280, "height": 720, "motion_fps": 24, "map_fps": 24},
 }
+_RENDER_PROFILE_ALIASES: dict[str, str] = {
+    "master": "master",
+    "draft": "draft",
+    "1920x1080@30fps": "master",
+    "1920x1080@30": "master",
+    "1080p": "master",
+    "1080p30": "master",
+    "1280x720@24fps": "draft",
+    "1280x720@24": "draft",
+    "720p": "draft",
+    "720p24": "draft",
+}
+
+
+def _normalize_render_profile(value: str) -> str:
+    key = str(value or "master").strip().lower()
+    resolved = _RENDER_PROFILE_ALIASES.get(key)
+    if resolved is None:
+        raise ValueError(
+            f"Unknown render profile: {value!r}. Expected one of {sorted(_RENDER_PROFILE_ALIASES)}"
+        )
+    return resolved
 
 
 @dataclass(frozen=True)
@@ -167,13 +189,8 @@ class MotionAssetPipeline:
         self.enable_cinetic = opts.enable_cinetic
         self.enable_argon = opts.enable_argon
         self.enable_render_progress = opts.enable_render_progress
-        profile = str(opts.profile or "master").lower()
-        if profile not in _RENDER_PROFILES:
-            raise ValueError(
-                f"Unknown render profile: {profile!r}. Expected one of {sorted(_RENDER_PROFILES)}"
-            )
-        self.profile = profile
-        preset = _RENDER_PROFILES[profile]
+        self.profile = _normalize_render_profile(opts.profile)
+        preset = _RENDER_PROFILES[self.profile]
         self.target_width = int(preset["width"])
         self.target_height = int(preset["height"])
         self.motion_fps = int(preset["motion_fps"])
@@ -975,7 +992,9 @@ class MotionAssetPipeline:
             logger.warning(f"Argon motion skipped for scene {ctx.s_id}: {exc}")
 
     @staticmethod
-    def _normalize_scene_fields(s: dict[str, Any], index: int) -> tuple[int, float, str]:
+    def _normalize_scene_fields(
+        s: dict[str, Any], index: int
+    ) -> tuple[int, float, str]:
         raw_id = s.get("scene_id", s.get("scene", index))
         try:
             s_id = int(raw_id)
@@ -999,7 +1018,9 @@ class MotionAssetPipeline:
         tracker: RenderProgressTracker | None,
         jobs_by_scene: dict[int, dict[str, RenderJobSpec]],
     ) -> None:
-        s_id, dur, style = self._normalize_scene_fields(s, int(results.get("scenes_processed", 0)) + 1)
+        s_id, dur, style = self._normalize_scene_fields(
+            s, int(results.get("scenes_processed", 0)) + 1
+        )
         ctx = _SceneWorkContext(
             s=s,
             s_id=s_id,
@@ -1105,9 +1126,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--profile",
-        choices=["draft", "master"],
+        choices=sorted(_RENDER_PROFILE_ALIASES.keys()),
         default="master",
-        help="Render profile: draft=1280x720@24fps (fast iteration), master=1920x1080@30fps (default)",
+        help=(
+            "Render profile: draft/720p=1280x720@24fps (fast iteration), "
+            "master/1920x1080@30fps=1920x1080@30fps (final). Default: master."
+        ),
     )
     args = parser.parse_args()
 

@@ -231,6 +231,12 @@ def main() -> None:
         help="Production mix profile (AI/motion/broll-archive budget contract)",
     )
     parser.add_argument(
+        "--render-profile",
+        choices=["draft", "master", "1920x1080@30fps", "1920x1080@30", "1080p", "720p"],
+        default="draft",
+        help="Motion render profile for episodes (default: draft=1280x720@24fps; use master/1920x1080@30fps for final render)",
+    )
+    parser.add_argument(
         "--shotlist",
         default="",
         help="Path to episode shotlist JSON (used by fact-check gate and production planning)",
@@ -249,9 +255,13 @@ def main() -> None:
 
     print("\n" + "=" * 65)
     mix = get_production_mix(args.production_mix)
-    print(f"[PRODUCTION MIX] {mix['profile']}: AI {mix['ai_video_pct']}% / Motion {mix['motion_pct']}% / Broll+Archive {mix['broll_archive_pct']}%")
+    print(
+        f"[PRODUCTION MIX] {mix['profile']}: AI {mix['ai_video_pct']}% / Motion {mix['motion_pct']}% / Broll+Archive {mix['broll_archive_pct']}%"
+    )
     if args.no_ai_shots:
-        print("[PRODUCTION MIX] --no-ai-shots enabled: skipping Flow AI generation (skeleton-first fallback)")
+        print(
+            "[PRODUCTION MIX] --no-ai-shots enabled: skipping Flow AI generation (skeleton-first fallback)"
+        )
     print("🏛️ DARKFACTORY CANONICAL PRODUCTION STANDARDS (v2.0)")
     print("=" * 65)
     print(
@@ -389,7 +399,10 @@ def main() -> None:
             extra.extend(["--path", args.shotlist])
         if args.shotlist and s == "generate_pilot_audio.py":
             extra.extend(["--script", args.shotlist])
-        if args.shotlist and s in ("render_pilot_video.py", "generate_motion_assets.py"):
+        if args.shotlist and s in (
+            "render_pilot_video.py",
+            "generate_motion_assets.py",
+        ):
             extra.extend(["--script", args.shotlist])
         if s == "nolan_director.py":
             # Auto-wire pre-researched Step 1 dossier if present
@@ -460,6 +473,8 @@ def main() -> None:
                 "render_pilot_video.py",
             ):
                 extra.append("--teaser")
+        if s == "generate_motion_assets.py":
+            extra.extend(["--profile", args.render_profile])
         if args.allow_procedural_fallback:  # noqa: SIM102
             if s in ("google_flow_bot.py", "render_pilot_video.py"):
                 extra.append("--allow-procedural-fallback")
