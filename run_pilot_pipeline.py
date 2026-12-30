@@ -305,6 +305,7 @@ def main() -> None:
             steps = [
                 "google_flow_bot.py",
                 "generate_motion_assets.py",
+                "fact_check_gate.py",
                 "render_pilot_video.py",
             ]
         elif step_val == "shorts":
@@ -324,6 +325,7 @@ def main() -> None:
                 "generate_motion_assets.py",
                 "generate_pilot_audio.py",
                 "cosyvoice_master.py",
+                "fact_check_gate.py",
                 "audio_mixer_master.py",
                 "render_pilot_video.py",
                 "shorts_generator.py",
