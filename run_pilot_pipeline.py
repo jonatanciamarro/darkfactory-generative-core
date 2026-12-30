@@ -23,6 +23,11 @@ import time
 from pathlib import Path
 
 from src.pipeline_checkpoints import PipelineCheckpointStore
+from src.production_mix import (
+    DEFAULT_PRODUCTION_MIX,
+    get_production_mix,
+    list_production_mix_profiles,
+)
 
 # Force UTF-8 on Windows
 if hasattr(sys.stdout, "reconfigure"):
@@ -118,6 +123,23 @@ def clean_pipeline_cache(max_age_days: int = 7) -> None:
     print(f"🧹 Cleaned {cache_cleaned} browser cache directories.")
 
 
+FLOW_STEP = "google_flow_bot.py"
+
+
+def apply_production_mix_flags(
+    steps: list[str], *, no_ai_shots: bool = False
+) -> list[str]:
+    """Apply production mix flags to a planned step list.
+
+    --no-ai-shots removes the Flow/AI generation step so the episode can be
+    assembled from motion + broll/archive + narration (skeleton-first fallback).
+    """
+    planned = list(steps)
+    if no_ai_shots:
+        planned = [step for step in planned if step != FLOW_STEP]
+    return planned
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="DarkFactory Pilot Production Orchestrator"
@@ -197,6 +219,22 @@ def main() -> None:
         action="store_true",
         help="Clear pipeline checkpoints before running",
     )
+    parser.add_argument(
+        "--no-ai-shots",
+        action="store_true",
+        help="Skeleton-first fallback: skip Google Flow AI shot generation (use motion+broll+archive only)",
+    )
+    parser.add_argument(
+        "--production-mix",
+        choices=list_production_mix_profiles(),
+        default=DEFAULT_PRODUCTION_MIX,
+        help="Production mix profile (AI/motion/broll-archive budget contract)",
+    )
+    parser.add_argument(
+        "--shotlist",
+        default="",
+        help="Path to episode shotlist JSON (used by fact-check gate and production planning)",
+    )
     args = parser.parse_args()
 
     if args.clean_cache:
@@ -210,6 +248,10 @@ def main() -> None:
         print(f"[CHECKPOINTS] Cleared: {CHECKPOINT_PATH}")
 
     print("\n" + "=" * 65)
+    mix = get_production_mix(args.production_mix)
+    print(f"[PRODUCTION MIX] {mix['profile']}: AI {mix['ai_video_pct']}% / Motion {mix['motion_pct']}% / Broll+Archive {mix['broll_archive_pct']}%")
+    if args.no_ai_shots:
+        print("[PRODUCTION MIX] --no-ai-shots enabled: skipping Flow AI generation (skeleton-first fallback)")
     print("🏛️ DARKFACTORY CANONICAL PRODUCTION STANDARDS (v2.0)")
     print("=" * 65)
     print(
@@ -305,6 +347,7 @@ def main() -> None:
             steps = [
                 "google_flow_bot.py",
                 "generate_motion_assets.py",
+                "fact_check_gate.py",
                 "render_pilot_video.py",
             ]
         elif step_val == "shorts":
@@ -324,12 +367,15 @@ def main() -> None:
                 "generate_motion_assets.py",
                 "generate_pilot_audio.py",
                 "cosyvoice_master.py",
+                "fact_check_gate.py",
                 "audio_mixer_master.py",
                 "render_pilot_video.py",
                 "shorts_generator.py",
                 "youtube_compliance_qc.py",
                 "youtube_algorithm_booster.py",
             ]
+
+    steps = apply_production_mix_flags(steps, no_ai_shots=args.no_ai_shots)
 
     for s in steps:
         extra = []
@@ -339,6 +385,8 @@ def main() -> None:
             "youtube_algorithm_booster.py",
         ):
             extra.extend(["--topic", args.topic])
+        if args.shotlist and s == "fact_check_gate.py":
+            extra.extend(["--path", args.shotlist])
         if s == "nolan_director.py":
             # Auto-wire pre-researched Step 1 dossier if present
             dossier_candidates = [
