@@ -117,8 +117,8 @@ class TestSeedVR25Upscaler:
         coords = np.argwhere(gray > 200)
         min_y, min_x = coords.min(axis=0)
         max_y, max_x = coords.max(axis=0)
-        h_diameter = max_x - min_x
-        v_diameter = max_y - min_y
+        h_diameter = int(max_x - min_x)
+        v_diameter = int(max_y - min_y)
         aspect_ratio_circle = h_diameter / max(1, v_diameter)
         # Ratio must be ~1.0 (true circular geometry, not stretched into an ellipse)
         assert 0.95 <= aspect_ratio_circle <= 1.05
