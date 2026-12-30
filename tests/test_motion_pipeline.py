@@ -548,6 +548,7 @@ class TestMotionAssetPipelineRenderProfile:
         assert by_engine["hyperframes"].width == 1920
         assert by_engine["hyperframes"].height == 1080
         assert by_engine["hyperframes"].fps == 30
+
     def test_profile_aliases_accept_final_render_resolution(self, tmp_path: Path):
         from src.generate_motion_assets import _MotionAssetOptions
 

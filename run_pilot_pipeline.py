@@ -399,6 +399,11 @@ def main() -> None:
             extra.extend(["--path", args.shotlist])
         if args.shotlist and s == "generate_pilot_audio.py":
             extra.extend(["--script", args.shotlist])
+        if args.shotlist and s in (
+            "render_pilot_video.py",
+            "generate_motion_assets.py",
+        ):
+            extra.extend(["--script", args.shotlist])
         if s == "nolan_director.py":
             # Auto-wire pre-researched Step 1 dossier if present
             dossier_candidates = [

@@ -818,17 +818,39 @@ def assemble_final_video(
     return True
 
 
-def resolve_script_path(scripts_dir: Path | None = None) -> Path:
-    """Find the best screenplay manifest, preferring the Nolan canonical one."""
+def resolve_script_path(scripts_dir: Path | None = None, script_path: str | Path | None = None) -> Path:
+    """Find the best screenplay manifest, preferring explicit path then Nolan canonical one."""
     base = scripts_dir or SCRIPTS_DIR
-    script_path = base / "nolan_soviet_glitch.json"
-    if not script_path.exists():
-        script_path = base / "pilot_soviet_glitch.json"
-    if not script_path.exists():
+    if script_path:
+        candidate = Path(script_path)
+        if not candidate.is_absolute():
+            candidate = PROJECT_ROOT / candidate
+        return candidate
+    script_path_resolved = base / "nolan_soviet_glitch.json"
+    if not script_path_resolved.exists():
+        script_path_resolved = base / "pilot_soviet_glitch.json"
+    if not script_path_resolved.exists():
         candidates = list(base.glob("*soviet_glitch.json"))
         if candidates:
-            script_path = candidates[0]
-    return script_path
+            script_path_resolved = candidates[0]
+    return script_path_resolved
+
+
+def _normalize_render_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
+    s = dict(scene)
+    if not s.get("scene_id"):
+        scene_num = s.get("scene", index)
+        s["scene_id"] = f"scene_{int(scene_num):02d}" if isinstance(scene_num, (int, float)) or str(scene_num).isdigit() else str(scene_num)
+    if "estimated_duration_sec" not in s and s.get("duracao_sec"):
+        s["estimated_duration_sec"] = float(s["duracao_sec"])
+    return s
+
+
+def _pick_first_existing(*paths: Path) -> Path:
+    for p in paths:
+        if p.exists():
+            return p
+    return paths[-1]
 
 
 def main() -> None:
@@ -859,6 +881,12 @@ def main() -> None:
         action="store_true",
         help="Simulate video generation / allow test fallback",
     )
+    parser.add_argument(
+        "--script",
+        type=str,
+        default="",
+        help="Path to script/shotlist JSON (defaults to nolan/pilot soviet glitch)",
+    )
     args, _ = parser.parse_known_args()
     allow_procedural = args.allow_procedural_fallback or args.dry_run
 
@@ -872,11 +900,11 @@ def main() -> None:
     # Ensure LUT is ready
     ensure_cinematic_lut()
 
-    script_path = resolve_script_path()
+    script_path = resolve_script_path(script_path=args.script or None)
     with open(script_path, "r", encoding="utf-8") as f:
         script_data = json.load(f)
 
-    scenes = script_data.get("scenes", [])
+    scenes = [_normalize_render_scene(s, i) for i, s in enumerate(script_data.get("scenes", []), start=1) if isinstance(s, dict)]
     if args.teaser:
         scenes = scenes[:3]
     elif args.limit_scenes > 0:
@@ -925,18 +953,28 @@ def main() -> None:
             rendered_scenes.append(scene_mp4)
 
     # Select final audio mix (with sound design & opening braam)
+    mastered_candidates = sorted(MASTERED_DIR.glob("*_mastered.mp3")) if MASTERED_DIR.exists() else []
+    full_mastered = mastered_candidates[-1] if mastered_candidates else MASTERED_DIR / "pilot_intro_full_mastered.mp3"
     final_audio = AUDIO_DIR / "pilot_final_audio_mix.mp3"
     if not final_audio.exists():
-        final_audio = MASTERED_DIR / "pilot_intro_full_mastered.mp3"
+        final_audio = full_mastered
     if not final_audio.exists():
-        final_audio = AUDIO_DIR / "pilot_intro_full.mp3"
+        final_audio = _pick_first_existing(
+            AUDIO_DIR / "pilot_intro_full.mp3",
+            AUDIO_DIR / "pilot_bm_george_mastered.mp3",
+        )
 
     # Select subtitles
-    subtitles_file = SUBS_DIR / "pilot_intro_mastered.srt"
-    if not subtitles_file.exists():
-        subtitles_file = SUBS_DIR / "pilot_intro_full.srt"
+    srt_candidates = sorted(SUBS_DIR.glob("*_full.srt")) if SUBS_DIR.exists() else []
+    preferred_srt = srt_candidates[-1] if srt_candidates else SUBS_DIR / "pilot_intro_full.srt"
+    subtitles_file = _pick_first_existing(
+        SUBS_DIR / "pilot_intro_mastered.srt",
+        preferred_srt,
+        SUBS_DIR / "pilot_intro_full.srt",
+    )
 
-    final_output = OUTPUT_DIR / "the_1983_soviet_glitch_final_1080p.mp4"
+    project_slug = (script_data.get("episode_id") or script_data.get("project_id") or "episode").lower().replace(" ", "_")
+    final_output = OUTPUT_DIR / f"{project_slug}_final_1080p.mp4"
 
     dominant_look = (
         scenes[0].get("color_palette_archetype", "kodak_2383")
