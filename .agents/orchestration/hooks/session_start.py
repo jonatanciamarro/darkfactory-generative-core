@@ -124,8 +124,8 @@ def build_session_summary(root: Path) -> str:
         parts.append("State: state.md missing")
 
     parts.append(
-        "Protocol: read state.md first; use Shift-Left TDD, registries in .agents/orchestration/, "
-        "and corporate-engineer MCP/CLI before commit."
+        "Fase 0 (obrigatória): rodar `venv\\Scripts\\corporate-engineer.exe sysinit --format markdown` antes de qualquer ação. "
+        "Depois seguir corp-pipeline (grill-v2/plan-v2/dialético/gates) + TDD."
     )
 
     summary = "\n".join(parts)
