@@ -6,6 +6,7 @@ Tests:
 3. CinematicColorGrader dynamic filter graph generation for various film profiles.
 4. UniversalTimelineExporter multi-track .otio timeline export with beat markers.
 """
+
 from __future__ import annotations
 
 import json
@@ -116,8 +117,8 @@ class TestSeedVR25Upscaler:
         coords = np.argwhere(gray > 200)
         min_y, min_x = coords.min(axis=0)
         max_y, max_x = coords.max(axis=0)
-        h_diameter = max_x - min_x
-        v_diameter = max_y - min_y
+        h_diameter = int(max_x - min_x)
+        v_diameter = int(max_y - min_y)
         aspect_ratio_circle = h_diameter / max(1, v_diameter)
         # Ratio must be ~1.0 (true circular geometry, not stretched into an ellipse)
         assert 0.95 <= aspect_ratio_circle <= 1.05
@@ -275,7 +276,9 @@ class TestUniversalTimelineExporter:
 class TestTacticalGraphicsCompositeEdgeCases:
     """Tests for TacticalGraphicsEngine overlay scaling and edge case protection."""
 
-    def test_composite_motion_overlay_rejects_empty_zero_byte_files(self, tmp_path: Path):
+    def test_composite_motion_overlay_rejects_empty_zero_byte_files(
+        self, tmp_path: Path
+    ):
         from src.video.tactical_graphics import TacticalGraphicsEngine
 
         empty_base = tmp_path / "empty_base.mp4"
@@ -306,10 +309,27 @@ class TestProcessAllScenesCharacterization:
 
     def test_dry_run_exact_counters_per_style(self, tmp_path: Path):
         scenes = [
-            {"scene_id": 1, "visual_style_type": "TACTICAL_MAP_MOTION", "estimated_duration_sec": 4.0},
-            {"scene_id": 2, "visual_style_type": "custom_blueprint_style", "estimated_duration_sec": 4.0},
-            {"scene_id": 3, "visual_style_type": "my_archival_cut", "estimated_duration_sec": 4.0, "overlay_recipe": {"template": "tactical_hud"}},
-            {"scene_id": 4, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+            {
+                "scene_id": 1,
+                "visual_style_type": "TACTICAL_MAP_MOTION",
+                "estimated_duration_sec": 4.0,
+            },
+            {
+                "scene_id": 2,
+                "visual_style_type": "custom_blueprint_style",
+                "estimated_duration_sec": 4.0,
+            },
+            {
+                "scene_id": 3,
+                "visual_style_type": "my_archival_cut",
+                "estimated_duration_sec": 4.0,
+                "overlay_recipe": {"template": "tactical_hud"},
+            },
+            {
+                "scene_id": 4,
+                "visual_style_type": "HERO_AI_DUAL_SHOT",
+                "estimated_duration_sec": 4.0,
+            },
         ]
         pipeline = MotionAssetPipeline(
             output_dir=tmp_path / "out",
@@ -392,8 +412,16 @@ class TestProcessAllScenesCharacterization:
             enable_argon=False,
         )
         scenes = [
-            {"scene_id": 1, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
-            {"scene_id": 2, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+            {
+                "scene_id": 1,
+                "visual_style_type": "HERO_AI_DUAL_SHOT",
+                "estimated_duration_sec": 4.0,
+            },
+            {
+                "scene_id": 2,
+                "visual_style_type": "HERO_AI_DUAL_SHOT",
+                "estimated_duration_sec": 4.0,
+            },
         ]
 
         results = pipeline.process_all_scenes(self._script(tmp_path, scenes))
@@ -408,7 +436,9 @@ class TestProcessAllScenesCharacterization:
             def __init__(self, **kwargs) -> None:
                 pass
 
-            def render_scene_video(self, cfg, output_path=None, preview_only=False, on_frame=None):
+            def render_scene_video(
+                self, cfg, output_path=None, preview_only=False, on_frame=None
+            ):
                 raise RuntimeError("boom")
 
         monkeypatch.setattr(
@@ -423,11 +453,98 @@ class TestProcessAllScenesCharacterization:
             enable_argon=True,
         )
         scenes = [
-            {"scene_id": 1, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
-            {"scene_id": 2, "visual_style_type": "HERO_AI_DUAL_SHOT", "estimated_duration_sec": 4.0},
+            {
+                "scene_id": 1,
+                "visual_style_type": "HERO_AI_DUAL_SHOT",
+                "estimated_duration_sec": 4.0,
+            },
+            {
+                "scene_id": 2,
+                "visual_style_type": "HERO_AI_DUAL_SHOT",
+                "estimated_duration_sec": 4.0,
+            },
         ]
 
         results = pipeline.process_all_scenes(self._script(tmp_path, scenes))
 
         assert results["scenes_processed"] == 2
         assert results["argon_rendered"] == 0
+
+
+class TestMotionAssetPipelineRenderProfile:
+    """IMP-0033: draft/master render profile for faster iteration."""
+
+    def test_default_profile_is_master_1080p30(self, tmp_path: Path):
+        pipeline = MotionAssetPipeline(output_dir=tmp_path)
+        assert pipeline.profile == "master"
+        assert pipeline.target_width == 1920
+        assert pipeline.target_height == 1080
+        assert pipeline.motion_fps == 30
+        assert pipeline.map_fps == 24
+
+    def test_draft_profile_uses_720p24(self, tmp_path: Path):
+        from src.generate_motion_assets import _MotionAssetOptions
+
+        pipeline = MotionAssetPipeline(
+            output_dir=tmp_path, options=_MotionAssetOptions(profile="draft")
+        )
+        assert pipeline.profile == "draft"
+        assert pipeline.target_width == 1280
+        assert pipeline.target_height == 720
+        assert pipeline.motion_fps == 24
+        assert pipeline.map_fps == 24
+
+    def test_build_render_plan_uses_draft_dimensions(self, tmp_path: Path):
+        from src.generate_motion_assets import _MotionAssetOptions
+
+        pipeline = MotionAssetPipeline(
+            output_dir=tmp_path,
+            options=_MotionAssetOptions(
+                dry_run=True,
+                enable_cinetic=False,
+                enable_argon=False,
+                enable_render_progress=False,
+                profile="draft",
+            ),
+        )
+        scenes = [
+            {"scene_id": 1, "visual_style_type": "TACTICAL_MAP_MOTION"},
+            {"scene_id": 2, "visual_style_type": "ANATOMY_ISOMETRIC"},
+        ]
+        jobs, _skipped = pipeline.build_render_plan(scenes)
+        assert jobs, "plan should contain jobs"
+        for job in jobs:
+            assert job.width == 1280
+            assert job.height == 720
+            if job.engine == "tactical_map" or job.engine in (
+                "hyperframes",
+                "netflix_investigative",
+                "argon_documentary",
+            ):
+                assert job.fps == 24
+
+    def test_build_render_plan_master_preserves_legacy_dimensions(self, tmp_path: Path):
+        from src.generate_motion_assets import _MotionAssetOptions
+
+        pipeline = MotionAssetPipeline(
+            output_dir=tmp_path,
+            options=_MotionAssetOptions(
+                dry_run=True,
+                enable_cinetic=False,
+                enable_argon=False,
+                enable_render_progress=False,
+                profile="master",
+            ),
+        )
+        scenes = [
+            {"scene_id": 1, "visual_style_type": "TACTICAL_MAP_MOTION"},
+            {"scene_id": 2, "visual_style_type": "ANATOMY_ISOMETRIC"},
+        ]
+        jobs, _ = pipeline.build_render_plan(scenes)
+        by_engine = {j.engine: j for j in jobs}
+        assert by_engine["tactical_map"].width == 1920
+        assert by_engine["tactical_map"].height == 1080
+        assert by_engine["tactical_map"].fps == 24
+        assert by_engine["hyperframes"].width == 1920
+        assert by_engine["hyperframes"].height == 1080
+        assert by_engine["hyperframes"].fps == 30
