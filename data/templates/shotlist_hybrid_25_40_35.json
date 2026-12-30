@@ -1,0 +1,313 @@
+{
+  "profile": "hybrid_25_40_35",
+  "total_scenes": 60,
+  "target_duration_sec": 900,
+  "mix": {
+    "ai_video_pct": 25,
+    "motion_pct": 40,
+    "broll_archive_pct": 35
+  },
+  "notes": "IA apenas em hero slots (abertura/viradas/fechamento). --no-ai-shots redistribui IA proporcionalmente para motion+banco.",
+  "scenes": [
+    {
+      "scene": 1,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 2,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 3,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 4,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 5,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 6,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 7,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 8,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 9,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 10,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 11,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 12,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 13,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 14,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 15,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 16,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 17,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 18,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 19,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 20,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 21,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 22,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 23,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 24,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 25,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 26,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 27,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 28,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 29,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 30,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 31,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 32,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 33,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 34,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 35,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 36,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 37,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 38,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 39,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 40,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 41,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 42,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 43,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 44,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 45,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 46,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 47,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 48,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 49,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 50,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 51,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 52,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 53,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 54,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 55,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 56,
+      "asset_source": "ai",
+      "role": "hero"
+    },
+    {
+      "scene": 57,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 58,
+      "asset_source": "broll_archive",
+      "role": "support"
+    },
+    {
+      "scene": 59,
+      "asset_source": "motion",
+      "role": "explainer"
+    },
+    {
+      "scene": 60,
+      "asset_source": "ai",
+      "role": "hero"
+    }
+  ]
+}
