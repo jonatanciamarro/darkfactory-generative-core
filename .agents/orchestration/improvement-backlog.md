@@ -26,38 +26,39 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 
 | ID | Título da Melhoria | Categoria | Complexidade | Status Atual | Data de Descoberta |
 |---|---|---|---|---|---|
-| `IMP-0001` | Detecção Automática do `.venv` no `stack_detector.py` | `AUTOMATION` | Baixa (S) | `IMPLEMENTED` | `2026-11-19` |
-| `IMP-0002` | Circuit Breaker e Reconexão com Backoff no `RemoteMCPSSEClient` | `RELIABILITY` | Média (M) | `IMPLEMENTED` | `2026-11-19` |
-| `IMP-0003` | Script de Hook `SessionStart` com Injeção de Contexto Corp-Pipeline | `AUTOMATION` | Baixa (S) | `IMPLEMENTED` | `2026-11-19` |
-| `IMP-0004` | Cache de Indexação AST Baseado em Hash SHA-256 de Conteúdo | `EFFICIENCY` | Média (M) | `IMPLEMENTED` | `2026-11-19` |
-| `IMP-0005` | Exportação de Diagramas Mermaid Dinâmicos a partir da CLI `dag` | `CAPABILITY` | Baixa (S) | `IMPLEMENTED` | `2026-11-19` |
-| `IMP-0006` | Motor Nativo de Mutation Testing via AST para Validação de Testes AI | `QUALITY` | Média (M) | `IMPLEMENTED` | `2026-11-20` |
-| `IMP-0007` | Evaluation-Driven Development (EDD) & Scorecard Semântico | `GOVERNANCE` | Média (M) | `IMPLEMENTED` | `2026-11-20` |
-| `IMP-0008` | Code GraphRAG & Análise de Blast Radius / Impacto de Mudanças | `EFFICIENCY` | Média (M) | `IMPLEMENTED` | `2026-11-20` |
-| `IMP-0009` | OpenTelemetry Agent Tracing & Span Telemetry (OTel LLMOps) | `OBSERVABILITY` | Média (M) | `IMPLEMENTED` | `2026-11-20` |
-| `IMP-0010` | Surgical TDD Runner Integrado ao Git Diff & Blast Radius | `EFFICIENCY` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-11-20` |
-| `IMP-0011` | MCP Enterprise Hub & Tool Multiplexer (.mcp.json pools) | `INTEGRATION` | Média (M) | `IMPLEMENTED` | `2026-11-20` |
-| `IMP-0012` | AST Auto-Refactor & Self-Healing Fixer (Auto-Remediação) | `AUTOMATION` | Média-Alta (M-L) | `IMPLEMENTED` | `2026-11-20` |
-| `IMP-0013` | Contratos Fortemente Tipados Pydantic v2 nos Retornos de `ai_engine_suite.py` | `QUALITY` | Média (M) | `IMPLEMENTED` (9 slices; PRs #18, #20–#28) | `2026-11-20` |
-| `IMP-0014` | Redução da Complexidade Ciclomática e Modularização de `StoryValidator` | `ARCHITECTURE` | Média (M) | `IMPLEMENTED` (helpers por estágio; C901/PLR0912/PLR0915 zerados) | `2026-11-20` |
-| `IMP-0015` | Integração do DAG Orchestrator com Checkpoints de Recuperação no `run_pilot_pipeline.py` | `RELIABILITY` | Média (M) | `IMPLEMENTED` (`--resume`/`--fresh` + checkpoint store) | `2026-11-20` |
-| `IMP-0016` | Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D) | `ARCHITECTURE` | Média (M) | `IMPLEMENTED` (A: dev tooling `requirements-dev.txt` + `pyproject.toml`; B: CI ratchet, ADR-023; C: README sync + `.gitignore`, PR #32; D: CORS + venv multiplataforma + testes comportamentais, ADR-024) | `2026-11-26` |
-| `IMP-0017` | Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático | `QUALITY` | Baixa (S) | `IMPLEMENTED` (PR #35) | `2026-12-21` |
-| `IMP-0018` | Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real) | `INTEGRATION` | Média (M) | `IMPLEMENTED` (config OpenRouter; 2/2 AGENT_EXECUTED) | `2026-12-21` |
-| `IMP-0019` | Launcher MCP portátil sem Node (venv Python relativo ao workspace) | `PORTABILITY` | Baixa (S) | `IMPLEMENTED` (PR #41 antecedente: caminho absoluto do Node) | `2026-12-23` |
-| `IMP-0020` | Resolvedor central de executáveis (PATH-independente) + probe via `ffmpeg -i` | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-23` |
-| `IMP-0021` | Estimativa pré-render + barra de progresso honesta no Step 3.5 (`render_progress.py`) | `CAPABILITY` | Média (M) | `IMPLEMENTED` (registro retroativo; ver `state.md` 2026-12-24) | `2026-12-24` |
-| `IMP-0022` | Gates locais verdes: mypy `cinematography_dop` + golden float-tie + CHAOS-001 flaky | `QUALITY` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0023` | Higiene de working tree: `.gitignore` de artefatos `data/` + sync `state.md`/`README.md` | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` runtime ×51 + `subprocess.run` bare ×13/65) | `RELIABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `IMPLEMENTED` (fatias 1-12 entregues; eixos EDD ≥80% atingidos) | `2026-12-25` |
-| `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
-| `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
+| `IMP-0001` | Detecção Automática do `.venv` no `stack_detector.py` | `AUTOMATION` | Baixa (S) | `VERIFIED` | `2026-11-19` |
+| `IMP-0002` | Circuit Breaker e Reconexão com Backoff no `RemoteMCPSSEClient` | `RELIABILITY` | Média (M) | `VERIFIED` | `2026-11-19` |
+| `IMP-0003` | Script de Hook `SessionStart` com Injeção de Contexto Corp-Pipeline | `AUTOMATION` | Baixa (S) | `VERIFIED` | `2026-11-19` |
+| `IMP-0004` | Cache de Indexação AST Baseado em Hash SHA-256 de Conteúdo | `EFFICIENCY` | Média (M) | `VERIFIED` | `2026-11-19` |
+| `IMP-0005` | Exportação de Diagramas Mermaid Dinâmicos a partir da CLI `dag` | `CAPABILITY` | Baixa (S) | `VERIFIED` | `2026-11-19` |
+| `IMP-0006` | Motor Nativo de Mutation Testing via AST para Validação de Testes AI | `QUALITY` | Média (M) | `VERIFIED` | `2026-11-20` |
+| `IMP-0007` | Evaluation-Driven Development (EDD) & Scorecard Semântico | `GOVERNANCE` | Média (M) | `VERIFIED` | `2026-11-20` |
+| `IMP-0008` | Code GraphRAG & Análise de Blast Radius / Impacto de Mudanças | `EFFICIENCY` | Média (M) | `VERIFIED` | `2026-11-20` |
+| `IMP-0009` | OpenTelemetry Agent Tracing & Span Telemetry (OTel LLMOps) | `OBSERVABILITY` | Média (M) | `VERIFIED` | `2026-11-20` |
+| `IMP-0010` | Surgical TDD Runner Integrado ao Git Diff & Blast Radius | `EFFICIENCY` | Baixa-Média (S-M) | `VERIFIED` | `2026-11-20` |
+| `IMP-0011` | MCP Enterprise Hub & Tool Multiplexer (.mcp.json pools) | `INTEGRATION` | Média (M) | `VERIFIED` | `2026-11-20` |
+| `IMP-0012` | AST Auto-Refactor & Self-Healing Fixer (Auto-Remediação) | `AUTOMATION` | Média-Alta (M-L) | `VERIFIED` | `2026-11-20` |
+| `IMP-0013` | Contratos Fortemente Tipados Pydantic v2 nos Retornos de `ai_engine_suite.py` | `QUALITY` | Média (M) | `VERIFIED` (9 slices; PRs #18, #20–#28) | `2026-11-20` |
+| `IMP-0014` | Redução da Complexidade Ciclomática e Modularização de `StoryValidator` | `ARCHITECTURE` | Média (M) | `VERIFIED` (helpers por estágio; C901/PLR0912/PLR0915 zerados) | `2026-11-20` |
+| `IMP-0015` | Integração do DAG Orchestrator com Checkpoints de Recuperação no `run_pilot_pipeline.py` | `RELIABILITY` | Média (M) | `VERIFIED` (`--resume`/`--fresh` + checkpoint store) | `2026-11-20` |
+| `IMP-0016` | Portabilidade, CI/CD & Hardening de Portfólio (`DF-GH-01`: Blocos A–D) | `ARCHITECTURE` | Média (M) | `VERIFIED` (A: dev tooling `requirements-dev.txt` + `pyproject.toml`; B: CI ratchet, ADR-023; C: README sync + `.gitignore`, PR #32; D: CORS + venv multiplataforma + testes comportamentais, ADR-024) | `2026-11-26` |
+| `IMP-0017` | Correção de 3 nomes indefinidos (`F821`) detectados no baseline estático | `QUALITY` | Baixa (S) | `VERIFIED` (PR #35) | `2026-12-21` |
+| `IMP-0018` | Wiring do executor LLM no Swarm (`AGENT_EXECUTED` real) | `INTEGRATION` | Média (M) | `VERIFIED` (config OpenRouter; 2/2 AGENT_EXECUTED) | `2026-12-21` |
+| `IMP-0019` | Launcher MCP portátil sem Node (venv Python relativo ao workspace) | `PORTABILITY` | Baixa (S) | `VERIFIED` (PR #41 antecedente: caminho absoluto do Node) | `2026-12-23` |
+| `IMP-0020` | Resolvedor central de executáveis (PATH-independente) + probe via `ffmpeg -i` | `PORTABILITY` | Média (M) | `VERIFIED` | `2026-12-23` |
+| `IMP-0021` | Estimativa pré-render + barra de progresso honesta no Step 3.5 (`render_progress.py`) | `CAPABILITY` | Média (M) | `VERIFIED` (registro retroativo; ver `state.md` 2026-12-24) | `2026-12-24` |
+| `IMP-0022` | Gates locais verdes: mypy `cinematography_dop` + golden float-tie + CHAOS-001 flaky | `QUALITY` | Baixa-Média (S-M) | `VERIFIED` | `2026-12-25` |
+| `IMP-0023` | Higiene de working tree: `.gitignore` de artefatos `data/` + sync `state.md`/`README.md` | `GOVERNANCE` | Baixa (S) | `VERIFIED` | `2026-12-25` |
+| `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` runtime ×51 + `subprocess.run` bare ×13/65) | `RELIABILITY` | Média (M) | `VERIFIED` | `2026-12-25` |
+| `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `VERIFIED` (fatias 1-12 entregues; eixos EDD ≥80% atingidos) | `2026-12-25` |
+| `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `VERIFIED` | `2026-12-25` |
+| `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `APPROVED` | `2026-12-25` |
+| `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `VERIFIED` | `2026-12-25` |
+| `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `VERIFIED` | `2026-12-25` |
 | `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `VERIFIED` | `2026-12-25` |
-| `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0032` | Required checks na `main` + ratchet por diff do CI que não se auto-pula em PRs | `GOVERNANCE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-26` |
+| `IMP-0031` | Higiene documental/artefatos: `AUDIT_REPORT.md` superseded, JSONs gerados trackeados, nomes sprint7–10 | `GOVERNANCE` | Baixa (S) | `VERIFIED` | `2026-12-25` |
+| `IMP-0032` | Required checks na `main` + ratchet por diff do CI que não se auto-pula em PRs | `GOVERNANCE` | Baixa-Média (S-M) | `VERIFIED` | `2026-12-26` |
+| `IMP-0033` | Automacao do corp-pipeline Fase 0 -> Gate 2 no harness (sysinit obrigatorio, workflow 0-6+1.5-1.7, CLIs grill-v2/plan-v2, contratos) | `AUTOMATION` | Media (M) | `VERIFIED` (PR #88, suite 685 passed/1 skipped) | `2026-12-29` |
 
 ---
 
