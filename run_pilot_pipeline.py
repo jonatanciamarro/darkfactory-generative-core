@@ -230,6 +230,11 @@ def main() -> None:
         default=DEFAULT_PRODUCTION_MIX,
         help="Production mix profile (AI/motion/broll-archive budget contract)",
     )
+    parser.add_argument(
+        "--shotlist",
+        default="",
+        help="Path to episode shotlist JSON (used by fact-check gate and production planning)",
+    )
     args = parser.parse_args()
 
     if args.clean_cache:
@@ -380,6 +385,8 @@ def main() -> None:
             "youtube_algorithm_booster.py",
         ):
             extra.extend(["--topic", args.topic])
+        if args.shotlist and s == "fact_check_gate.py":
+            extra.extend(["--path", args.shotlist])
         if s == "nolan_director.py":
             # Auto-wire pre-researched Step 1 dossier if present
             dossier_candidates = [
