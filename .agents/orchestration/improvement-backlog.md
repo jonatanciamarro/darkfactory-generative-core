@@ -52,7 +52,7 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 | `IMP-0024` | Auditoria de falhas silenciosas restantes (`except: pass` runtime ×51 + `subprocess.run` bare ×13/65) | `RELIABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0025` | Complexidade & modularidade EDD (eixos FAIL 77.8% / 72.5%; 545 violações) | `ARCHITECTURE` | Alta (L) | `IMPLEMENTED` (fatias 1-12 entregues; eixos EDD ≥80% atingidos) | `2026-12-25` |
 | `IMP-0026` | Retornos `dict` nus restantes em `src/` (54+ fora do escopo IMP-0013/ADR-022) | `QUALITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
-| `IMP-0027` | Módulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Média (M) | `SAVED_NOT_APPROVED` | `2026-12-25` |
+| `IMP-0027` | Modulos duplicados (YouTube boosters; audio engines) + export fantasma `research_engine` | `ARCHITECTURE` | Media (M) | `VERIFIED` (export fantasma + dedup DTO youtube concluido) | `2026-12-25` |
 | `IMP-0028` | Módulos test-only sem consumidor em `src/` (decidir wiring vs. arquivar) | `ARCHITECTURE` | Baixa-Média (S-M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0029` | Reprodutibilidade: `-e "../corporate engineer"` em `requirements.txt` (fresh clone) | `PORTABILITY` | Média (M) | `IMPLEMENTED` | `2026-12-25` |
 | `IMP-0030` | Toolchain/ambiente: `.venv`+py312, git/node fora do PATH, probe `models/` do doctor | `PORTABILITY` | Baixa (S) | `VERIFIED` | `2026-12-25` |
@@ -300,12 +300,13 @@ Este catálogo preserva ideias e melhorias identificadas pelo **Corp-Pipeline Ma
 - **Critérios de Aceite**: eixo Strong Typing do EDD sem violações fora exceções documentadas no ADR-022.
 - **Resolução (2026-12-28, fatias 1–7 / PRs #78–#84):** DTOs dict-compat para superfícies de domínio: `DaemonState` (daemon load/save), `KokoroInstructProfile`/`KokoroVoiceProfile` (kokoro_fallback), `PilotAudioPipelineResult` (generate_pilot_audio.run_pipeline), `MinimaxPendingPrompt` (runninghub queue), `ScreenplayItem` + `get_screenplays` (dashboard), `ApprovalQueueItem` + `get_approval_queue` (dashboard), `DarkFactoryT2VStats` (darkfactory_t2v.get_stats). Remanescente `dict[str, Any]` no `src/` é majoritariamente protocolo/wire/MCP/JSON-RPC, payloads externos, `to_dict()`/serialização ou mapas dinâmicos — mantidos como `dict` justificado conforme ADR-022 (ganho marginal baixo vs custo).
 
-### 🔹 IMP-0027: Módulos duplicados + export fantasma
-- **Categoria**: `ARCHITECTURE` | **Status**: `IMPLEMENTED` (2026-12-28; export fantasma corrigido; youtube/audio mapeados como bridge/composição)
-- **Problema**: `src/video/__init__.py` listava `"research_engine"` (módulo inexistente; real = `public_domain_research.py`). Pares youtube/audio são bridge+composição (não cópia de lógica).
-- **Solução Proposta**: remover export fantasma e explicitar donos canônicos.
-- **Critérios de Aceite**: `__all__` consistente com os arquivos existentes; imports reais preservados.
-- **Resolução (2026-12-28)**: `__all__` trocado para `public_domain_research` + teste de contrato (`tests/test_imp0027_exports.py`). Confirmado: `youtube_algorithm_booster.py` = engine/CLI canônico; `video.youtube_booster` = bridge DTO sobre o root; `audio_mixer_master.py` compõe `video.audio_engine` (composição). Dedup DTO youtube deixada como oportunidade futura de baixo risco.
+### IMP-0027: Modulos duplicados + export fantasma
+- **Categoria**: `ARCHITECTURE` | **Status**: `VERIFIED` (2026-12-28 export fantasma; 2026-12-29 sobra DTO dedup concluida)
+- **Problema**: `src/video/__init__.py` listava "research_engine" (modulo inexistente; real = `public_domain_research.py`). DTOs YouTube sobrepostos (`OutroAudit`/`SeriesPlaylistMetadata`/`CodecReadinessAudit`) estavam duplicados entre bridge e engine canonico.
+- **Solucao**: remover export fantasma e explicitar donos canonicos; bridge re-exporta DTOs canonicos (single source of truth).
+- **Criterios de Aceite**: `__all__` consistente; imports preservados; DTOs sobrepostos compartilhados por identidade.
+- **Resolucao (2026-12-28)**: `__all__` trocado para `public_domain_research` + teste `tests/test_imp0027_exports.py`.
+- **Resolucao (2026-12-29, sobra)**: `src/video/youtube_booster.py` importa/re-exporta os 3 DTOs de `src/youtube_algorithm_booster.py`; contrato `tests/test_imp0027_youtube_dto_dedup.py`; suite 680 passed/1 skipped.
 
 ### 🔹 IMP-0028: Módulos test-only sem consumidor
 - **Categoria**: `ARCHITECTURE` | **Status**: `IMPLEMENTED` (2026-12-28; escopo conservador aprovado)

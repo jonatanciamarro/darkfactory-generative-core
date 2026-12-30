@@ -130,37 +130,13 @@ class ChaptersAudit(_FrozenDTO):
     errors: list[str] = Field(default_factory=list)
 
 
-class OutroAudit(_FrozenDTO):
-    """Contract returned by ``validate_and_enforce_seamless_outro``."""
+from src.youtube_algorithm_booster import (
+    CodecReadinessAudit,
+    OutroAudit,
+    SeriesPlaylistMetadata,
+)
 
-    exit_cues_detected: list[str]
-    has_retention_risk: bool
-    seamless_bridge_injected: str
-    remediated_script_outro: str
-    rule: str
-
-
-class SeriesPlaylistMetadata(_FrozenDTO):
-    """Contract returned by ``generate_official_series_playlist``."""
-
-    series_id: str
-    series_title: str
-    is_official_series: bool
-    episode_position: int
-    total_episodes: int
-    next_episode_hook: str
-    youtube_studio_setting: str
-    algorithmic_benefit: str
-
-
-class CodecReadinessAudit(_FrozenDTO):
-    """Contract returned by ``verify_youtube_codec_readiness``."""
-
-    resolution: str
-    is_4k_or_1440p: bool
-    allocated_youtube_codec: str
-    recommendation: str
-
+# IMP-0027: canonical DTO owners (single source of truth)
 
 class SteppsAudit(_FrozenDTO):
     """Contract returned by ``score_viral_stepps``."""
