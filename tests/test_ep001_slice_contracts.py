@@ -95,7 +95,7 @@ def test_rbmk_chart_spec_orders_az5_before_excursion() -> None:
     az5 = next(p for p in spec.points if p.marker == "AZ5")
     excursion = spec.points[-1]
     assert az5.frame_offset < excursion.frame_offset
-    assert ">30.000 MWt*" in excursion.label
+    assert excursion.label == ">30.000 MWt*"
     assert spec.footnote_symbol == "*"
     assert spec.axis_breaks == ["32 min", "23 min", "36 s", "4 s"]
     assert spec.axis_not_proportional is True

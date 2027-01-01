@@ -26,8 +26,8 @@ from pydantic import BaseModel, ConfigDict
 
 from src.video.editorial_qa import NarrationCue
 
-PREVIEW_MODE_DRAFT = "draft"
-PREVIEW_MODE_MASTER = "master"
+PREVIEW_MODE_DRAFT: Literal["draft"] = "draft"
+PREVIEW_MODE_MASTER: Literal["master"] = "master"
 PreviewMode = Literal["draft", "master"]
 
 _SAFE_MARGINS_PX = {"top": 36, "right": 64, "bottom": 44, "left": 64}
