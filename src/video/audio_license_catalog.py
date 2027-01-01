@@ -57,7 +57,7 @@ def load_license_overrides(path: Path) -> list[AudioLicenseRule]:
     license types, or insecure/unsupported source URLs.
     """
     try:
-        raw = path.read_text(encoding="utf-8")
+        raw = path.read_text(encoding="utf-8-sig")
     except OSError as exc:
         raise ValueError(f"Cannot read license overrides {path}: {exc}") from exc
     try:

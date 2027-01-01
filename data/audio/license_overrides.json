@@ -1,0 +1,28 @@
+{
+  "rules": [
+    {
+      "path_glob": "data/sfx/generated_foley/**",
+      "kind": "sfx",
+      "source_name": "darkfactory_generated_foley",
+      "source_url": "local://user-declared/generated_foley",
+      "license_type": "local_owned",
+      "attribution": "Procedural/generated foley local pack; free use declared by user (R2/C2)"
+    },
+    {
+      "path_glob": "data/sfx/**",
+      "kind": "sfx",
+      "source_name": "local_sfx_pack_free_internet",
+      "source_url": "local://user-declared/sfx-pack",
+      "license_type": "local_owned",
+      "attribution": "Free internet SFX pack; rights/license declared by user (R2/C2)"
+    },
+    {
+      "path_glob": "data/music/**",
+      "kind": "music",
+      "source_name": "local_music_pack_free_internet",
+      "source_url": "local://user-declared/music-pack",
+      "license_type": "local_owned",
+      "attribution": "Free internet music pack; rights/license declared by user (R2/C2)"
+    }
+  ]
+}
