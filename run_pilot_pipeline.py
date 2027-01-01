@@ -486,6 +486,8 @@ def main() -> None:
                 extra.append("--teaser")
         if s == "generate_motion_assets.py":
             extra.extend(["--profile", args.render_profile])
+        if s == "audio_mixer_master.py":
+            extra.extend(["--production-mix", args.production_mix])
         if args.allow_procedural_fallback:  # noqa: SIM102
             if s in ("google_flow_bot.py", "render_pilot_video.py"):
                 extra.append("--allow-procedural-fallback")

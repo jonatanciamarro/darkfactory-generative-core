@@ -75,6 +75,16 @@ def get_production_mix(profile: str = DEFAULT_PRODUCTION_MIX) -> dict[str, Any]:
         )
     return validate_production_mix(dict(PRODUCTION_MIX_PROFILES[profile]))
 
+
+def music_mode_for_profile(profile: str | None) -> str:
+    """Resolve music generation mode for a production profile (ADR-027).
+
+    Zero-quota uses local procedural OST (no Flow/Suno/RunningHub quota).
+    """
+    if profile == "zero_quota":
+        return "procedural"
+    return "auto"
+
 def _round_counts(total: int, pcts: dict[str, int]) -> dict[str, int]:
     raw = {k: (total * pct) / 100.0 for k, pct in pcts.items()}
     counts = {k: int(v) for k, v in raw.items()}

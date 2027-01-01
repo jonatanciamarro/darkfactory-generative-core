@@ -563,6 +563,7 @@ class AudioMixerMaster:
         sub_bass_stem: Path,
         output_file: Path,
         target_lufs: float = -14.0,
+        music_mode: str = "auto",
     ) -> bool:
         """Mixes 4 audio stems using dynamic sidechain compression ducking in FFmpeg.
 
@@ -585,12 +586,13 @@ class AudioMixerMaster:
             try:
                 from src.music_flow_bot import GoogleFlowMusicBot
 
-                logger.info(
-                    "🎵 [OST Primário] Sintetizando trilha sonora no Flow Music..."
-                )
+                if music_mode in ("procedural", "zero_quota", "offline"):
+                    logger.info("[OST Zero-Quota] Sintetizando trilha sonora procedural local (sem cota)...")
+                else:
+                    logger.info("[OST] Sintetizando trilha sonora (mode=%s)...", music_mode)
                 bot = GoogleFlowMusicBot()
                 bot.generate_ost(
-                    output_path=ost_stem, duration=v_dur + 2.0, mode="auto"
+                    output_path=ost_stem, duration=v_dur + 2.0, mode=music_mode
                 )
             except Exception as fm_err:  # noqa: BLE001
                 logger.warning(
@@ -691,6 +693,12 @@ def main() -> None:
         "--sub", type=str, default=None, help="Procedural sub-bass file path"
     )
     parser.add_argument(
+        "--production-mix",
+        type=str,
+        default="hybrid_25_40_35",
+        help="Production mix profile (zero_quota forces procedural music, no Flow/Suno)",
+    )
+    parser.add_argument(
         "--output",
         type=str,
         default=str(AUDIO_DIR / "pilot_final_audio_mix.mp3"),
@@ -704,12 +712,18 @@ def main() -> None:
     foley = Path(args.foley) if args.foley else stems["foley"]
     sub = Path(args.sub) if args.sub else stems["sub_bass"]
     out_file = Path(args.output)
+    try:
+        from src.production_mix import music_mode_for_profile
+        music_mode = music_mode_for_profile(args.production_mix)
+    except (ImportError, KeyError, ValueError):
+        music_mode = "auto"
     success = mixer.mix_4stems(
         voice_stem=voice,
         ost_stem=ost,
         foley_stem=foley,
         sub_bass_stem=sub,
         output_file=out_file,
+        music_mode=music_mode,
     )
     if success:
         print("\n=======================================================")
