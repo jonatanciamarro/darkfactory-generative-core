@@ -195,6 +195,7 @@ def main() -> None:
             "sound",
             "motion",
             "video",
+            "editorial-qa",
             "shorts",
             "qc",
             "boost",
@@ -296,9 +297,17 @@ def main() -> None:
     print(
         f"[PRODUCTION MIX] {mix['profile']}: AI {mix['ai_video_pct']}% / Motion {mix['motion_pct']}% / Broll+Archive {mix['broll_archive_pct']}%"
     )
-    effective_no_ai_shots = args.no_ai_shots or mix.get("fallback_mode") == "no_ai_shots" and mix.get("ai_video_pct", 1) == 0
+    effective_no_ai_shots = (
+        args.no_ai_shots
+        or mix.get("fallback_mode") == "no_ai_shots"
+        and mix.get("ai_video_pct", 1) == 0
+    )
     if effective_no_ai_shots:
-        reason = "profile zero-quota" if args.production_mix == "zero_quota" else "--no-ai-shots"
+        reason = (
+            "profile zero-quota"
+            if args.production_mix == "zero_quota"
+            else "--no-ai-shots"
+        )
         print(
             f"[PRODUCTION MIX] {reason} enabled: skipping premium Flow/auth quota steps (skeleton-first fallback)"
         )
@@ -397,9 +406,12 @@ def main() -> None:
             steps = [
                 "google_flow_bot.py",
                 "generate_motion_assets.py",
+                "editorial_qa_gate.py",
                 "fact_check_gate.py",
                 "render_pilot_video.py",
             ]
+        elif step_val == "editorial-qa":
+            steps = ["editorial_qa_gate.py"]
         elif step_val == "shorts":
             steps = ["shorts_generator.py"]
         elif step_val == "qc":
@@ -417,6 +429,7 @@ def main() -> None:
                 "generate_motion_assets.py",
                 "generate_pilot_audio.py",
                 "cosyvoice_master.py",
+                "editorial_qa_gate.py",
                 "fact_check_gate.py",
                 "audio_mixer_master.py",
                 "render_pilot_video.py",
@@ -425,7 +438,9 @@ def main() -> None:
                 "youtube_algorithm_booster.py",
             ]
 
-    steps = apply_production_mix_flags(steps, no_ai_shots=effective_no_ai_shots, profile=args.production_mix)
+    steps = apply_production_mix_flags(
+        steps, no_ai_shots=effective_no_ai_shots, profile=args.production_mix
+    )
 
     for s in steps:
         extra = []
@@ -437,6 +452,8 @@ def main() -> None:
             extra.extend(["--topic", args.topic])
         if args.shotlist and s == "fact_check_gate.py":
             extra.extend(["--path", args.shotlist])
+        if args.shotlist and s == "editorial_qa_gate.py":
+            extra.extend(["--shotlist", args.shotlist])
         if args.shotlist and s == "generate_pilot_audio.py":
             extra.extend(["--script", args.shotlist])
         if args.shotlist and s in (
