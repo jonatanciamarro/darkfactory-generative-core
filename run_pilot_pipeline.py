@@ -124,18 +124,27 @@ def clean_pipeline_cache(max_age_days: int = 7) -> None:
 
 
 FLOW_STEP = "google_flow_bot.py"
+AUTH_GATE_STEP = "auth_gate.py"
+PREMIUM_QUOTA_STEPS = {FLOW_STEP, AUTH_GATE_STEP}
 
 
 def apply_production_mix_flags(
-    steps: list[str], *, no_ai_shots: bool = False
+    steps: list[str], *, no_ai_shots: bool = False, profile: str | None = None
 ) -> list[str]:
     """Apply production mix flags to a planned step list.
 
     --no-ai-shots removes the Flow/AI generation step so the episode can be
     assembled from motion + broll/archive + narration (skeleton-first fallback).
+    Zero-quota profile also blocks premium auth/generation steps to avoid
+    accidental quota consumption.
     """
     planned = list(steps)
-    if no_ai_shots:
+    effective_no_ai_shots = no_ai_shots
+    if profile == "zero_quota":
+        effective_no_ai_shots = True
+        planned = [step for step in planned if step not in PREMIUM_QUOTA_STEPS]
+        return planned
+    if effective_no_ai_shots:
         planned = [step for step in planned if step != FLOW_STEP]
     return planned
 
@@ -258,9 +267,11 @@ def main() -> None:
     print(
         f"[PRODUCTION MIX] {mix['profile']}: AI {mix['ai_video_pct']}% / Motion {mix['motion_pct']}% / Broll+Archive {mix['broll_archive_pct']}%"
     )
-    if args.no_ai_shots:
+    effective_no_ai_shots = args.no_ai_shots or mix.get("fallback_mode") == "no_ai_shots" and mix.get("ai_video_pct", 1) == 0
+    if effective_no_ai_shots:
+        reason = "profile zero-quota" if args.production_mix == "zero_quota" else "--no-ai-shots"
         print(
-            "[PRODUCTION MIX] --no-ai-shots enabled: skipping Flow AI generation (skeleton-first fallback)"
+            f"[PRODUCTION MIX] {reason} enabled: skipping premium Flow/auth quota steps (skeleton-first fallback)"
         )
     print("🏛️ DARKFACTORY CANONICAL PRODUCTION STANDARDS (v2.0)")
     print("=" * 65)
@@ -385,7 +396,7 @@ def main() -> None:
                 "youtube_algorithm_booster.py",
             ]
 
-    steps = apply_production_mix_flags(steps, no_ai_shots=args.no_ai_shots)
+    steps = apply_production_mix_flags(steps, no_ai_shots=effective_no_ai_shots, profile=args.production_mix)
 
     for s in steps:
         extra = []

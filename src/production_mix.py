@@ -12,6 +12,15 @@ DEFAULT_PRODUCTION_MIX = "hybrid_25_40_35"
 
 # Percentages of final episode timeline budget.
 PRODUCTION_MIX_PROFILES: dict[str, dict[str, Any]] = {
+    "zero_quota": {
+        "profile": "zero_quota",
+        "label": "Zero-quota offline-first (no AI generation, local/archive motion only)",
+        "ai_video_pct": 0,
+        "motion_pct": 60,
+        "broll_archive_pct": 40,
+        "ai_role": "disabled (no Flow/RunningHub/Suno calls)",
+        "fallback_mode": "no_ai_shots",
+    },
     "hybrid_25_40_35": {
         "profile": "hybrid_25_40_35",
         "label": "Hybrid skeleton-first (recommended for limited Flow quota)",

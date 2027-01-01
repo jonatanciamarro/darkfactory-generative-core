@@ -6,19 +6,21 @@
 
 ---
 
-## 🏛️ REGRAS DE PRODUÇÃO INEGOCIÁVEIS (ALWAYS ON)
+## ??? REGRAS DE PRODU??O (POL?TICA A ? ADR-027)
 
-1. **🎙️ Narração SEMPRE pelo CosyVoice (ALWAYS ON)**:
-   - A voz oficial do canal dark documental é **estritamente CosyVoice 3** (Instruct 2 / Narrator Lock).
-   - O modelo local Kokoro-82M ONNX é restrito unicamente a mock de testes ou contingência extrema de rede.
+> **Default operacional:** `zero_quota` (offline-first, sem consumo de cota). Perfil `hybrid_premium` s? por flag/perfil manual expl?cito.
 
-2. **🌌 Google Flow ALWAYS ON**:
-   - Geração de takes visuais generativos Dual-Shot via **Google Flow** (Omni Flash Shot A Drama + Veo 3.1 Shot B Macro).
-   - Trilha sonora orquestral contínua Zimmer/Lyria via **Flow Music** masterizada a -14 LUFS.
+1. **??? Narra??o (offline-first)**:
+   - **Zero-quota (default):** Kokoro-82M ONNX local / Edge-TTS como fallback local, sem cota.
+   - **Hybrid-premium (manual):** CosyVoice 3 (Instruct 2 / Narrator Lock) quando cota/sess?o dispon?vel.
 
-3. **🎬 Motion Cinemático Investigativo Netflix/BBC via Cinetic (ALWAYS ON)**:
-   - Todo módulo de motion graphics, mapas vetoriais, esquemas isométricos CAD e overlays táticos opera obrigatoriamente pelo motor **Cinetic** (HyperFrames/GSAP) com paleta investigativa `inkStage` (#0D0B0A, #DC2626, #F2EFEF) e fotos 4K upscaladas pelo **SeedVR 2.5**.
+2. **?? V?deo/M?sica premium (somente opt-in manual)**:
+   - **Zero-quota (default):** sem chamadas ao Google Flow/Flow Music/Suno/RunningHub. Usar arquivo p?blico/PD + stock royalty-free (Pexels/Pixabay/Mixkit) + Cinetic/Ken Burns/FFmpeg, com manifesto de licen?a/sha256.
+   - **Hybrid-premium (manual):** Google Flow (Omni Flash Shot A + Veo 3.1 Shot B) e Flow Music/Lyria quando explicitamente habilitado e com cota.
 
+3. **?? Motion Cinem?tico Investigativo Netflix/BBC via Cinetic (ALWAYS ON)**:
+   - Todo m?dulo de motion graphics, mapas vetoriais, esquemas isom?tricos CAD e overlays t?ticos opera obrigatoriamente pelo motor **Cinetic** (HyperFrames/GSAP) com paleta investigativa `inkStage` (#0D0B0A, #DC2626, #F2EFEF) e fotos 4K upscaladas pelo **SeedVR 2.5**.
+   - ?ncora zero-quota: `scripts/render_evidence_board_motion.py` (quadro de corti?a 3D, c?mera cont?nua, cards/pins/fios vermelhos, teletype, radar, mapa/diagrama, textura fotogr?fica, vinheta/film grain).
 ---
 
 ## 🧭 O Ciclo Corporativo de 5 Fases (Padrão Mandatório)
