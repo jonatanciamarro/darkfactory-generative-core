@@ -37,6 +37,12 @@ logger = logging.getLogger("VideoRenderer")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.production_mix import (
+    DEFAULT_PRODUCTION_MIX,
+    list_production_mix_profiles,
+)
+
 DATA_DIR = PROJECT_ROOT / "data"
 SCRIPTS_DIR = DATA_DIR / "scripts"
 AUDIO_DIR = DATA_DIR / "audio"
@@ -551,7 +557,7 @@ def render_single_clip(
             quarantine_dir.mkdir(parents=True, exist_ok=True)
             report = {
                 "scene_id": scene_id,
-                "error": "Missing real AI video footage in data/broll/. Procedural fallback is permanently disabled in DarkFactory production.",
+                "error": "Missing real AI video footage in data/broll/. Procedural fallback is permanently disabled in DarkFactory production unless --allow-procedural-fallback or --production-mix zero_quota is used.",
                 "searched_clips": [str(c) for c in clip_candidates],
                 "timestamp": time.time(),
             }
@@ -560,8 +566,9 @@ def render_single_clip(
             )
             raise RuntimeError(
                 f"CRITICAL: Scene {scene_id} has no real AI video footage in {BROLL_DIR}. "
-                f"Procedural fallback is disabled in DarkFactory production. "
-                f"Generate real clips via 'python src/google_flow_bot.py' or check quarantine at: {quarantine_dir}"
+                f"Procedural fallback is disabled for this production profile. "
+                f"Use --production-mix zero_quota/--allow-procedural-fallback, add local broll/archive assets, "
+                f"or generate premium clips via 'python src/google_flow_bot.py'. Quarantine: {quarantine_dir}"
             )
 
     fps = 30
@@ -853,6 +860,24 @@ def _pick_first_existing(*paths: Path) -> Path:
     return paths[-1]
 
 
+def resolve_allow_procedural_fallback(
+    *,
+    explicit: bool,
+    dry_run: bool,
+    production_mix: str | None,
+) -> bool:
+    """Resolve whether local procedural plates are allowed.
+
+    ADR-027 zero-quota mode is intentionally offline-first: when no premium
+    footage exists, the renderer may assemble local/procedural/Ken Burns plates
+    without an extra test-only flag. Hybrid profiles keep the historical
+    fail-closed production behavior unless explicitly overridden or dry-run.
+    """
+    if explicit or dry_run:
+        return True
+    return production_mix == "zero_quota"
+
+
 def main() -> None:
     import argparse
 
@@ -874,7 +899,13 @@ def main() -> None:
     parser.add_argument(
         "--allow-procedural-fallback",
         action="store_true",
-        help="Allow synthetic procedural plates when video files are missing (ONLY FOR UNIT TESTING)",
+        help="Force synthetic procedural plates when video files are missing (testing/emergency override)",
+    )
+    parser.add_argument(
+        "--production-mix",
+        choices=list_production_mix_profiles(),
+        default=DEFAULT_PRODUCTION_MIX,
+        help="Production mix profile; zero_quota enables local offline-first fallback",
     )
     parser.add_argument(
         "--dry-run",
@@ -888,7 +919,11 @@ def main() -> None:
         help="Path to script/shotlist JSON (defaults to nolan/pilot soviet glitch)",
     )
     args, _ = parser.parse_known_args()
-    allow_procedural = args.allow_procedural_fallback or args.dry_run
+    allow_procedural = resolve_allow_procedural_fallback(
+        explicit=args.allow_procedural_fallback,
+        dry_run=args.dry_run,
+        production_mix=args.production_mix,
+    )
 
     BROLL_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

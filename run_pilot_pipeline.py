@@ -149,6 +149,35 @@ def apply_production_mix_flags(
     return planned
 
 
+def apply_profile_step_args(
+    step: str,
+    extra_args: list[str],
+    *,
+    profile: str | None,
+    allow_procedural_fallback: bool = False,
+) -> list[str]:
+    """Apply production-profile arguments supported by each child script.
+
+    Only flags that exist in the target script's CLI are added. In particular,
+    ``generate_motion_assets.py`` owns render-profile flags and must not receive
+    orchestrator-only flags such as ``--no-ai-shots``.
+    """
+    args = list(extra_args)
+    effective_profile = profile or DEFAULT_PRODUCTION_MIX
+
+    if step == "render_pilot_video.py" and "--production-mix" not in args:
+        args.extend(["--production-mix", effective_profile])
+
+    if (
+        allow_procedural_fallback
+        and step in ("google_flow_bot.py", "render_pilot_video.py")
+        and "--allow-procedural-fallback" not in args
+    ):
+        args.append("--allow-procedural-fallback")
+
+    return args
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="DarkFactory Pilot Production Orchestrator"
@@ -488,9 +517,12 @@ def main() -> None:
             extra.extend(["--profile", args.render_profile])
         if s == "audio_mixer_master.py":
             extra.extend(["--production-mix", args.production_mix])
-        if args.allow_procedural_fallback:  # noqa: SIM102
-            if s in ("google_flow_bot.py", "render_pilot_video.py"):
-                extra.append("--allow-procedural-fallback")
+        extra = apply_profile_step_args(
+            s,
+            extra,
+            profile=args.production_mix,
+            allow_procedural_fallback=args.allow_procedural_fallback,
+        )
         signature = PipelineCheckpointStore.signature(s, extra, args.dry_run)
         if args.resume and checkpoint_store.is_completed(s, signature):
             print(f"[RESUME] Step already completed, skipping: {s}")
