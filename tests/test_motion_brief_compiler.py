@@ -562,3 +562,65 @@ class TestPipelineWiring:
         assert pipeline._briefs_by_scene == {}
         legacy_cfg = pipeline._build_argon_config({"scene": 1}, 1, 6.0)
         assert "DEFCON" in json.dumps(legacy_cfg.metrics)
+
+
+class TestCliMotionBriefDefault:
+    @staticmethod
+    def _capture_pipeline_kwargs(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, argv: list[str]
+    ) -> dict[str, object]:
+        import sys
+
+        import src.generate_motion_assets as gma
+
+        captured: dict[str, object] = {}
+
+        class _FakePipeline:
+            def __init__(self, **kwargs: object) -> None:
+                captured.update(kwargs)
+
+            def process_all_scenes(
+                self, script_path: Path, limit: int = 0
+            ) -> dict[str, object]:
+                return {
+                    "scenes_processed": 0,
+                    "maps_rendered": 0,
+                    "hyperframes_rendered": 0,
+                    "photos_4k_upscaled": 0,
+                    "overlays_rendered": 0,
+                    "render_jobs_planned": 0,
+                    "render_estimate_expected_sec": 0.0,
+                    "render_estimate_low_sec": 0.0,
+                    "render_estimate_high_sec": 0.0,
+                    "render_skipped_cached": 0,
+                }
+
+        monkeypatch.setattr(gma, "MotionAssetPipeline", _FakePipeline)
+        monkeypatch.setattr(
+            gma, "resolve_script_path", lambda _value: tmp_path / "script.json"
+        )
+        monkeypatch.setattr(sys, "argv", ["generate_motion_assets.py", *argv])
+        gma.main()
+        return captured
+
+    def test_cli_enables_motion_brief_by_default(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        kwargs = self._capture_pipeline_kwargs(monkeypatch, tmp_path, [])
+        assert kwargs["use_motion_brief"] is True
+
+    def test_cli_no_motion_brief_restores_legacy_builders(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        kwargs = self._capture_pipeline_kwargs(
+            monkeypatch, tmp_path, ["--no-motion-brief"]
+        )
+        assert kwargs["use_motion_brief"] is False
+
+    def test_cli_explicit_use_motion_brief_still_enabled(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        kwargs = self._capture_pipeline_kwargs(
+            monkeypatch, tmp_path, ["--use-motion-brief"]
+        )
+        assert kwargs["use_motion_brief"] is True
