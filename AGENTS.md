@@ -1,4 +1,4 @@
-﻿# DarkFactory — Autonomous Meta-Orchestrator Protocol (Orquestrador Mestre Corporativo)
+# DarkFactory — Autonomous Meta-Orchestrator Protocol (Orquestrador Mestre Corporativo)
 
 @[Contexto do Projeto](PROJECT_CONTEXT.md)
 

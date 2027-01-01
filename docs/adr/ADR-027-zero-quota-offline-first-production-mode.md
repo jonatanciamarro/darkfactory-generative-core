@@ -1,4 +1,4 @@
-﻿# ADR-027: Zero-Quota Offline-First Production Mode
+# ADR-027: Zero-Quota Offline-First Production Mode
 
 - **Status**: Proposto (aprovado em Gate 1; implementação pendente)
 - **Data**: 2026-12-31

@@ -1,4 +1,4 @@
-﻿"""TDD fatia 3b - manifest append/write helpers (ADR-027)."""
+"""TDD fatia 3b - manifest append/write helpers (ADR-027)."""
 
 from __future__ import annotations
 

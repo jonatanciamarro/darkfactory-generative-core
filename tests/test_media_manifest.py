@@ -1,4 +1,4 @@
-﻿"""TDD RED fatia 3 - media license manifest contracts (ADR-027)."""
+"""TDD RED fatia 3 - media license manifest contracts (ADR-027)."""
 
 from __future__ import annotations
 

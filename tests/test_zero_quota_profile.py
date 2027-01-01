@@ -1,4 +1,4 @@
-﻿"""TDD RED contracts for Zero-Quota production profile (ADR-027)."""
+"""TDD RED contracts for Zero-Quota production profile (ADR-027)."""
 
 from __future__ import annotations
 

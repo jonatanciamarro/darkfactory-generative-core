@@ -1,4 +1,4 @@
-﻿"""TDD fatia 4 - zero-quota music must not consume Flow quota (ADR-027)."""
+"""TDD fatia 4 - zero-quota music must not consume Flow quota (ADR-027)."""
 
 from __future__ import annotations
 

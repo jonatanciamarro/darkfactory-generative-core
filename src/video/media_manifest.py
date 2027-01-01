@@ -1,4 +1,4 @@
-﻿"""Media license manifest contracts for Zero-Quota mode (ADR-027).
+"""Media license manifest contracts for Zero-Quota mode (ADR-027).
 
 These DTOs make media provenance/license explicit so zero-quota production
 can be audited and YouTube-safe.

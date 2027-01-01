@@ -1,4 +1,4 @@
-﻿"""TDD RED fatia 2 - zero-quota profile blocks premium/cota steps."""
+"""TDD RED fatia 2 - zero-quota profile blocks premium/cota steps."""
 
 from __future__ import annotations
 
