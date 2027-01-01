@@ -97,10 +97,12 @@ def generate_free_cinematic_ost(
     tick = 0.12 * tick_env * np.sin(2.0 * np.pi * 1800.0 * tick_phase)
     tape_hiss = 0.015 * np.random.normal(0, 1, num_samples)
     mono_mix = braam + cello + brass + tick + tape_hiss
-    fade_in_samples = int(sample_rate * 2.0)
-    fade_out_samples = int(sample_rate * 3.0)
-    mono_mix[:fade_in_samples] *= np.linspace(0, 1, fade_in_samples)
-    mono_mix[-fade_out_samples:] *= np.linspace(1, 0, fade_out_samples)
+    fade_in_samples = min(int(sample_rate * 2.0), num_samples)
+    fade_out_samples = min(int(sample_rate * 3.0), max(0, num_samples - fade_in_samples))
+    if fade_in_samples > 0:
+        mono_mix[:fade_in_samples] *= np.linspace(0, 1, fade_in_samples)
+    if fade_out_samples > 0:
+        mono_mix[-fade_out_samples:] *= np.linspace(1, 0, fade_out_samples)
     max_val = np.max(np.abs(mono_mix))
     if max_val > 0.001:
         mono_mix = mono_mix / max_val * 0.84
@@ -186,6 +188,9 @@ class GoogleFlowMusicBot:
         """
         output_path.parent.mkdir(parents=True, exist_ok=True)
         music_prompt = prompt or self._load_prompt()
+        if mode in ("procedural", "zero_quota", "offline"):
+            logger.info("Zero-quota/procedural mode: generating local cinematic OST (no Flow/Suno quota)." )
+            return generate_free_cinematic_ost(output_path, duration=duration)
         if mode == "free":
             error_report: dict[str, Any] = {
                 "service": "GoogleFlowMusic (flowmusic.app)",
@@ -611,9 +616,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--mode",
-        choices=["auto", "platform", "free", "gemini"],
+        choices=["auto", "platform", "free", "gemini", "procedural", "zero_quota"],
         default="auto",
-        help="Execution mode",
+        help="Execution mode (use procedural/zero_quota for no-quota local OST)",
     )
     parser.add_argument(
         "--headed",
