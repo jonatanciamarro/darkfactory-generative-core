@@ -208,3 +208,52 @@ def append_audio_license_catalog(
     for entry in report.accepted:
         append_manifest_entry(manifest_path, entry)
     return len(report.accepted)
+
+
+def _candidate_relative_posix(candidate: Path, project_root: Path) -> str:
+    resolved = candidate.resolve()
+    root = project_root.resolve()
+    try:
+        return resolved.relative_to(root).as_posix()
+    except ValueError:
+        return candidate.as_posix().replace("\\", "/")
+
+
+def select_licensed_audio_candidate(
+    candidates: list[Path] | tuple[Path, ...],
+    overrides_path: Path,
+    *,
+    kind: Literal["music", "sfx"] | None = None,
+    required: bool = False,
+    project_root: Path | None = None,
+) -> Path | None:
+    """Return the first existing candidate covered by an explicit license rule.
+
+    When ``required`` is True, raises ValueError if no licensed candidate exists
+    or if the sidecar cannot be loaded.
+    """
+    base = (project_root or Path.cwd()).resolve()
+    try:
+        rules = load_license_overrides(overrides_path)
+    except ValueError:
+        if required:
+            raise
+        return None
+
+    for candidate in candidates:
+        if not candidate.exists():
+            continue
+        relative_posix = _candidate_relative_posix(candidate, base)
+        rule = _match_rule(relative_posix, rules)
+        if rule is None:
+            continue
+        if kind is not None and _kind_for(Path(relative_posix), rule) != kind:
+            continue
+        return candidate.resolve()
+
+    if required:
+        raise ValueError(
+            f"No licensed audio candidate found for overrides {overrides_path} "
+            f"(kind={kind or 'any'}, candidates={len(candidates)})"
+        )
+    return None
