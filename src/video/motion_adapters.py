@@ -11,7 +11,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from src.video.motion_contracts import BriefArchetype, SceneMotionBrief
+from src.video.motion_contracts import (
+    BriefArchetype,
+    MotionChromeLabels,
+    SceneMotionBrief,
+)
 
 if TYPE_CHECKING:
     from src.video.argon_documentary_motion import ArgonDocumentaryConfig
@@ -57,6 +61,83 @@ def _photo_path(brief: SceneMotionBrief, broll_dir: str | Path | None) -> str | 
     if not broll_dir or not brief.image_hint:
         return None
     return str(Path(broll_dir) / brief.image_hint)
+
+
+def _chrome_for_brief(brief: SceneMotionBrief) -> MotionChromeLabels:
+    """Rótulos de HUD derivados do brief (ADR-027 Fatia 2).
+
+    Substitui o chrome soviético hardcoded dos templates Argon/Netflix por
+    valores episódio-neutros derivados deterministicamente do roteiro
+    (código do episódio, timecode, métricas, lugares e fonte da cena).
+    """
+    places = list(brief.map_spec.places) if brief.map_spec else []
+    place_names = [place.name for place in places if place.name]
+    headline_upper = brief.on_screen.headline.strip().upper()
+
+    coords = "—"
+    for place in places:
+        if place.lat is not None and place.lon is not None:
+            coords = f"{place.lat:.4f}°, {place.lon:.4f}°"
+            break
+
+    def _metric(index: int) -> tuple[str, str]:
+        if index < len(brief.metrics):
+            metric = brief.metrics[index]
+            value = f"{metric.value} {metric.unit}".strip()
+            return metric.label.upper()[:24], value[:24]
+        return "", ""
+
+    kpi_1_label, kpi_1_value = _metric(0)
+    kpi_2_label, kpi_2_value = _metric(1)
+    kpi_3_label, kpi_3_value = _metric(2)
+
+    source_ref = ""
+    for evidence in brief.evidence:
+        if evidence.source_ref:
+            source_ref = evidence.source_ref.strip().rstrip(".")
+            break
+    if not source_ref:
+        source_ref = brief.on_screen.source_line.strip().rstrip(".")
+
+    episode_code = brief.episode_code.strip() or "DF-ARCHIVE"
+    target_name = place_names[-1] if place_names else headline_upper[:32]
+
+    return MotionChromeLabels(
+        system_label=f"SYSTEM: {episode_code} // INVESTIGATIVE ARCHIVE",
+        satellite_label=(
+            f"RECONSTRUCTION // {place_names[0].upper()[:32]}"
+            if place_names
+            else "OSINT RECONSTRUCTION"
+        ),
+        kpi_1_label=kpi_1_label or "RADAR LOCK",
+        kpi_1_value=kpi_1_value or "—",
+        kpi_2_label=kpi_2_label or "TIMECODE",
+        kpi_2_value=kpi_2_value or brief.timecode or "--:--:--",
+        kpi_3_label=kpi_3_label or "EVIDENCE",
+        kpi_3_value=kpi_3_value or "ARCHIVED",
+        confidence_value=source_ref.upper()[:40] or "PUBLIC ARCHIVE",
+        coordinates_value=coords,
+        evidence_item_code=f"EVIDENCE ITEM // {episode_code}-{brief.scene_id:03d}",
+        osint_window_title=f"RECONSTRUCTION // {headline_upper[:36]}"
+        if headline_upper
+        else "ORBITAL TRACK // RECONSTRUCTION",
+        osint_kpi_sat_value=f"{episode_code} S{brief.scene_id:02d}",
+        osint_map_marker=f"TARGET // {target_name.upper()[:36]}"
+        if target_name
+        else "TARGET // EVIDENCE SITE",
+        nf_default_map_route=" -> ".join(place_names[:3]).upper()
+        if place_names
+        else "ARCHIVE -> EVIDENCE SITE",
+        nf_target_label=f"TARGET: {target_name.upper()[:40]} [ACTIVE]"
+        if target_name
+        else "TARGET: EVIDENCE SITE [ACTIVE]",
+        nf_terminal_line_1=(
+            f"{episode_code} // {brief.timecode} - RECONSTRUCTION"
+            if brief.timecode
+            else "ARCHIVAL FEED - RECONSTRUCTION"
+        ),
+        nf_terminal_line_2=source_ref.upper()[:48] or "EVIDENCE UNDER REVIEW",
+    )
 
 
 def brief_to_cinetic_config(
@@ -119,6 +200,7 @@ def brief_to_argon_config(
         subtitle=brief.on_screen.accent,
         narrative_thesis=brief.narration[:240],
         telemetry_code=brief.on_screen.telemetry_code[:120],
+        chrome=_chrome_for_brief(brief),
         metrics=metrics,
         archival_image_path=_photo_path(brief, broll_dir),
         duration_sec=resolved_duration,
@@ -243,6 +325,7 @@ def brief_to_netflix_dto(
         red_strings=red_strings,
         dossier_config=dossier_config,
         osint_windows=osint_windows,
+        chrome=_chrome_for_brief(brief),
         camera_movement=brief.camera.movement,
         mirror_to_broll=True,
     )
