@@ -40,6 +40,11 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 # Deferred until BASE_DIR is on sys.path: this file also runs as a script (Step 3.5).
+from src.video.motion_brief_compiler import (
+    compile_episode,
+    episode_file_stem,
+    write_plan_outputs,
+)
 from src.video.render_progress import (
     FrameProgressCallback,
     RenderJobSpec,
@@ -147,6 +152,9 @@ class _MotionAssetOptions:
     enable_argon: bool = True
     enable_render_progress: bool = True
     profile: str = "master"
+    use_motion_brief: bool = False
+    motion_plan_dir: Path | str | None = None
+    brief_profile: str = "zero_quota"
 
     @classmethod
     def from_legacy(cls, legacy: dict[str, Any]) -> _MotionAssetOptions:
@@ -195,6 +203,17 @@ class MotionAssetPipeline:
         self.target_height = int(preset["height"])
         self.motion_fps = int(preset["motion_fps"])
         self.map_fps = int(preset["map_fps"])
+
+        # Motion Brief Compiler (ADR-027 Fatia 1): quando ativo, os builders
+        # de DTO (Netflix/Argon) passam a consumir o plano compilado do roteiro.
+        self.use_motion_brief = opts.use_motion_brief
+        self.brief_profile = opts.brief_profile
+        self.motion_plan_dir = (
+            Path(opts.motion_plan_dir).resolve()
+            if opts.motion_plan_dir
+            else (BASE_DIR / "data" / "processed" / "motion")
+        )
+        self._briefs_by_scene: dict[int, Any] = {}
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.broll_dir.mkdir(parents=True, exist_ok=True)
@@ -842,6 +861,19 @@ class MotionAssetPipeline:
         return MotionArchetype.NETFLIX_OSINT_DESKTOP
 
     def _build_netflix_scene_dto(self, s: dict[str, Any], s_id: Any, dur: float) -> Any:
+        brief = self._briefs_by_scene.get(int(s_id))
+        if brief is not None:
+            from src.video.motion_adapters import brief_to_netflix_dto
+
+            return brief_to_netflix_dto(
+                brief,
+                broll_dir=self.broll_dir,
+                duration_sec=dur,
+                fps=self.motion_fps,
+                width=self.target_width,
+                height=self.target_height,
+            )
+
         from src.video.netflix_investigative_motion import (
             DossierConfig,
             NetflixInvestigativeSceneDTO,
@@ -931,6 +963,19 @@ class MotionAssetPipeline:
             )
 
     def _build_argon_config(self, s: dict[str, Any], s_id: Any, dur: float) -> Any:
+        brief = self._briefs_by_scene.get(int(s_id))
+        if brief is not None:
+            from src.video.motion_adapters import brief_to_argon_config
+
+            return brief_to_argon_config(
+                brief,
+                broll_dir=self.broll_dir,
+                duration_sec=dur,
+                fps=self.motion_fps,
+                width=self.target_width,
+                height=self.target_height,
+            )
+
         from src.video.argon_documentary_motion import (
             ArgonDocumentaryConfig,
             ArgonMotionArchetype,
@@ -1048,6 +1093,30 @@ class MotionAssetPipeline:
         raw_scenes: list[dict[str, Any]] = script_data.get("scenes", [])
         if limit > 0:
             raw_scenes = raw_scenes[:limit]
+
+        if self.use_motion_brief:
+            # Compila o plano a partir do mesmo recorte de cenas que será processado.
+            brief_source = dict(script_data)
+            brief_source["scenes"] = raw_scenes
+            plan = compile_episode(
+                brief_source,
+                profile=self.brief_profile,
+                source_name=script_path.name,
+            )
+            stem = episode_file_stem(script_path, plan)
+            plan_json, plan_md = write_plan_outputs(
+                plan, self.motion_plan_dir, stem=stem
+            )
+            self._briefs_by_scene = {brief.scene_id: brief for brief in plan.briefs}
+            logger.info(
+                "Motion Brief compilado: %s (%d cenas) + %s",
+                plan_json.name,
+                plan.scene_count,
+                plan_md.name,
+            )
+        else:
+            self._briefs_by_scene = {}
+
         scenes = []
         for idx, s in enumerate(raw_scenes, start=1):
             if not isinstance(s, dict):
@@ -1133,6 +1202,26 @@ def main() -> None:
             "master/1920x1080@30fps=1920x1080@30fps (final). Default: master."
         ),
     )
+    parser.add_argument(
+        "--use-motion-brief",
+        action="store_true",
+        help=(
+            "Compila o shotlist com o Motion Brief Compiler (ADR-027) e alimenta "
+            "Netflix/Argon a partir do plano derivado da narracao."
+        ),
+    )
+    parser.add_argument(
+        "--brief-profile",
+        default="zero_quota",
+        choices=["zero_quota", "hybrid_premium"],
+        help="Perfil de producao usado pelo compiler (default: zero_quota).",
+    )
+    parser.add_argument(
+        "--motion-plan-dir",
+        type=str,
+        default="",
+        help="Diretorio do plano JSON + prompt sheet (default: data/processed/motion).",
+    )
     args = parser.parse_args()
 
     script_path = resolve_script_path(args.script)
@@ -1145,6 +1234,9 @@ def main() -> None:
         force=args.force,
         enable_render_progress=not args.no_progress,
         profile=args.profile,
+        use_motion_brief=args.use_motion_brief,
+        brief_profile=args.brief_profile,
+        motion_plan_dir=args.motion_plan_dir or None,
     )
 
     t0 = time.time()
