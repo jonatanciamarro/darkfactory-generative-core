@@ -149,6 +149,35 @@ def apply_production_mix_flags(
     return planned
 
 
+def apply_profile_step_args(
+    step: str,
+    extra_args: list[str],
+    *,
+    profile: str | None,
+    allow_procedural_fallback: bool = False,
+) -> list[str]:
+    """Apply production-profile arguments supported by each child script.
+
+    Only flags that exist in the target script's CLI are added. In particular,
+    ``generate_motion_assets.py`` owns render-profile flags and must not receive
+    orchestrator-only flags such as ``--no-ai-shots``.
+    """
+    args = list(extra_args)
+    effective_profile = profile or DEFAULT_PRODUCTION_MIX
+
+    if step == "render_pilot_video.py" and "--production-mix" not in args:
+        args.extend(["--production-mix", effective_profile])
+
+    if (
+        allow_procedural_fallback
+        and step in ("google_flow_bot.py", "render_pilot_video.py")
+        and "--allow-procedural-fallback" not in args
+    ):
+        args.append("--allow-procedural-fallback")
+
+    return args
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="DarkFactory Pilot Production Orchestrator"
@@ -166,6 +195,7 @@ def main() -> None:
             "sound",
             "motion",
             "video",
+            "editorial-qa",
             "shorts",
             "qc",
             "boost",
@@ -267,9 +297,17 @@ def main() -> None:
     print(
         f"[PRODUCTION MIX] {mix['profile']}: AI {mix['ai_video_pct']}% / Motion {mix['motion_pct']}% / Broll+Archive {mix['broll_archive_pct']}%"
     )
-    effective_no_ai_shots = args.no_ai_shots or mix.get("fallback_mode") == "no_ai_shots" and mix.get("ai_video_pct", 1) == 0
+    effective_no_ai_shots = (
+        args.no_ai_shots
+        or mix.get("fallback_mode") == "no_ai_shots"
+        and mix.get("ai_video_pct", 1) == 0
+    )
     if effective_no_ai_shots:
-        reason = "profile zero-quota" if args.production_mix == "zero_quota" else "--no-ai-shots"
+        reason = (
+            "profile zero-quota"
+            if args.production_mix == "zero_quota"
+            else "--no-ai-shots"
+        )
         print(
             f"[PRODUCTION MIX] {reason} enabled: skipping premium Flow/auth quota steps (skeleton-first fallback)"
         )
@@ -368,9 +406,12 @@ def main() -> None:
             steps = [
                 "google_flow_bot.py",
                 "generate_motion_assets.py",
+                "editorial_qa_gate.py",
                 "fact_check_gate.py",
                 "render_pilot_video.py",
             ]
+        elif step_val == "editorial-qa":
+            steps = ["editorial_qa_gate.py"]
         elif step_val == "shorts":
             steps = ["shorts_generator.py"]
         elif step_val == "qc":
@@ -388,6 +429,7 @@ def main() -> None:
                 "generate_motion_assets.py",
                 "generate_pilot_audio.py",
                 "cosyvoice_master.py",
+                "editorial_qa_gate.py",
                 "fact_check_gate.py",
                 "audio_mixer_master.py",
                 "render_pilot_video.py",
@@ -396,7 +438,9 @@ def main() -> None:
                 "youtube_algorithm_booster.py",
             ]
 
-    steps = apply_production_mix_flags(steps, no_ai_shots=effective_no_ai_shots, profile=args.production_mix)
+    steps = apply_production_mix_flags(
+        steps, no_ai_shots=effective_no_ai_shots, profile=args.production_mix
+    )
 
     for s in steps:
         extra = []
@@ -408,6 +452,8 @@ def main() -> None:
             extra.extend(["--topic", args.topic])
         if args.shotlist and s == "fact_check_gate.py":
             extra.extend(["--path", args.shotlist])
+        if args.shotlist and s == "editorial_qa_gate.py":
+            extra.extend(["--shotlist", args.shotlist])
         if args.shotlist and s == "generate_pilot_audio.py":
             extra.extend(["--script", args.shotlist])
         if args.shotlist and s in (
@@ -488,9 +534,12 @@ def main() -> None:
             extra.extend(["--profile", args.render_profile])
         if s == "audio_mixer_master.py":
             extra.extend(["--production-mix", args.production_mix])
-        if args.allow_procedural_fallback:  # noqa: SIM102
-            if s in ("google_flow_bot.py", "render_pilot_video.py"):
-                extra.append("--allow-procedural-fallback")
+        extra = apply_profile_step_args(
+            s,
+            extra,
+            profile=args.production_mix,
+            allow_procedural_fallback=args.allow_procedural_fallback,
+        )
         signature = PipelineCheckpointStore.signature(s, extra, args.dry_run)
         if args.resume and checkpoint_store.is_completed(s, signature):
             print(f"[RESUME] Step already completed, skipping: {s}")
