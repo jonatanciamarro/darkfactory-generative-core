@@ -57,6 +57,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.video.ffmpeg_processor import get_ffmpeg_binary
+from src.video.motion_contracts import MotionChromeLabels
 from src.video.render_progress import FrameProgressCallback
 
 logger = logging.getLogger("NetflixInvestigativeMotion")
@@ -103,11 +104,11 @@ class RedStringConnection(BaseModel):
 class DossierConfig(BaseModel):
     """Configuration for tactile classified manila folder."""
 
-    case_number: str = "CASE FILE NO. 1983-SOVIET"
-    subject_title: str = "STANISLAV PETROV // SERPUKHOV-15"
+    case_number: str = "CASE FILE // DF-ARCHIVE"
+    subject_title: str = "INVESTIGATIVE SUBJECT"
     stamp_headline: str = "INCIDENTE 17-B"
     stamp_subtitle: str = "ARQUIVO DESCLASSIFICADO // CONFIDENCIAL"
-    stamped_badge: str = "TOP SECRET // KGB ARCHIVE"
+    stamped_badge: str = "TOP SECRET // PUBLIC ARCHIVE"
     pinned_photo_path: str | None = None
     paperclip_type: str = "brass_metallic"
     has_volumetric_light: bool = True
@@ -142,6 +143,10 @@ class NetflixInvestigativeSceneDTO(BaseModel):
     dossier_config: DossierConfig | None = None
     osint_windows: list[OSINTWindow] = Field(default_factory=list)
     camera_movement: str = "slow_dramatic_push_in"
+    chrome: MotionChromeLabels = Field(
+        default_factory=MotionChromeLabels,
+        description="Rótulos de HUD/canvas episódio-neutros do renderer OSINT",
+    )
     output_mp4_path: str = ""
     mirror_to_broll: bool = True
 
@@ -730,15 +735,15 @@ def render_netflix_osint_desktop_scene(
     windows = dto.osint_windows or [
         OSINTWindow(
             window_id="w_map",
-            title="SATELLITE ROUTE TRACKING // MOSCOW SECTOR",
+            title=dto.chrome.nf_default_map_title,
             window_type="map_route",
             rect=(120, 120, 800, 560),
-            content_data={"route": "Oko Sat -> Serpukhov-15"},
+            content_data={"route": dto.chrome.nf_default_map_route},
             z_index=1,
         ),
         OSINTWindow(
             window_id="w_evidence",
-            title="RADAR SURVEILLANCE // OKO SATELLITE",
+            title=dto.chrome.nf_default_evidence_title,
             window_type="split_evidence",
             rect=(960, 200, 840, 720),
             content_data={"broll": True},
@@ -848,7 +853,7 @@ def render_netflix_osint_desktop_scene(
             )
             draw.text(
                 (cx1 + 20, cy2 - 40),
-                "TARGET: SERPUKHOV-15 [ACTIVE]",
+                dto.chrome.nf_target_label,
                 fill=(56, 189, 248),
                 font=title_font,
             )
@@ -868,7 +873,11 @@ def render_netflix_osint_desktop_scene(
                     raw_broll = raw_broll.resize((half_w - 6, cy2 - cy1))
                     pil_canvas.paste(raw_broll, (cx1, cy1))
                 except Exception as _exc_imp24:  # noqa: BLE001
-                    logger.debug("Suppressed exception (%s): %s", type(_exc_imp24).__name__, _exc_imp24)
+                    logger.debug(
+                        "Suppressed exception (%s): %s",
+                        type(_exc_imp24).__name__,
+                        _exc_imp24,
+                    )
 
             # CRT Radar wireframe on right side
             radar_cx = cx1 + half_w + 6 + half_w // 2
@@ -899,7 +908,7 @@ def render_netflix_osint_desktop_scene(
             )
             draw.text(
                 (cx1 + half_w + 20, cy2 - 35),
-                "CRT TELEMETRY // 5 MISSILES IN FLIGHT",
+                dto.chrome.nf_telemetry_label,
                 fill=(34, 197, 94),
                 font=title_font,
             )
@@ -909,19 +918,19 @@ def render_netflix_osint_desktop_scene(
             draw.rectangle([cx1, cy1, cx2, cy2], fill=(8, 12, 18))
             draw.text(
                 (cx1 + 20, cy1 + 20),
-                "KGB ARCHIVE DISPATCH // DECLASSIFIED",
+                dto.chrome.nf_dispatch_label,
                 fill=(56, 189, 248),
                 font=title_font,
             )
             draw.text(
                 (cx1 + 20, cy1 + 60),
-                "12:15:00 MSK - RADAR ANOMALY DETECTED",
+                dto.chrome.nf_terminal_line_1,
                 fill=(240, 240, 240),
                 font=data_font,
             )
             draw.text(
                 (cx1 + 20, cy1 + 95),
-                "5 MINUTEMAN ICBMS CONFIRMED IN FLIGHT",
+                dto.chrome.nf_terminal_line_2,
                 fill=(239, 68, 68),
                 font=data_font,
             )
@@ -994,15 +1003,23 @@ class NetflixInvestigativeMotionEngine:
             raise TypeError(
                 "NetflixInvestigativeMotionEngine: pass either options= or legacy keyword arguments, not both"
             )
-        opts = options if options is not None else _NetflixEngineOptions.from_legacy(legacy_kwargs)
+        opts = (
+            options
+            if options is not None
+            else _NetflixEngineOptions.from_legacy(legacy_kwargs)
+        )
         self.width = opts.width
         self.height = opts.height
         self.fps = opts.fps
         self.broll_dir = Path(broll_dir).resolve() if broll_dir else BROLL_DIR.resolve()
         self.output_dir = (
-            Path(opts.output_dir).resolve() if opts.output_dir else DEFAULT_MOTION_DIR.resolve()
+            Path(opts.output_dir).resolve()
+            if opts.output_dir
+            else DEFAULT_MOTION_DIR.resolve()
         )
-        self.sfx_dir = Path(opts.sfx_dir).resolve() if opts.sfx_dir else SFX_DIR.resolve()
+        self.sfx_dir = (
+            Path(opts.sfx_dir).resolve() if opts.sfx_dir else SFX_DIR.resolve()
+        )
 
         self.broll_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)

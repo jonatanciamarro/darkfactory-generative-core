@@ -153,3 +153,54 @@ class EpisodeMotionPlan(BaseModel):
             if brief.scene_id == scene_id:
                 return brief
         return None
+
+
+class MotionChromeLabels(BaseModel):
+    """Rótulos de HUD/chrome dos engines de motion.
+
+    Defaults episódio-neutros para que nenhum engine carregue afirmações
+    factuais de um episódio específico (Petrov/Serpukhov/1983/mísseis).
+    O adapter do brief preenche os valores derivados do roteiro.
+    """
+
+    # Argon — radar telemetry
+    system_label: str = "SYSTEM: INVESTIGATIVE ARCHIVE"
+    satellite_label: str = "OSINT RECONSTRUCTION"
+    anomaly_label: str = "ANOMALY: RETICLE LOCK"
+    kpi_1_label: str = "RADAR LOCK"
+    kpi_1_value: str = "—"
+    kpi_2_label: str = "TIMECODE"
+    kpi_2_value: str = "--:--:--"
+    kpi_3_label: str = "EVIDENCE"
+    kpi_3_value: str = "ARCHIVED"
+    # Argon — z-space bunker
+    console_label: str = "ARCHIVAL CONSOLE"
+    archival_caption: str = "ARCHIVAL EVIDENCE // INVESTIGATIVE RECONSTRUCTION"
+    confidence_label: str = "SOURCE"
+    confidence_value: str = "PUBLIC ARCHIVE"
+    coordinates_label: str = "COORDINATES"
+    coordinates_value: str = "—"
+    status_label: str = "STATUS"
+    status_value: str = "DECLASSIFIED"
+    target_lock_label: str = "TARGET LOCK // EVIDENCE"
+    # Argon — classified dossier
+    archive_header: str = "ARCHIVE // DECLASSIFIED INVESTIGATION"
+    evidence_item_code: str = "EVIDENCE ITEM // DF-000"
+    classification_stamp: str = "TOP SECRET // DECLASSIFIED"
+    # Argon — OSINT stage
+    osint_window_title: str = "ORBITAL TRACK // RECONSTRUCTION"
+    osint_kpi_orbit_label: str = "FEED"
+    osint_kpi_orbit_value: str = "ARCHIVE"
+    osint_kpi_sat_label: str = "SCENE"
+    osint_kpi_sat_value: str = "—"
+    osint_map_marker: str = "TARGET // EVIDENCE SITE"
+    osint_source: str = "SOURCE: PUBLIC ARCHIVE // RECONSTRUCTED OSINT DATASET"
+    # Netflix OSINT renderer
+    nf_default_map_title: str = "VECTOR MAP // INVESTIGATION SECTOR"
+    nf_default_map_route: str = "ARCHIVE -> EVIDENCE SITE"
+    nf_default_evidence_title: str = "SURVEILLANCE // ARCHIVAL EVIDENCE"
+    nf_target_label: str = "TARGET: EVIDENCE SITE [ACTIVE]"
+    nf_telemetry_label: str = "CRT TELEMETRY // INVESTIGATION FEED"
+    nf_dispatch_label: str = "ARCHIVE DISPATCH // DECLASSIFIED"
+    nf_terminal_line_1: str = "ARCHIVAL FEED - RECONSTRUCTION"
+    nf_terminal_line_2: str = "EVIDENCE UNDER REVIEW"
