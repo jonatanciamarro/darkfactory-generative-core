@@ -1,4 +1,4 @@
-﻿"""TDD fatia 6 - music mode selection by production profile (ADR-027)."""
+"""TDD fatia 6 - music mode selection by production profile (ADR-027)."""
 
 from src.production_mix import music_mode_for_profile
 
