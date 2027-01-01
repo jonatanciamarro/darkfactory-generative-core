@@ -321,3 +321,113 @@ class PublicDomainResearchEngine:
         )
         _atomic_write_json(out_path, pack.to_dict())
         return pack
+
+
+def manifest_dossier_media(dossier: DossierFactPack, *, manifest_path: Path) -> list[dict[str, object]]:
+    """Append metadata-only manifest entries for allowlisted/licensed dossier assets.
+
+    No download is performed (ADR-027 fatia 7 option A).
+    """
+    from src.video.media_manifest import (
+        append_manifest_entry,
+        build_manifest_entry_from_research_asset,
+    )
+
+    written: list[dict[str, object]] = []
+    for idx, asset in enumerate(dossier.media_assets, start=1):
+        asset_id = f"{dossier.slug}-{asset.source}-{idx}"
+        try:
+            entry = build_manifest_entry_from_research_asset(asset, asset_id=asset_id)
+        except ValueError:
+            continue
+        append_manifest_entry(manifest_path, entry)
+        written.append(entry.model_dump(mode="json"))
+    return written
+
+
+def _default_fetch_json(url: str, headers: dict[str, str] | None = None) -> dict[str, Any]:
+    import requests
+
+    resp = requests.get(url, headers=headers or {}, timeout=10)
+    resp.raise_for_status()
+    data = resp.json()
+    return data if isinstance(data, dict) else {}
+
+
+def collect_optional_stock_metadata(
+    topic: str,
+    *,
+    env: dict[str, str] | None = None,
+    fetch_json: Any = None,
+) -> list[MediaAssetRef]:
+    """Collect optional stock/PD metadata when keys/endpoints are available.
+
+    Fail-safe: missing key or fetch failure => skip source.
+    No binary download is performed (metadata only).
+    """
+    env_map = env if env is not None else os.environ
+    fetch = fetch_json or _default_fetch_json
+    assets: list[MediaAssetRef] = []
+
+    def _safe_fetch(url: str, headers: dict[str, str] | None = None) -> dict[str, Any]:
+        try:
+            data = fetch(url, headers)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError, RuntimeError, TypeError):
+            return {}
+
+    pexels_key = (env_map.get("PEXELS_API_KEY") or "").strip()
+    if pexels_key:
+        data = _safe_fetch(
+            f"https://api.pexels.com/videos/search?query={quote(topic)}&per_page=5",
+            headers={"Authorization": pexels_key},
+        )
+        for item in data.get("videos", []) or []:
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("url") or "").strip()
+            if url:
+                assets.append(MediaAssetRef(title=str((item.get("user") or {}).get("name") or topic), url=url, license_name="Pexels License", source="pexels"))
+
+    pixabay_key = (env_map.get("PIXABAY_API_KEY") or "").strip()
+    if pixabay_key:
+        data = _safe_fetch(f"https://pixabay.com/api/videos/?key={quote(pixabay_key)}&q={quote(topic)}&per_page=5")
+        for item in data.get("hits", []) or []:
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("pageURL") or "").strip()
+            if url:
+                assets.append(MediaAssetRef(title=str(item.get("user") or topic), url=url, license_name="Pixabay License", source="pixabay"))
+
+    # LOC/NARA: public endpoints (metadata-only). Enabled when explicitly requested or when fetcher is injected (tests).
+    enable_loc_nara = (env_map.get("ENABLE_LOC_NARA_METADATA") == "1") or (fetch_json is not None)
+    loc_data = _safe_fetch(f"https://www.loc.gov/search/?q={quote(topic)}&fo=json&at=results") if enable_loc_nara else {}
+    for item in (loc_data.get("results", []) or [])[:5]:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or item.get("id") or "").strip()
+        rights = item.get("rights") or []
+        rights_text = " ".join([str(r) for r in rights]) if isinstance(rights, list) else str(rights)
+        if url:
+            lic = "Public Domain" if (not rights_text or "public" in rights_text.lower()) else rights_text
+            assets.append(MediaAssetRef(title=str(item.get("title") or topic), url=url, license_name=lic, source="loc"))
+
+    nara_data = _safe_fetch(f"https://catalog.archives.gov/api/v2/api_opa.php?action=search&q={quote(topic)}") if enable_loc_nara else {}
+    results = (((nara_data.get("opaResponse") or {}).get("results") or {}).get("result") or [])
+    if isinstance(results, dict):
+        results = [results]
+    for item in list(results)[:5]:
+        if not isinstance(item, dict):
+            continue
+        naid = str(item.get("naId") or "").strip()
+        title = ""
+        desc = item.get("description") or {}
+        if isinstance(desc, dict):
+            item_desc = desc.get("item") or {}
+            if isinstance(item_desc, dict):
+                title = str(item_desc.get("title") or "")
+        if naid:
+            assets.append(MediaAssetRef(title=title or topic, url=f"https://catalog.archives.gov/id/{naid}", license_name="Public Domain", source="nara"))
+
+    _ = env_map.get("MIXKIT_API_KEY", "")  # reserved (no stable official API); fail-safe no-op
+    return assets

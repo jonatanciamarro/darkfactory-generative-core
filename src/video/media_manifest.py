@@ -97,3 +97,94 @@ def append_manifest_entry(manifest_path: Path, entry: MediaAssetManifest) -> Non
         payload["local_path"] = str(entry.local_path)
     entries.append(payload)
     manifest_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+ALLOWED_MEDIA_DOMAINS = {
+    "commons.wikimedia.org",
+    "upload.wikimedia.org",
+    "archive.org",
+    "images.nasa.gov",
+    "images-assets.nasa.gov",
+    "www.loc.gov",
+    "loc.gov",
+    "catalog.archives.gov",
+    "www.archives.gov",
+    "archives.gov",
+    "www.pexels.com",
+    "images.pexels.com",
+    "videos.pexels.com",
+    "pixabay.com",
+    "cdn.pixabay.com",
+    "mixkit.co",
+    "assets.mixkit.co",
+}
+
+
+def is_allowlisted_media_url(url: str) -> bool:
+    from urllib.parse import urlparse
+
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    if parsed.scheme != "https":
+        return False
+    host = (parsed.hostname or "").lower().strip()
+    return host in ALLOWED_MEDIA_DOMAINS
+
+
+def _normalize_research_license(license_name: str, source: str) -> LicenseType | None:
+    raw = (license_name or "").strip().lower()
+    src = (source or "").strip().lower()
+    if "public domain" in raw or raw in {"pd", "cc0", "cc-zero", "publicdomain"}:
+        return LicenseType.PUBLIC_DOMAIN
+    if "cc0" in raw:
+        return LicenseType.CC0
+    if "cc by" in raw or "cc-by" in raw:
+        return LicenseType.CC_BY
+    if "nasa" in raw or src == "nasa_images":
+        return LicenseType.PUBLIC_DOMAIN
+    if src in {"pexels", "pixabay", "mixkit"} and raw in {"", "royalty_free", "pexels license", "pixabay license", "mixkit license"}:
+        return LicenseType.ROYALTY_FREE
+    return None
+
+
+def build_manifest_entry_from_research_asset(asset: object, *, asset_id: str) -> MediaAssetManifest:
+    """Build a metadata-only manifest entry from a research asset.
+
+    No download is performed (ADR-027 fatia 7 option A).
+    """
+    url = str(getattr(asset, "url", "") or "")
+    title = str(getattr(asset, "title", "") or "")
+    source = str(getattr(asset, "source", "") or "unknown")
+    asset_type = str(getattr(asset, "asset_type", "image") or "image")
+    license_name = str(getattr(asset, "license_name", "") or "")
+
+    if not is_allowlisted_media_url(url):
+        raise ValueError(f"Asset URL is not allowlisted: {url}")
+    license_type = _normalize_research_license(license_name, source)
+    if license_type is None:
+        raise ValueError(f"Asset license is not explicit/allowed: {license_name!r} ({source})")
+
+    kind = "video" if asset_type.lower() == "video" else "image"
+    if asset_type.lower() in {"audio", "music"}:
+        kind = "music"
+    if asset_type.lower() == "sfx":
+        kind = "sfx"
+
+    safe_name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in (asset_id or "asset"))[:80]
+    return MediaAssetManifest(
+        asset_id=asset_id,
+        kind=kind,  # type: ignore[arg-type]
+        local_path=Path(f"data/pending_download/{safe_name}"),
+        sha256="0" * 64,
+        license=MediaLicenseRef(
+            source_name=source,
+            source_url=url,
+            license_type=license_type,
+            attribution=title,
+        ),
+        tags=["metadata_only", "not_downloaded"],
+    )
