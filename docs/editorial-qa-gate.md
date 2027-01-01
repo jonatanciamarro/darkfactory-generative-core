@@ -52,13 +52,24 @@ python run_pilot_pipeline.py --step editorial-qa --shotlist <shotlist.json>
 
 O passo também foi incluído nos fluxos `--step video` e `--step all`/`all-local`, antes do `fact_check_gate.py`.
 
+## Contratos do slice EP001 (IMP-0035)
+
+`src/video/ep001_slice_contracts.py` trava, de forma testável, as correções P1 do slice:
+
+- **Copy factual:** a narração diz queda para ~30 MWt e estabilização em ~200 MWt, coerente com o gráfico; removida a formulação causal imprecisa sobre falhas de projeto.
+- **Ritmo/J-cut:** `build_slice_schedule` deriva cortes visuais de durações reais, com gap curto entre a frase contínua dos shots 02→03 e J-cut de 0,30 s (áudio entra antes do corte de imagem). `trim_silence_bounds` remove silêncio de cabeça/cauda de cada fala medida.
+- **HUD:** em `master`, timecode/debug somem e reconstruções não usam o selo “DESCLASSIFICADO”; em `draft`, timecode e tarja de draft são permitidos. Margens seguras 36/64/44/64 e fonte mínima de 18 px.
+- **Gráfico RBMK:** AZ-5 aparece antes da excursão (`>30.000 MWt*`, com asterisco correspondente no rodapé), eixo X categórico/não proporcional explícito com quebras `32 min · 23 min · 36 s · 4 s`, eixo Y em padrão PT-BR e referências semânticas (`700 MWt — mínimo permitido`, `3.200 MWt — nominal`); `200 MWt` é rotulado uma única vez.
+- **Cards:** três artefatos curtos, terminologia única (`mínimo permitido`; sem `SCRAM` solto), corpo ≤16 palavras por cartão.
+
+Os builders `shot03_html`/`shot04_html` geram os frames determinísticos a partir dessas specs; renderização completa com assets externos continua sendo responsabilidade do runner do episódio.
+
 ## Regras editoriais ainda não automatizadas
 
 A auditoria humana/visual continua necessária para:
 
-- colisão par-a-par entre texto SVG e linhas/caminhos;
-- J-cuts/L-cuts e silêncio intra-frase;
-- número de selos/disclaimers simultâneos por plano;
-- contraste e tamanho mínimo de texto em frames renderizados;
+- colisão par-a-par entre texto SVG e linhas/caminhos em pixels renderizados;
+- J-cuts/L-cuts percebidos no áudio final (prosódia/continuidade entre shots);
+- contraste real de texto sobre foto/cortiça em frames finais;
 - troca de assets provisórios por arquivo histórico/I2V real;
 - LUT única e continuidade de temperatura de cor entre shots.

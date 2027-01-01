@@ -92,9 +92,8 @@ def append_manifest_entry(manifest_path: Path, entry: MediaAssetManifest) -> Non
         except (OSError, ValueError, json.JSONDecodeError):
             entries = []
     payload = entry.model_dump(mode="json")
-    # normalize Path to string for JSON stability
-    if isinstance(payload.get("local_path"), str) is False:
-        payload["local_path"] = str(entry.local_path)
+    # Normalize Path to a POSIX string so manifests are stable across OSes.
+    payload["local_path"] = entry.local_path.as_posix()
     entries.append(payload)
     manifest_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
