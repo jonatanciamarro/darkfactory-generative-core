@@ -29,12 +29,24 @@ from src.video.motion_brief_compiler import (
     render_plan_markdown,
     write_plan_outputs,
 )
-from src.video.motion_contracts import BriefArchetype, CameraRig, EpisodeMotionPlan
+from src.video.motion_contracts import (
+    BriefArchetype,
+    CameraRig,
+    EpisodeMotionPlan,
+    SceneMotionBrief,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REAL_SHOTLIST = REPO_ROOT / "data" / "scripts" / "ep001_chernobyl_ptbr_shotlist.json"
 
 FORBIDDEN_TEMPLATE_TOKENS = ("PETROV", "SERPUKHOV", "MISSILE", "DEFCON", "1983", "OKO")
+
+
+def _brief(plan: EpisodeMotionPlan, scene_id: int) -> SceneMotionBrief:
+    """Lookup que estreita ``SceneMotionBrief | None`` para o mypy do CI."""
+    brief = plan.brief_for(scene_id)
+    assert brief is not None, f"missing motion brief for scene {scene_id}"
+    return brief
 
 
 def _canonical_shotlist() -> dict:
@@ -255,7 +267,7 @@ class TestCanonicalCompilation:
     def test_timecode_scene_extracts_clock_and_headline(
         self, plan: EpisodeMotionPlan
     ) -> None:
-        brief = plan.brief_for(16)
+        brief = _brief(plan, 16)
         assert brief is not None
         assert any(s.startswith("timecode:") for s in brief.signals)
         assert brief.timecode == "01:23:04"
@@ -264,13 +276,13 @@ class TestCanonicalCompilation:
         assert brief.archetype == BriefArchetype.RADAR_TELEMETRY
 
     def test_mechanism_scene_becomes_blueprint(self, plan: EpisodeMotionPlan) -> None:
-        brief = plan.brief_for(19)
+        brief = _brief(plan, 19)
         assert brief is not None
         assert "term:az-5" in brief.signals
         assert brief.archetype == BriefArchetype.ISOMETRIC_BLUEPRINT
 
     def test_geo_scene_becomes_osint_with_place(self, plan: EpisodeMotionPlan) -> None:
-        brief = plan.brief_for(29)
+        brief = _brief(plan, 29)
         assert brief is not None
         assert brief.archetype == BriefArchetype.OSINT_DESKTOP
         assert brief.map_spec is not None
@@ -281,24 +293,24 @@ class TestCanonicalCompilation:
     def test_evacuation_scene_becomes_evidence_board(
         self, plan: EpisodeMotionPlan
     ) -> None:
-        brief = plan.brief_for(34)
+        brief = _brief(plan, 34)
         assert brief is not None
         assert brief.archetype == BriefArchetype.EVIDENCE_BOARD
 
     def test_institutional_scene_becomes_dossier(self, plan: EpisodeMotionPlan) -> None:
-        brief = plan.brief_for(2)
+        brief = _brief(plan, 2)
         assert brief is not None
         assert brief.archetype == BriefArchetype.CLASSIFIED_DOSSIER
 
     def test_support_scene_becomes_ken_burns(self, plan: EpisodeMotionPlan) -> None:
-        brief = plan.brief_for(3)
+        brief = _brief(plan, 3)
         assert brief is not None
         assert brief.archetype == BriefArchetype.KEN_BURNS_ARCHIVE
 
     def test_hero_scene_gets_zero_quota_fallback_warning(
         self, plan: EpisodeMotionPlan
     ) -> None:
-        brief = plan.brief_for(1)
+        brief = _brief(plan, 1)
         assert brief is not None
         assert brief.archetype == BriefArchetype.EVIDENCE_BOARD
         assert any("hero_ai" in w for w in brief.warnings)
@@ -306,7 +318,7 @@ class TestCanonicalCompilation:
     def test_explicit_metric_is_extracted_with_source_span(
         self, plan: EpisodeMotionPlan
     ) -> None:
-        brief = plan.brief_for(32)
+        brief = _brief(plan, 32)
         assert brief is not None
         assert brief.metrics
         metric = next(m for m in brief.metrics if m.unit == "mSv")
@@ -342,13 +354,13 @@ class TestCanonicalCompilation:
 class TestLegacySchema:
     def test_visual_style_types_map_to_archetypes(self) -> None:
         plan = compile_episode(_legacy_shotlist())
-        assert plan.brief_for(1).archetype == BriefArchetype.TACTICAL_MAP
-        assert plan.brief_for(2).archetype == BriefArchetype.CLASSIFIED_DOSSIER
-        assert plan.brief_for(3).archetype == BriefArchetype.ISOMETRIC_BLUEPRINT
+        assert _brief(plan, 1).archetype == BriefArchetype.TACTICAL_MAP
+        assert _brief(plan, 2).archetype == BriefArchetype.CLASSIFIED_DOSSIER
+        assert _brief(plan, 3).archetype == BriefArchetype.ISOMETRIC_BLUEPRINT
 
     def test_legacy_timestamp_marker_feeds_telemetry(self) -> None:
         plan = compile_episode(_legacy_shotlist())
-        brief = plan.brief_for(1)
+        brief = _brief(plan, 1)
         assert (
             "FLIGHT PATH" in brief.on_screen.telemetry_code
             or "00:00" in brief.on_screen.telemetry_code
@@ -366,14 +378,14 @@ class TestPromptViews:
         assert "Cena 16" in md
 
     def test_motion_direction_view(self, plan: EpisodeMotionPlan) -> None:
-        brief = plan.brief_for(16)
+        brief = _brief(plan, 16)
         text = render_motion_prompt(brief, target="motion_direction")
         assert "radar_telemetry" in text
         assert "01:23:04" in text
         assert "inkStage" in text
 
     def test_t2v_view_uses_five_cinematic_layers(self, plan: EpisodeMotionPlan) -> None:
-        brief = plan.brief_for(16)
+        brief = _brief(plan, 16)
         text = render_motion_prompt(brief, target="t2v")
         for section in ("Camera", "Physics", "Lens", "Lighting", "Temporal"):
             assert section in text
@@ -388,7 +400,7 @@ class TestAdapters:
     def test_cinetic_adapter_maps_copy_and_overrides(
         self, plan: EpisodeMotionPlan
     ) -> None:
-        brief = plan.brief_for(16)
+        brief = _brief(plan, 16)
         cfg = brief_to_cinetic_config(brief)
         assert cfg.scene_id == 16
         assert cfg.headline == brief.on_screen.headline
@@ -402,7 +414,7 @@ class TestAdapters:
         assert overridden.duration_sec == 9.0
 
     def test_argon_adapter_is_data_driven(self, plan: EpisodeMotionPlan) -> None:
-        brief = plan.brief_for(32)
+        brief = _brief(plan, 32)
         cfg = brief_to_argon_config(brief, fps=24, width=1280, height=720)
         assert cfg.scene_id == 32
         assert cfg.title == brief.on_screen.headline
@@ -415,7 +427,7 @@ class TestAdapters:
     def test_netflix_adapter_routes_archetypes(self, plan: EpisodeMotionPlan) -> None:
         from src.video.netflix_investigative_motion import MotionArchetype
 
-        board = brief_to_netflix_dto(plan.brief_for(34))
+        board = brief_to_netflix_dto(_brief(plan, 34))
         assert board.archetype == MotionArchetype.CORKBOARD_CONSPIRACY
         assert len(board.corkboard_items) >= 3
         item_ids = {i.item_id for i in board.corkboard_items}
@@ -423,33 +435,31 @@ class TestAdapters:
             assert conn.from_item_id in item_ids
             assert conn.to_item_id in item_ids
 
-        dossier = brief_to_netflix_dto(plan.brief_for(2))
+        dossier = brief_to_netflix_dto(_brief(plan, 2))
         assert dossier.archetype == MotionArchetype.TACTILE_CLASSIFIED_DOSSIER
         assert dossier.dossier_config is not None
         assert "1983" not in dossier.dossier_config.case_number
 
-        radar = brief_to_netflix_dto(plan.brief_for(16))
+        radar = brief_to_netflix_dto(_brief(plan, 16))
         assert radar.archetype == MotionArchetype.NETFLIX_OSINT_DESKTOP
         assert radar.osint_windows
 
-        geo = brief_to_netflix_dto(plan.brief_for(29))
+        geo = brief_to_netflix_dto(_brief(plan, 29))
         assert geo.archetype == MotionArchetype.NETFLIX_OSINT_DESKTOP
 
-        blueprint = brief_to_netflix_dto(plan.brief_for(19))
+        blueprint = brief_to_netflix_dto(_brief(plan, 19))
         assert blueprint.archetype == MotionArchetype.TACTILE_CLASSIFIED_DOSSIER
 
-        archive = brief_to_netflix_dto(plan.brief_for(3))
+        archive = brief_to_netflix_dto(_brief(plan, 3))
         assert archive.archetype == MotionArchetype.CORKBOARD_CONSPIRACY
 
     def test_hyperframes_template_mapping(self, plan: EpisodeMotionPlan) -> None:
-        assert brief_to_hyperframes_template(plan.brief_for(19)) == "anatomy_mechanical"
+        assert brief_to_hyperframes_template(_brief(plan, 19)) == "anatomy_mechanical"
         legacy = compile_episode(_legacy_shotlist())
         # ANATOMY_ISOMETRIC maps to the mechanical template (pipeline convention).
+        assert brief_to_hyperframes_template(_brief(legacy, 3)) == "anatomy_mechanical"
         assert (
-            brief_to_hyperframes_template(legacy.brief_for(3)) == "anatomy_mechanical"
-        )
-        assert (
-            brief_to_hyperframes_template(legacy.brief_for(2)) == "declassified_dossier"
+            brief_to_hyperframes_template(_brief(legacy, 2)) == "declassified_dossier"
         )
         blueprint = compile_episode(
             {
@@ -464,8 +474,7 @@ class TestAdapters:
             }
         )
         assert (
-            brief_to_hyperframes_template(blueprint.brief_for(9))
-            == "blueprint_notebook"
+            brief_to_hyperframes_template(_brief(blueprint, 9)) == "blueprint_notebook"
         )
 
 
