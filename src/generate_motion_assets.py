@@ -1103,6 +1103,18 @@ class MotionAssetPipeline:
                 profile=self.brief_profile,
                 source_name=script_path.name,
             )
+            try:
+                from src.video.motion_headline_enrichment import (
+                    enrich_plan_with_opencode,
+                )
+
+                enriched = enrich_plan_with_opencode(plan)
+                if enriched:
+                    logger.info(
+                        "Headlines fracas enriquecidas via OpenCode LLM: %s", enriched
+                    )
+            except Exception as exc:  # noqa: BLE001 - enrichment is optional best-effort
+                logger.debug("Enriquecimento LLM de headlines ignorado: %s", exc)
             stem = episode_file_stem(script_path, plan)
             plan_json, plan_md = write_plan_outputs(
                 plan, self.motion_plan_dir, stem=stem

@@ -10,10 +10,11 @@ A saída tem duas vistas:
 * ``*_motion_prompts.md`` — prompt sheet humano com direção de motion por
   cena e uma variante T2V (Runway/Kling/Veo/...) quando fizer sentido.
 
-Nenhum LLM é chamado no caminho padrão (Degrau 0/1 da escada de agência);
-o enriquecimento semântico opcional de headlines fracas via LLM local do
-OpenCode (Degrau 2) é opt-in explícito — ``--enrich-weak-headlines`` — e
-vive em ``motion_headline_enrichment`` com fallback determinístico.
+Nenhum LLM é chamado no Degrau 0/1 (extração determinística). O Degrau 2
+(enriquecimento opcional de headlines fracas via LLM local do OpenCode,
+``motion_headline_enrichment``) roda **por padrão** e degrada com
+fallback determinístico quando o CLI do OpenCode não está disponível ou
+o candidato é inválido; use ``--no-enrich-weak-headlines`` para desligar.
 
 Este módulo é a fachada/orquestrador: a extração determinística vive em
 ``motion_extraction`` e as vistas de prompt em ``motion_prompt_views``
@@ -485,13 +486,27 @@ def compile_episode(
 
 
 def compile_shotlist_file(
-    path: str | Path, *, profile: str = "zero_quota"
+    path: str | Path,
+    *,
+    profile: str = "zero_quota",
+    enrich_weak_headlines: bool = True,
 ) -> EpisodeMotionPlan:
-    """Lê um arquivo shotlist JSON e compila o plano de motion."""
+    """Lê um arquivo shotlist JSON e compila o plano de motion.
+
+    Por padrão enriquece headlines fracas via LLM local do OpenCode
+    (Degrau 2), com fallback determinístico quando o CLI não está
+    disponível. Passe ``enrich_weak_headlines=False`` para desativar.
+    """
     shotlist_path = Path(path)
     data = json.loads(shotlist_path.read_text(encoding="utf-8"))
-    return compile_episode(data, profile=profile, source_name=shotlist_path.name)
+    plan = compile_episode(data, profile=profile, source_name=shotlist_path.name)
+    if enrich_weak_headlines:
+        from src.video.motion_headline_enrichment import enrich_plan_with_opencode
 
+        enriched = enrich_plan_with_opencode(plan)
+        if enriched:
+            logger.info("Headlines fracas enriquecidas via OpenCode LLM: %s", enriched)
+    return plan
 
 def _atomic_write_text(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -542,26 +557,29 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--out-dir", default=str(DEFAULT_MOTION_PLAN_DIR))
     parser.add_argument(
-        "--enrich-weak-headlines",
-        action="store_true",
+        "--no-enrich-weak-headlines",
+        dest="enrich_weak_headlines",
+        action="store_false",
         help=(
-            "Opt-in (Degrau 2): enriquece headlines fracas via LLM local "
-            "do OpenCode, com fallback determinístico (ver "
-            "motion_headline_enrichment)."
+            "Desativa o enriquecimento LLM (Degrau 2) de headlines fracas. "
+            "Por padrão o enriquecimento está ligado e degrada com fallback "
+            "determinístico quando o OpenCode CLI não está disponível."
         ),
     )
+    parser.set_defaults(enrich_weak_headlines=True)
     args = parser.parse_args(argv)
 
     target = args.shotlist_opt or args.shotlist
     if not target:
         parser.error("Informe o caminho do shotlist (posicional ou --shotlist).")
 
-    plan = compile_shotlist_file(target, profile=args.profile)
-    if args.enrich_weak_headlines:
-        from src.video.motion_headline_enrichment import enrich_plan_with_opencode
-
-        enriched = enrich_plan_with_opencode(plan)
-        print(f"[motion-brief] headlines enriquecidas via OpenCode LLM: {enriched}")
+    plan = compile_shotlist_file(
+        target,
+        profile=args.profile,
+        enrich_weak_headlines=args.enrich_weak_headlines,
+    )
+    if not args.enrich_weak_headlines:
+        print("[motion-brief] enriquecimento LLM de headlines fracas: desativado")
     stem = episode_file_stem(target, plan)
     json_path, md_path = write_plan_outputs(plan, args.out_dir, stem=stem)
     print(f"[motion-brief] {plan.scene_count} cenas / {plan.total_duration_sec:.1f}s")

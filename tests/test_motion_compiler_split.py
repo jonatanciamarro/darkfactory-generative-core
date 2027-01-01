@@ -68,7 +68,10 @@ def test_facade_all_covers_public_api() -> None:
     not REAL_SHOTLIST.is_file(), reason="shotlist real do EP001 não encontrado"
 )
 def test_ep001_golden_hashes_unchanged_after_split() -> None:
-    plan = compile_shotlist_file(str(REAL_SHOTLIST))
+    # Enriquecimento desligado explicitamente: este golden prova o caminho
+    # determinístico do split. O Degrau 2 (LLM) é por padrão no pipeline/CLI,
+    # mas depende do modelo e não é estável para hash.
+    plan = compile_shotlist_file(str(REAL_SHOTLIST), enrich_weak_headlines=False)
 
     assert plan.scene_count == 60
     assert plan.total_duration_sec == 900.0

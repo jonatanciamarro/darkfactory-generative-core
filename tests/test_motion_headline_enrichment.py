@@ -187,7 +187,7 @@ def test_make_opencode_llm_call_unavailable_without_binary(
     assert plan.model_dump_json() == before
 
 
-def test_cli_flag_enriches_before_writing(
+def test_cli_enriches_by_default_and_can_be_disabled(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from src.video import motion_brief_compiler as facade
@@ -203,26 +203,14 @@ def test_cli_flag_enriches_before_writing(
 
     def fake_enrich(plan_arg) -> int:
         seen["calls"] += 1
-        return enrichment.enrich_weak_headlines(plan_arg, lambda prompt: GOOD_CANDIDATE)
+        return enrichment.enrich_weak_headlines(
+            plan_arg, lambda prompt: GOOD_CANDIDATE
+        )
 
     monkeypatch.setattr(enrichment, "enrich_plan_with_opencode", fake_enrich)
 
-    # Sem a flag: enriquecimento não é acionado.
+    # Padrão: enriquecimento ligado (seguro; no-op quando CLI ausente).
     assert facade.main([str(shotlist_path), "--out-dir", str(out_dir)]) == 0
-    assert seen["calls"] == 0
-
-    # Com a flag: brief fraco enriquecido no plano escrito.
-    assert (
-        facade.main(
-            [
-                str(shotlist_path),
-                "--out-dir",
-                str(out_dir),
-                "--enrich-weak-headlines",
-            ]
-        )
-        == 0
-    )
     assert seen["calls"] == 1
     written = json.loads(
         (out_dir / "ep999_motion_plan.json").read_text(encoding="utf-8")
@@ -230,3 +218,25 @@ def test_cli_flag_enriches_before_writing(
     brief22 = next(b for b in written["briefs"] if b["scene_id"] == 22)
     assert brief22["on_screen"]["headline"] == "Vapor procurou saida do reator"
     assert WEAK_HEADLINE_WARNING not in brief22["warnings"]
+
+    # Opt-out explícito: não chama o enriquecimento.
+    seen["calls"] = 0
+    out_dir2 = tmp_path / "out2"
+    assert (
+        facade.main(
+            [
+                str(shotlist_path),
+                "--out-dir",
+                str(out_dir2),
+                "--no-enrich-weak-headlines",
+            ]
+        )
+        == 0
+    )
+    assert seen["calls"] == 0
+    written2 = json.loads(
+        (out_dir2 / "ep999_motion_plan.json").read_text(encoding="utf-8")
+    )
+    brief22b = next(b for b in written2["briefs"] if b["scene_id"] == 22)
+    assert brief22b["on_screen"]["headline"] == "VAPOR"
+    assert WEAK_HEADLINE_WARNING in brief22b["warnings"]
