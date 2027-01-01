@@ -10,8 +10,10 @@ A saída tem duas vistas:
 * ``*_motion_prompts.md`` — prompt sheet humano com direção de motion por
   cena e uma variante T2V (Runway/Kling/Veo/...) quando fizer sentido.
 
-Nenhum LLM é chamado aqui (Degrau 0/1 da escada de agência); enriquecimento
-semântico opcional com LLM fica para fatia posterior atrás de flag premium.
+Nenhum LLM é chamado no caminho padrão (Degrau 0/1 da escada de agência);
+o enriquecimento semântico opcional de headlines fracas via LLM local do
+OpenCode (Degrau 2) é opt-in explícito — ``--enrich-weak-headlines`` — e
+vive em ``motion_headline_enrichment`` com fallback determinístico.
 
 Este módulo é a fachada/orquestrador: a extração determinística vive em
 ``motion_extraction`` e as vistas de prompt em ``motion_prompt_views``
@@ -539,6 +541,15 @@ def main(argv: list[str] | None = None) -> int:
         choices=["zero_quota", "hybrid_premium"],
     )
     parser.add_argument("--out-dir", default=str(DEFAULT_MOTION_PLAN_DIR))
+    parser.add_argument(
+        "--enrich-weak-headlines",
+        action="store_true",
+        help=(
+            "Opt-in (Degrau 2): enriquece headlines fracas via LLM local "
+            "do OpenCode, com fallback determinístico (ver "
+            "motion_headline_enrichment)."
+        ),
+    )
     args = parser.parse_args(argv)
 
     target = args.shotlist_opt or args.shotlist
@@ -546,6 +557,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Informe o caminho do shotlist (posicional ou --shotlist).")
 
     plan = compile_shotlist_file(target, profile=args.profile)
+    if args.enrich_weak_headlines:
+        from src.video.motion_headline_enrichment import enrich_plan_with_opencode
+
+        enriched = enrich_plan_with_opencode(plan)
+        print(f"[motion-brief] headlines enriquecidas via OpenCode LLM: {enriched}")
     stem = episode_file_stem(target, plan)
     json_path, md_path = write_plan_outputs(plan, args.out_dir, stem=stem)
     print(f"[motion-brief] {plan.scene_count} cenas / {plan.total_duration_sec:.1f}s")
