@@ -1,0 +1,13 @@
+# DarkFactory MCP servers — IMP-0036 / ADR-028 (Fatia 3)
+#
+# Codex CLI project MCP configuration (equivalent to the root .mcp.json used by
+# Claude Code-compatible clients). Project config is loaded after the workspace
+# is trusted. Commands run from the repository root.
+
+[mcp_servers.darkfactory]
+command = "venv/Scripts/python.exe"
+args = ["-m", "src.mcp.darkfactory_server"]
+
+[mcp_servers.darkfactory-google-flow]
+command = "venv/Scripts/python.exe"
+args = ["-m", "src.mcp.google_flow_server"]

@@ -65,3 +65,12 @@ venv\Scripts\corporate-engineer.exe <subcomando>
 | `secret_scanner.py` | `venv\Scripts\python.exe .agents/skills/corp-pipeline/scripts/secret_scanner.py .` | Scanner corporativo de 10 assinaturas de alta confiança (`CanonicalSecretScanner`). Retorna 0 se limpo, 1 se vazado. |
 | `stack_detector.py` | `venv\Scripts\python.exe .agents/skills/corp-pipeline/scripts/stack_detector.py .` | Detector de stack (`detect_stack` / `StackDetector`), `BranchPolicyValidator` e `CorporatePRGenerator`. |
 | `pr_automator.py` | `venv\Scripts\python.exe .agents/skills/corp-pipeline/scripts/pr_automator.py --ticket-id ... --slug ... --title ... --body-file ...` | Criação de branch de feature (`feat/`), commit semântico, push remoto e abertura de PR via GitHub CLI. |
+
+## 4. Ferramentas da Superfície Agent-Native (IMP-0036 / ADR-028)
+
+| Ferramenta | Domínio | Lado-Efeito | Finalidade |
+|---|---|---|---|
+| `system_doctor` | `system` | `read_only` | Diagnóstico read-only do ambiente DarkFactory (Python, venv, FFmpeg, branches). |
+| `pipeline_steps` | `pipeline` | `read_only` | Catálogo canônico de 17 steps e 9 phases do `run_pilot_pipeline.py`. |
+| `pipeline_run` | `pipeline` | `external_action` | Execução de step/phase via `run_pilot_pipeline.py` (requer `--allow-mutations` ou `--dry-run`). |
+| `qa_editorial` | `editorial` | `read_only` | Gate editorial determinístico sobre shotlist/timeline (mojibake, timeline sound-first). |

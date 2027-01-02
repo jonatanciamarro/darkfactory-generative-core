@@ -8,7 +8,9 @@ Compatible with Claude Desktop, Cursor, Windsurf, Antigravity, and any MCP clien
 
 import json
 import logging
+import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +37,68 @@ if str(PROJECT_ROOT) not in sys.path:
 DATA_DIR = PROJECT_ROOT / "data"
 BROLL_DIR = DATA_DIR / "broll"
 SCRIPTS_DIR = DATA_DIR / "scripts"
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.agent_surface.mcp_runtime import (
+    mcp_timeout_seconds,
+    resolve_allowed_path,
+    run_with_timeout,
+)
+
+FLOW_TIMEOUT_ENV_VAR = "DARKFACTORY_FLOW_MCP_TIMEOUT_SEC"
+MUTATING_TOOLS = frozenset(
+    {"flow_generate_scene", "flow_sync_clips", "flow_sync_studio"}
+)
+
+
+def _write_allowed_roots() -> list[Path]:
+    """Raízes permitidas para diretórios de escrita das tools do Flow."""
+    roots = [PROJECT_ROOT, Path(tempfile.gettempdir())]
+    for extra in os.environ.get("DARKFACTORY_FLOW_ALLOWED_ROOTS", "").split(os.pathsep):
+        extra = extra.strip()
+        if extra:
+            roots.append(Path(extra))
+    return roots
+
+
+def _resolve_write_dir(value: str | Path) -> Path:
+    """Confinamento de diretórios de saída/escrita (traversal/absoluto externo)."""
+    return resolve_allowed_path(
+        value, allowed_roots=_write_allowed_roots(), anchor=PROJECT_ROOT
+    )
+
+
+def _mutation_gate(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any] | None:
+    """Bloqueia tools mutáveis sem ``allow_mutations=true`` (ou dry_run)."""
+    if tool_name not in MUTATING_TOOLS:
+        return None
+    if arguments.get("allow_mutations") is True:
+        return None
+    if tool_name == "flow_generate_scene" and arguments.get("dry_run") is True:
+        return None
+    return {
+        "isError": True,
+        "content": [
+            {
+                "type": "text",
+                "text": json.dumps(
+                    {
+                        "error": {
+                            "code": "not_allowed",
+                            "message": (
+                                f"tool {tool_name} mutates local/external state; pass "
+                                "allow_mutations=true (or dry_run=true for generation)"
+                            ),
+                        }
+                    },
+                    ensure_ascii=False,
+                ),
+            }
+        ],
+    }
+
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "darkfactory-google-flow"
@@ -108,6 +172,11 @@ def get_mcp_tools_definitions() -> list[dict[str, Any]]:
                         "default": False,
                         "description": "Se verdadeiro, simula a geração sem abrir navegador.",
                     },
+                    "allow_mutations": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Opt-in explícito para geração real via RPA/provedor. dry_run=true já é permitido sem esta flag.",
+                    },
                     "prefer_upscale": {
                         "type": "boolean",
                         "default": True,
@@ -140,6 +209,11 @@ def get_mcp_tools_definitions() -> list[dict[str, Any]]:
                         "default": False,
                         "description": "Se verdadeiro, move os arquivos em vez de copiar.",
                     },
+                    "allow_mutations": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Opt-in explícito para copiar/mover clipes para o workspace.",
+                    },
                 },
                 "required": ["source_dir"],
             },
@@ -160,6 +234,11 @@ def get_mcp_tools_definitions() -> list[dict[str, Any]]:
                         "default": True,
                         "description": "Se verdadeiro, prioriza 1080p Aprimorada sobre 720p.",
                     },
+                    "allow_mutations": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Opt-in explícito para automação real do Google Flow Studio (download/escrita).",
+                    },
                 },
             },
         },
@@ -168,6 +247,10 @@ def get_mcp_tools_definitions() -> list[dict[str, Any]]:
 
 def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """Executa a ferramenta MCP solicitada e formata a resposta."""
+    blocked = _mutation_gate(tool_name, arguments or {})
+    if blocked is not None:
+        return blocked
+
     from src.video.video_inventory import VideoInventoryManager
 
     mgr = VideoInventoryManager()
@@ -182,9 +265,15 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         mgr.export_report(report)
 
         if fmt == "json":
-            return {"content": [{"type": "text", "text": json.dumps(report.to_dict(), indent=2)}]}
+            return {
+                "content": [
+                    {"type": "text", "text": json.dumps(report.to_dict(), indent=2)}
+                ]
+            }
         else:
-            return {"content": [{"type": "text", "text": mgr.format_console_report(report)}]}
+            return {
+                "content": [{"type": "text", "text": mgr.format_console_report(report)}]
+            }
 
     elif tool_name == "flow_get_pending_scenes":
         total_scenes = arguments.get("total_scenes", 40)
@@ -198,11 +287,13 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             "missing_total_takes": report.missing_total_takes,
             "coverage_percentage": round(report.coverage_percentage, 1),
         }
-        return {"content": [{"type": "text", "text": json.dumps(pending_data, indent=2)}]}
+        return {
+            "content": [{"type": "text", "text": json.dumps(pending_data, indent=2)}]
+        }
 
     elif tool_name == "flow_sync_clips":
         source_dir = Path(arguments["source_dir"])
-        target_dir = Path(arguments.get("target_dir", str(BROLL_DIR)))
+        target_dir = _resolve_write_dir(arguments.get("target_dir", str(BROLL_DIR)))
         move_file = arguments.get("move_file", False)
 
         ingested = mgr.ingest_clips_from_directory(
@@ -221,10 +312,13 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         prefer_upscale = arguments.get("prefer_upscale", True)
 
         bot = GoogleFlowBot()
-        summary = bot.execute_playwright_sync(max_clips=max_clips, prefer_upscale=prefer_upscale)
+        summary = bot.execute_playwright_sync(
+            max_clips=max_clips, prefer_upscale=prefer_upscale
+        )
 
         res = {
-            "success": len(summary.downloaded_clips) > 0 or summary.total_tiles_found == 0,
+            "success": len(summary.downloaded_clips) > 0
+            or summary.total_tiles_found == 0,
             "project_url": summary.project_url,
             "total_tiles_found": summary.total_tiles_found,
             "downloaded_count": len(summary.downloaded_clips),
@@ -241,10 +335,14 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         shot_type = arguments.get("shot_type", "shot_a")
         prompt = arguments.get("prompt", "")
         dry_run = arguments.get("dry_run", False)
-        output_dir = Path(arguments.get("output_dir", str(BROLL_DIR)))
+        output_dir = _resolve_write_dir(arguments.get("output_dir", str(BROLL_DIR)))
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        target_name = f"scene_{scene_id}.mp4" if shot_type == "shot_a" else f"scene_{scene_id}_b.mp4"
+        target_name = (
+            f"scene_{scene_id}.mp4"
+            if shot_type == "shot_a"
+            else f"scene_{scene_id}_b.mp4"
+        )
         target_file = output_dir / target_name
 
         bot = GoogleFlowBot(broll_dir=output_dir)
@@ -273,7 +371,9 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
         if dry_run:
             if not target_file.exists():
-                target_file.write_bytes(b"\x00\x00\x00\x18ftypisom" + b"DRYRUN_SIMULATED_DATA" * 3000)
+                target_file.write_bytes(
+                    b"\x00\x00\x00\x18ftypisom" + b"DRYRUN_SIMULATED_DATA" * 3000
+                )
             return {
                 "content": [
                     {
@@ -294,7 +394,11 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
         # Carregar prompt canônico se não fornecido
         if not prompt:
-            queue_name = "google_flow_omni_queue.json" if shot_type == "shot_a" else "google_flow_veo3_queue.json"
+            queue_name = (
+                "google_flow_omni_queue.json"
+                if shot_type == "shot_a"
+                else "google_flow_veo3_queue.json"
+            )
             queue_file = SCRIPTS_DIR / queue_name
             if queue_file.exists():
                 data = json.loads(queue_file.read_text(encoding="utf-8"))
@@ -304,7 +408,9 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
                         break
 
         # Executar geração
-        model = "gemini-omni-flash-1.2" if shot_type == "shot_a" else "veo-3.1-generate-4k"
+        model = (
+            "gemini-omni-flash-1.2" if shot_type == "shot_a" else "veo-3.1-generate-4k"
+        )
         duration = 14.5 if shot_type == "shot_a" else 8.0
 
         success = bot._execute_playwright_flow_prompt(
@@ -336,7 +442,9 @@ def execute_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             "scene_id": scene_id,
             "shot_type": shot_type,
             "file_path": str(target_file),
-            "file_size_bytes": target_file.stat().st_size if target_file.exists() else 0,
+            "file_size_bytes": target_file.stat().st_size
+            if target_file.exists()
+            else 0,
         }
         return {"content": [{"type": "text", "text": json.dumps(res, indent=2)}]}
 
@@ -352,7 +460,10 @@ def handle_jsonrpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
         return {
             "jsonrpc": "2.0",
             "id": None,
-            "error": {"code": -32600, "message": "Invalid Request: expected JSON object"},
+            "error": {
+                "code": -32600,
+                "message": "Invalid Request: expected JSON object",
+            },
         }
 
     req_id = req.get("id")
@@ -406,11 +517,15 @@ def handle_jsonrpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
-                "error": {"code": -32602, "message": "Invalid params: 'name' is required"},
+                "error": {
+                    "code": -32602,
+                    "message": "Invalid params: 'name' is required",
+                },
             }
 
         try:
-            tool_result = execute_tool(tool_name, arguments)
+            timeout = mcp_timeout_seconds(FLOW_TIMEOUT_ENV_VAR, 0.0)
+            tool_result = run_with_timeout(execute_tool, timeout, tool_name, arguments)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -423,7 +538,9 @@ def handle_jsonrpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
                 "id": req_id,
                 "result": {
                     "isError": True,
-                    "content": [{"type": "text", "text": f"Tool execution failed: {exc!s}"}],
+                    "content": [
+                        {"type": "text", "text": f"Tool execution failed: {exc!s}"}
+                    ],
                 },
             }
 
