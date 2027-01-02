@@ -1216,11 +1216,19 @@ def main() -> None:
     )
     parser.add_argument(
         "--use-motion-brief",
+        dest="use_motion_brief",
         action="store_true",
+        default=True,
         help=(
             "Compila o shotlist com o Motion Brief Compiler (ADR-027) e alimenta "
-            "Netflix/Argon a partir do plano derivado da narracao."
+            "Netflix/Argon a partir do plano derivado da narracao (default: ligado)."
         ),
+    )
+    parser.add_argument(
+        "--no-motion-brief",
+        dest="use_motion_brief",
+        action="store_false",
+        help="Desativa o Motion Brief Compiler e usa os builders legados.",
     )
     parser.add_argument(
         "--brief-profile",
