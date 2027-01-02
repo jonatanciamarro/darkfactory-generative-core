@@ -107,10 +107,10 @@ Modos de produção (ADR-027):
 | Item | Estado atual |
 |---|---|
 | Contratos de tool | **Existem (Fatia 1)**: `src/agent_surface/__init__.py` e `src/agent_surface/contracts.py` — `ToolSpec`, `ToolResult`, `ToolError`, `ToolCatalog`, enums `ToolDomain`, `SideEffect`, `ToolErrorCode`, helpers `tool_ok`, `tool_error`, `SCHEMA_VERSION = "1.0"`. |
-| MCP Google Flow | **Existe, porém não registrado**: `src/mcp/google_flow_server.py` (server `darkfactory-google-flow`, stdio JSON-RPC 2.0, MCP 2024-11-05) expõe 5 tools: `flow_audit_inventory`, `flow_get_pending_scenes`, `flow_generate_scene`, `flow_sync_clips`, `flow_sync_studio`. Ainda sem `allow_mutations`, sem confinamento de path e sem timeouts → hardening na Fatia 3. |
+| MCP Google Flow | **Existe, hardened e registrado (Fatia 3)**: `src/mcp/google_flow_server.py` (server `darkfactory-google-flow`, stdio JSON-RPC 2.0, MCP 2024-11-05) expõe 5 tools: `flow_audit_inventory`, `flow_get_pending_scenes`, `flow_generate_scene`, `flow_sync_clips`, `flow_sync_studio`. Tools mutáveis exigem `allow_mutations=true` (ou `dry_run=true` na geração); diretórios de escrita são confinados (`src/agent_surface/mcp_runtime.py`) e há timeout opcional via `DARKFACTORY_FLOW_MCP_TIMEOUT_SEC`. |
 | MCP `corporate-engineer` | **Registrado no OpenCode** (`.opencode/opencode.json`, via `.agents/plugins/corporate-engineer/launch_mcp.py`): 27 tools de engenharia/governança. |
 | CLI de domínio | **Existe (Fatia 2)**: `src/darkfactory_cli/` (entrypoint `python -m src.darkfactory_cli`) com `system doctor`, `pipeline steps`, `pipeline run` e `qa editorial`; `--format json` (envelope `ToolResult`), `--dry-run`, `--allow-mutations` e exit codes estáveis. `pipeline run` delega ao `run_pilot_pipeline.py`. |
-| MCP server `darkfactory` | **Planejado (Fatia 3)**: tools de domínio read-only por default, `allow_mutations=True` para mutação, envelope `ToolResult`, registro nos harnesses. |
+| MCP server `darkfactory` | **Existe (Fatia 3)**: `src/mcp/darkfactory_server.py` (server `darkfactory-agent-surface`) expõe as mesmas 4 tools do `CommandRegistry` com envelope `ToolResult`, gate de mutação e `allow_mutations` injetado no schema; runtime compartilhado em `src/agent_surface/mcp_runtime.py`. |
 | Wiring/reachability do domínio | **Planejado (Fatia 4)**: auditoria dedicada e registries sincronizados. |
 
 > O agente já pode operar via CLI agent-native (`src/darkfactory_cli/`); o `run_pilot_pipeline.py`,
@@ -137,10 +137,10 @@ Scripts de apoio em `.agents/orchestration/hooks/`: `run_hook.py`, `session_star
 
 | Harness | Configuração no repo | Observação |
 |---|---|---|
-| OpenCode | `.opencode/opencode.json`, `.opencode/commands/sysinit.md`, `.opencode/plugins/corp-pipeline/index.js` | MCP `corporate-engineer` registrado; caminho do Python aponta para `venv` (Windows). |
-| Claude Code | `.claude/settings.json`, `.claude/commands/sysinit.md` | Hooks completos (usa `.venv` + fallbacks); hook `Stop` referencia tool MCP `corporate-engineer`, mas **não há `.mcp.json` na raiz** (lacuna → Fatia 3). |
-| Codex | `.codex/hooks.json` | Apenas hooks; sem config MCP (lacuna → Fatia 3). |
-| Antigravity / outros clientes MCP | `.agents/mcp_config.json` | Contém apenas `context7`; `google_flow_server` ainda não está registrado em nenhum harness (lacuna → Fatia 3). |
+| OpenCode | `.opencode/opencode.json`, `.opencode/commands/sysinit.md`, `.opencode/plugins/corp-pipeline/index.js` | MCPs `corporate-engineer`, `darkfactory` e `darkfactory-google-flow` registrados; caminho do Python aponta para `venv` (Windows). |
+| Claude Code / clientes compatíveis com `.mcp.json` | `.mcp.json` (raiz), `.claude/settings.json`, `.claude/commands/sysinit.md` | `.mcp.json` registra `darkfactory` e `darkfactory-google-flow`; hooks completos em `.claude/settings.json` (usa `.venv` + fallbacks). |
+| Codex | `.codex/hooks.json`, `.codex/config.toml` | Hooks + `[mcp_servers.darkfactory]` / `[mcp_servers.darkfactory-google-flow]` no `config.toml` (confiança do projeto necessária). |
+| Antigravity / outros clientes MCP | `.agents/mcp_config.json` | `context7` + `darkfactory` + `darkfactory-google-flow`. |
 | Compartilhado | `.agents/hooks.json`, `.agents/plugins/corporate-engineer/launch_mcp.py`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | Hooks/instruções comuns. |
 
 ### 2.7 Skills, agentes e workflows
@@ -412,6 +412,34 @@ Exit codes: `0` ok · `2` `invalid_input` · `3` `not_allowed` · `4` `not_found
 · `6` `timeout` · `7` `upstream_error` · `1` `internal_error`. Parâmetros de caminho são
 confinados ao workspace por `src/agent_surface/paths.py` (traversal → `not_allowed`).
 
+### 6.2 MCP servers (Fatia 3, entregue)
+
+Dois servers stdio JSON-RPC 2.0 (MCP 2024-11-05), ambos registrados em `.mcp.json`,
+`.opencode/opencode.json`, `.codex/config.toml` e `.agents/mcp_config.json`:
+
+| Server | Módulo | Tools |
+|---|---|---|
+| `darkfactory-agent-surface` | `src/mcp/darkfactory_server.py` | `system_doctor`, `pipeline_steps`, `pipeline_run`, `qa_editorial` (mesmo registry da CLI) |
+| `darkfactory-google-flow` | `src/mcp/google_flow_server.py` | `flow_audit_inventory`, `flow_get_pending_scenes`, `flow_generate_scene`, `flow_sync_clips`, `flow_sync_studio` |
+
+Regras de chamada:
+- Tools mutáveis (`pipeline_run`, `flow_generate_scene` real, `flow_sync_clips`,
+  `flow_sync_studio`) exigem `arguments.allow_mutations = true`; `pipeline_run` e
+  `flow_generate_scene` também aceitam o modo seguro `dry_run = true`.
+- O resultado das tools do server `darkfactory` é sempre o envelope `ToolResult` em
+  `content[0].text`; `isError=true` quando `ok=false`.
+- Timeout opcional de execução via `DARKFACTORY_MCP_TIMEOUT_SEC` /
+  `DARKFACTORY_FLOW_MCP_TIMEOUT_SEC` (`0` = desabilitado; padrão).
+- Diretórios de escrita do Flow são confinados ao workspace, ao temp do usuário e a raízes
+  extras em `DARKFACTORY_FLOW_ALLOWED_ROOTS` (separador do SO).
+
+Smoke manual:
+
+```powershell
+# Handshake + tools/list
+'{"jsonrpc":"2.0","id":1,"method":"initialize"}' | venv\Scripts\python.exe -m src.mcp.darkfactory_server
+```
+
 ---
 
 ## 7) Segurança operacional
@@ -447,12 +475,12 @@ justificativa):
 6. **Disparo vivo** — hook em `.agents/hooks.json`, tool MCP registrada no harness, ou workflow
    em `.agents/workflows/`.
 
-**Estado atual (Fatia 2):** `src/agent_surface` cobre os elos 1–2 (contratos + export) e a
-CLI `src/darkfactory_cli/` cobre o elo 3 (subcomandos + executor com gate de mutação), com
-testes de contrato, drift e subprocesso. O elo 4 (registro em registry/MCP) e o elo 6 (disparo
-via MCP/harness) são concluídos na Fatia 3; o elo 5 (auditoria de reachability do domínio) e a
-paridade de registries/hooks na Fatia 4. O MCP `google_flow_server.py` existe (elos 1–2
-parciais), mas está fora dos elos 3–6 até o hardening/registro da Fatia 3.
+**Estado atual (Fatia 3):** elos 1–4 e 6 concluídos para a superfície agent-native:
+contratos (`src/agent_surface/`), CLI (`src/darkfactory_cli/`), MCP `darkfactory`
+(`src/mcp/darkfactory_server.py`) e registro nos harnesses; o MCP legado
+`google_flow_server.py` foi endurecido (gate de mutação, confinamento, timeout) e registrado.
+Falta o elo 5: auditoria automática de reachability/wiring do domínio e sincronização final de
+registries/hooks/commands (Fatia 4).
 
 Auditorias de suporte: `venv\Scripts\corporate-engineer.exe audit`, `scripts\audit_codebase_freshness.py`
 e `scripts\qa_frame_audit.py`.

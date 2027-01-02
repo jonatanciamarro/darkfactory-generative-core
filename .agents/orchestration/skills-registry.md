@@ -49,3 +49,16 @@
 ## 3. Diretriz de Progressive Disclosure
 
 O Corp-Pipeline Orchestrator consulta o catálogo de skills conforme o domínio da tarefa, garantindo economia de tokens de contexto e precisão técnica cirúrgica.
+
+### Integração IMP-0036 / ADR-028 (F1–F3)
+
+A partir da F1, a superfície agent-native introduz contratos imutáveis (`ToolSpec`/`ToolResult`/`ToolError`) e a CLI `src/darkfactory_cli/` com registry executável. A F3 estende isso a dois MCP servers stdio (`darkfactory-agent-surface` e `darkfactory-google-flow`), ambos registrados nos 4 harnesses (OpenCode, Claude Code, Codex, .agents/mcp_config.json). A cadeia de 6 elos agora se completa:
+
+1. **Contrato Pydantic v2** — `src/agent_surface/contracts.py` (ToolSpec, ToolResult, ToolError, ToolCatalog, side_effects imutáveis, schema v1.0).
+2. **Export em `__all__`** — `src/agent_surface/__init__.py`.
+3. **Subcomando/registro na CLI ou tool MCP** — CLI `src/darkfactory_cli/` (system_doctor, pipeline_steps, pipeline_run, qa_editorial) + MCP servers.
+4. **Registro no catálogo/registry** — `.agents/orchestration/tool-registry.md` atualizado com entries agent-native; `CommandRegistry` compartilhado entre CLI e MCP.
+5. **Cobertura no wiring/reachability audit** — auditoria do domínio (checklist F4).
+6. **Disparo vivo** — hooks `.agents/hooks.json` já referenciam tools via registry; os servidores MCP são acessíveis por todos os harnesses.
+
+As Fatias 2–4 seguem `corp-pipeline` (TDD RED→GREEN, pre-flight, Gate 2 humano, branch própria, nunca commit direto na `main`).

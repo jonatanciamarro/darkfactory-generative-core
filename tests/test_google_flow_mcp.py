@@ -122,7 +122,10 @@ class TestMCPToolsExecution:
         result = resp["result"]
         assert "content" in result
         text_content = result["content"][0]["text"]
-        assert "AUDITORIA DE COBERTURA" in text_content or "coverage_percentage" in text_content
+        assert (
+            "AUDITORIA DE COBERTURA" in text_content
+            or "coverage_percentage" in text_content
+        )
 
     def test_call_flow_get_pending_scenes(self, tmp_path):
         req = {
@@ -162,6 +165,7 @@ class TestMCPToolsExecution:
                 "arguments": {
                     "source_dir": str(src_dir),
                     "target_dir": str(target_dir),
+                    "allow_mutations": True,
                 },
             },
         }
@@ -211,14 +215,21 @@ class TestMCPToolsExecution:
             success_rate=100.0,
         )
 
-        with patch("src.google_flow_bot.GoogleFlowBot.execute_playwright_sync", return_value=fake_summary):
+        with patch(
+            "src.google_flow_bot.GoogleFlowBot.execute_playwright_sync",
+            return_value=fake_summary,
+        ):
             req = {
                 "jsonrpc": "2.0",
                 "id": 8,
                 "method": "tools/call",
                 "params": {
                     "name": "flow_sync_studio",
-                    "arguments": {"max_clips": 5, "prefer_upscale": True},
+                    "arguments": {
+                        "max_clips": 5,
+                        "prefer_upscale": True,
+                        "allow_mutations": True,
+                    },
                 },
             }
             resp = handle_jsonrpc_request(req)
@@ -259,11 +270,16 @@ class TestMCPErrorHandling:
     def test_stdio_loop_io_stream(self):
         """Verifica o loop de leitura e escrita stdio da classe GoogleFlowMCPServer."""
         import io
+
         server = GoogleFlowMCPServer()
 
         input_data = (
-            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
-            + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}) + "\n"
+            json.dumps(
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+            )
+            + "\n"
+            + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"})
+            + "\n"
         )
         fake_stdin = io.StringIO(input_data)
         fake_stdout = io.StringIO()
@@ -271,7 +287,9 @@ class TestMCPErrorHandling:
         with patch("sys.stdin", fake_stdin), patch("sys.stdout", fake_stdout):
             server.run_stdio_loop()
 
-        output_lines = [line.strip() for line in fake_stdout.getvalue().splitlines() if line.strip()]
+        output_lines = [
+            line.strip() for line in fake_stdout.getvalue().splitlines() if line.strip()
+        ]
         assert len(output_lines) == 2
 
         resp_1 = json.loads(output_lines[0])
@@ -280,4 +298,3 @@ class TestMCPErrorHandling:
         assert resp_1["result"]["serverInfo"]["name"] == "darkfactory-google-flow"
         assert resp_2["id"] == 2
         assert resp_2["result"] == {}
-

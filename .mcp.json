@@ -1,0 +1,13 @@
+{
+  "$schema": "https://modelcontextprotocol.io/schemas/mcp.json",
+  "mcpServers": {
+    "darkfactory": {
+      "command": "venv\\Scripts\\python.exe",
+      "args": ["-m", "src.mcp.darkfactory_server"]
+    },
+    "darkfactory-google-flow": {
+      "command": "venv\\Scripts\\python.exe",
+      "args": ["-m", "src.mcp.google_flow_server"]
+    }
+  }
+}
