@@ -109,12 +109,12 @@ Modos de produção (ADR-027):
 | Contratos de tool | **Existem (Fatia 1)**: `src/agent_surface/__init__.py` e `src/agent_surface/contracts.py` — `ToolSpec`, `ToolResult`, `ToolError`, `ToolCatalog`, enums `ToolDomain`, `SideEffect`, `ToolErrorCode`, helpers `tool_ok`, `tool_error`, `SCHEMA_VERSION = "1.0"`. |
 | MCP Google Flow | **Existe, porém não registrado**: `src/mcp/google_flow_server.py` (server `darkfactory-google-flow`, stdio JSON-RPC 2.0, MCP 2024-11-05) expõe 5 tools: `flow_audit_inventory`, `flow_get_pending_scenes`, `flow_generate_scene`, `flow_sync_clips`, `flow_sync_studio`. Ainda sem `allow_mutations`, sem confinamento de path e sem timeouts → hardening na Fatia 3. |
 | MCP `corporate-engineer` | **Registrado no OpenCode** (`.opencode/opencode.json`, via `.agents/plugins/corporate-engineer/launch_mcp.py`): 27 tools de engenharia/governança. |
-| CLI de domínio | **Planejada (Fatia 2)**: subcomandos por domínio com `--format json`, `--dry-run`, exit codes estáveis; `run_pilot_pipeline.py` vira fachada compatível. |
-| MCP server `darkfactory` | **Planejado (Fatia 3)**: tools de domínio read-only por default, `allow_mutations=True` para mutação, envelope `ToolResult`, registro nos 4 harnesses. |
+| CLI de domínio | **Existe (Fatia 2)**: `src/darkfactory_cli/` (entrypoint `python -m src.darkfactory_cli`) com `system doctor`, `pipeline steps`, `pipeline run` e `qa editorial`; `--format json` (envelope `ToolResult`), `--dry-run`, `--allow-mutations` e exit codes estáveis. `pipeline run` delega ao `run_pilot_pipeline.py`. |
+| MCP server `darkfactory` | **Planejado (Fatia 3)**: tools de domínio read-only por default, `allow_mutations=True` para mutação, envelope `ToolResult`, registro nos harnesses. |
 | Wiring/reachability do domínio | **Planejado (Fatia 4)**: auditoria dedicada e registries sincronizados. |
 
-> Enquanto as Fatias 2–4 não forem entregues, o agente opera a fábrica via
-> `run_pilot_pipeline.py`, Dashboard (HTTP) e scripts de `scripts/`.
+> O agente já pode operar via CLI agent-native (`src/darkfactory_cli/`); o `run_pilot_pipeline.py`,
+> o Dashboard (HTTP) e os scripts de `scripts/` continuam como superfícies legadas válidas.
 
 ### 2.5 Hooks de ciclo de vida — `.agents/hooks.json`
 
@@ -387,6 +387,31 @@ Regras de consumo pelas Fatias 2/3:
   retryable; falhas transitórias usam `timeout`/`upstream_error`/`internal_error`.
 - Saída JSON sempre pelo envelope (`to_envelope()`), com ordem de chaves estável.
 
+### 6.1 CLI de domínio (Fatia 2, entregue)
+
+Código: `src/darkfactory_cli/app.py` (parser), `src/darkfactory_cli/catalog.py` (specs +
+modelos de entrada), `src/darkfactory_cli/registry.py` (executor/gate) e
+`src/darkfactory_cli/handlers.py` (operações reais). O catálogo é a mesma fonte que o MCP
+(Fatia 3) vai expor.
+
+```powershell
+# Descoberta (read-only)
+venv\Scripts\python.exe -m src.darkfactory_cli pipeline steps --format json
+venv\Scripts\python.exe -m src.darkfactory_cli system doctor --format json
+
+# QA editorial no shotlist padrão ou explícito (read-only)
+venv\Scripts\python.exe -m src.darkfactory_cli qa editorial --format json
+venv\Scripts\python.exe -m src.darkfactory_cli qa editorial --shotlist data/scripts/ep001_chernobyl_ptbr_shotlist.json
+
+# Pipeline: bloqueado sem --dry-run ou --allow-mutations (exit 3 / not_allowed)
+venv\Scripts\python.exe -m src.darkfactory_cli pipeline run --step research --dry-run --format json
+venv\Scripts\python.exe -m src.darkfactory_cli pipeline run --step motion --allow-mutations --format json
+```
+
+Exit codes: `0` ok · `2` `invalid_input` · `3` `not_allowed` · `4` `not_found` · `5` `conflict`
+· `6` `timeout` · `7` `upstream_error` · `1` `internal_error`. Parâmetros de caminho são
+confinados ao workspace por `src/agent_surface/paths.py` (traversal → `not_allowed`).
+
 ---
 
 ## 7) Segurança operacional
@@ -422,9 +447,12 @@ justificativa):
 6. **Disparo vivo** — hook em `.agents/hooks.json`, tool MCP registrada no harness, ou workflow
    em `.agents/workflows/`.
 
-**Estado atual (Fatia 1):** `src/agent_surface` cobre os elos 1–2 (contratos + export) e é
-consumido por testes de contrato; elos 3–6 são entregues nas Fatias 2–4. O MCP
-`google_flow_server.py` existe (elos 1–2 parciais), mas está fora dos elos 3–6 até a Fatia 3.
+**Estado atual (Fatia 2):** `src/agent_surface` cobre os elos 1–2 (contratos + export) e a
+CLI `src/darkfactory_cli/` cobre o elo 3 (subcomandos + executor com gate de mutação), com
+testes de contrato, drift e subprocesso. O elo 4 (registro em registry/MCP) e o elo 6 (disparo
+via MCP/harness) são concluídos na Fatia 3; o elo 5 (auditoria de reachability do domínio) e a
+paridade de registries/hooks na Fatia 4. O MCP `google_flow_server.py` existe (elos 1–2
+parciais), mas está fora dos elos 3–6 até o hardening/registro da Fatia 3.
 
 Auditorias de suporte: `venv\Scripts\corporate-engineer.exe audit`, `scripts\audit_codebase_freshness.py`
 e `scripts\qa_frame_audit.py`.
