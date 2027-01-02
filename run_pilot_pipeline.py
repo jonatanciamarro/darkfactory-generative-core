@@ -60,6 +60,7 @@ PYTHON_EXE = _resolve_python_executable(PROJECT_ROOT)
 DRY_RUN_SUPPORTED = {
     "auth_gate.py",
     "google_flow_bot.py",
+    "generate_code_videos.py",
     "generate_motion_assets.py",
     "generate_pilot_audio.py",
     "render_pilot_video.py",
@@ -194,6 +195,7 @@ def main() -> None:
             "master",
             "sound",
             "motion",
+            "code-video",
             "video",
             "editorial-qa",
             "shorts",
@@ -344,7 +346,12 @@ def main() -> None:
         elif args.phase == "script":
             steps = ["auth_gate.py", "research_engine.py", "nolan_director.py"]
         elif args.phase == "visual":
-            steps = ["auth_gate.py", "google_flow_bot.py", "generate_motion_assets.py"]
+            steps = [
+                "auth_gate.py",
+                "google_flow_bot.py",
+                "generate_code_videos.py",
+                "generate_motion_assets.py",
+            ]
         elif args.phase == "audio":
             steps = [
                 "auth_gate.py",
@@ -356,6 +363,7 @@ def main() -> None:
             steps = [
                 "auth_gate.py",
                 "google_flow_bot.py",
+                "generate_code_videos.py",
                 "generate_motion_assets.py",
                 "render_pilot_video.py",
             ]
@@ -374,6 +382,7 @@ def main() -> None:
                 "research_engine.py",
                 "nolan_director.py",
                 "google_flow_bot.py",
+                "generate_code_videos.py",
                 "generate_motion_assets.py",
                 "generate_pilot_audio.py",
                 "cosyvoice_master.py",
@@ -396,6 +405,8 @@ def main() -> None:
             steps = ["google_flow_bot.py"]
         elif step_val == "motion":
             steps = ["generate_motion_assets.py"]
+        elif step_val in ("code-video", "code_video", "codevideo"):
+            steps = ["generate_code_videos.py"]
         elif step_val == "tts" or step_val == "tts-local":
             steps = ["generate_pilot_audio.py"]
         elif step_val == "master":
@@ -426,6 +437,7 @@ def main() -> None:
                 "research_engine.py",
                 "nolan_director.py",
                 "google_flow_bot.py",
+                "generate_code_videos.py",
                 "generate_motion_assets.py",
                 "generate_pilot_audio.py",
                 "cosyvoice_master.py",
@@ -459,8 +471,13 @@ def main() -> None:
         if args.shotlist and s in (
             "render_pilot_video.py",
             "generate_motion_assets.py",
+            "generate_code_videos.py",
         ):
             extra.extend(["--script", args.shotlist])
+        if s == "generate_code_videos.py":
+            extra.extend(["--profile", args.render_profile])
+            if args.shotlist and not args.teaser:
+                extra.append("--all")
         if s == "nolan_director.py":
             # Auto-wire pre-researched Step 1 dossier if present
             dossier_candidates = [
@@ -525,6 +542,7 @@ def main() -> None:
                 )
             elif s in (
                 "google_flow_bot.py",
+                "generate_code_videos.py",
                 "generate_motion_assets.py",
                 "generate_pilot_audio.py",
                 "render_pilot_video.py",
