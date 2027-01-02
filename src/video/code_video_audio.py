@@ -193,23 +193,23 @@ def build_scene_mix_command(
         )
 
     if narration is not None:
-        normalized("voice", "v", narration_delay_ms)
-    normalized("ost", "o")
-    normalized("foley", "f")
+        normalized("voice", "vox", narration_delay_ms)
+    normalized("ost", "ostm")
+    normalized("foley", "fol")
     if sub is not None:
-        normalized("sub", "s")
+        normalized("sub", "subm")
 
     if narration is not None:
         chains.append(
-            "[o][v]sidechaincompress=threshold=0.08:ratio=5:attack=150:release=450[od]"
+            "[ostm][vox]sidechaincompress=threshold=0.08:ratio=5:attack=150:release=450[od]"
         )
-        bed_inputs = "[od][f]" + ("[s]" if sub is not None else "")
+        bed_inputs = "[od][fol]" + ("[subm]" if sub is not None else "")
         bed_count = 2 + (1 if sub is not None else 0)
         bed_weights = "1 0.7" + (" 0.85" if sub is not None else "")
         chains.append(
             f"{bed_inputs}amix=inputs={bed_count}:weights={bed_weights}:normalize=0[bed]"
         )
-        chains.append("[v][bed]amix=inputs=2:weights=1 0.9:normalize=0[mix]")
+        chains.append("[vox][bed]amix=inputs=2:weights=1 0.9:normalize=0[mix]")
     else:
         bed_inputs = "[o][f]" + ("[s]" if sub is not None else "")
         bed_count = 2 + (1 if sub is not None else 0)
