@@ -2,9 +2,15 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Branch Ativa | main |
+| Branch Ativa | feat/IMP-0036-agent-native-surface |
 
 > Sincronizado em **2026-12-26** com **DTOs de Domínio do Voice Router (IMP-0013 / ADR-022, PR #27)** e com **Episódio Completo Renderizado de Ponta a Ponta** (40 Cenas / 834.77s / 13.91 Minutos), conformidade EBU R128 (-14 LUFS / -1.0 dBTP), **Corporate 5-Phase Pipeline (`/corp-pipeline`) integrado com Shift-Left TDD**, **Orchestrator v2.0 Autônomo Multivetorial (`/orch-v2`)**, **Grill-Me v2.0 Socrático (`/grill-v2`)**, **Plan v2.0 com Blast-Radius & DAG (`/plan-v2`)**, **Orquestração Visual Quádrupla Concluída**, **3 Shorts Funnel 9:16 Produzidos**, **Pacote Completo de Distribuição Algorítmica em 7 Idiomas**, **Auditoria Green Dollar 100/100 Aprovada** e **Suíte Pytest 100% Verde**.
+
+## 🤖 Superfície Agent-Native (IMP-0036 / ADR-028) — Fatia 1 em Gate 2
+- **Status**: Fatia 1 (Contratos & Guia) implementada na branch `feat/IMP-0036-agent-native-surface`; 53 testes novos GREEN; suíte global **884 passed / 2 skipped**; aguardando Gate 2 humano para commit/push/PR.
+- **Entregues**: `docs/AI_AGENT_GUIDE.md` (guia do domínio com teste de verdade documental), `docs/adr/ADR-028-agent-native-surface.md`, `docs/plans/imp-0036-agent-native-surface-plan.md`, `src/agent_surface/contracts.py` (`ToolSpec`, `ToolResult`, `ToolError`, `ToolCatalog`, `SideEffect`, `ToolDomain`, `ToolErrorCode`, helpers `tool_ok`/`tool_error`, `SCHEMA_VERSION=1.0`) e testes dedicados.
+- **Próximas fatias**: F2 CLI de domínio (`--format json`, `--dry-run`, exit codes, fachada no `run_pilot_pipeline.py`); F3 MCP `darkfactory` + hardening do `src/mcp/google_flow_server.py` (`allow_mutations`, confinamento canônico de path, timeouts) + registro nos harnesses; F4 wiring/reachability audit + paridade multi-harness.
+- **Ressalva de baseline**: 2 achados ruff BLE001 pré-existentes em `src/generate_motion_assets.py` e 1 erro mypy pré-existente em `src/video/color_psychology.py` (presentes na `main`, arquivos não tocados nesta fatia).
 
 ## 🧭 Orquestrador Autônomo Multivetorial: Orchestrator v2.0 (`/orch-v2`)
 - **Status**: Ativo & Operacional (Staff / Principal Level).
