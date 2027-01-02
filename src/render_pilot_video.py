@@ -16,6 +16,7 @@ Renders and stitches the complete pilot documentary video:
 
 import json
 import logging
+import re
 import shutil
 import subprocess
 import sys
@@ -234,8 +235,32 @@ def create_procedural_broll_image(
     logger.info(f"Generated procedural cinematic plate: {image_path.name}")
 
 
+def _scene_id_number(scene_id: Any) -> int | None:
+    """Normaliza IDs legados (``3``, ``'scene_03'``, ``'scene_scene_01'``) para int."""
+    if isinstance(scene_id, bool):
+        return None
+    if isinstance(scene_id, int):
+        return scene_id
+    match = re.search(r"\d+", str(scene_id))
+    return int(match.group()) if match else None
+
+
+def _dedupe_paths(paths: list[Path]) -> list[Path]:
+    seen: set[Path] = set()
+    result: list[Path] = []
+    for path in paths:
+        if path not in seen:
+            seen.add(path)
+            result.append(path)
+    return result
+
+
 def get_shot_candidates(scene_id: int) -> tuple[list[Path], list[Path]]:
-    """Return prioritized lists of candidate video files for Shot A (drama) and Shot B (macro)."""
+    """Return prioritized lists of candidate video files for Shot A (drama) and Shot B (macro).
+
+    Os candidatos normalizados por número vêm primeiro para corrigir o mismatch
+    ``scene_1`` (motion) vs ``scene_01``/``scene_scene_01`` (render).
+    """
     shot_a_candidates = [
         BROLL_DIR / f"cena {scene_id}.mp4",
         BROLL_DIR / f"cena_{scene_id}.mp4",
@@ -256,7 +281,33 @@ def get_shot_candidates(scene_id: int) -> tuple[list[Path], list[Path]]:
         BROLL_DIR / f"scene_{scene_id}_b.mov",
         BROLL_DIR / f"scene_{scene_id}b.mov",
     ]
-    return shot_a_candidates, shot_b_candidates
+
+    number = _scene_id_number(scene_id)
+    normalized_a: list[Path] = []
+    normalized_b: list[Path] = []
+    if number is not None:
+        for token in (str(number), f"{number:02d}"):
+            normalized_a.extend(
+                [
+                    BROLL_DIR / f"scene_{token}.mp4",
+                    BROLL_DIR / f"cena_{token}.mp4",
+                    BROLL_DIR / f"scene {token}.mp4",
+                    BROLL_DIR / f"cena {token}.mp4",
+                    BROLL_DIR / f"scene_{token}.mov",
+                ]
+            )
+            normalized_b.extend(
+                [
+                    BROLL_DIR / f"scene_{token}_b.mp4",
+                    BROLL_DIR / f"scene_{token}b.mp4",
+                    BROLL_DIR / f"scene_{token}_b.mov",
+                ]
+            )
+
+    return (
+        _dedupe_paths(normalized_a + shot_a_candidates),
+        _dedupe_paths(normalized_b + shot_b_candidates),
+    )
 
 
 def render_scene_video(
@@ -269,14 +320,22 @@ def render_scene_video(
     transition_sec: float = 0.15,
     scene_info: dict[str, Any] | None = None,
     allow_procedural_fallback: bool = False,
+    code_video_clip: Path | str | None = None,
 ) -> bool:
     """Renders a scene clip with adaptive speed-matching, overlays, and micro-transitions.
 
     Supports dual-shot composition (Shot A Drama + Shot B Macro) if both takes exist:
     - Splits the scene frame-accurately between Shot A and Shot B.
     If only one clip exists (Shot A or Shot B), dynamically stretches/compresses playback via setpts.
+
+    When ``code_video_clip`` exists (IMP-0037), that self-contained LLM-code scene
+    is used as the sole source, bypassing legacy A/B b-roll pairing.
     """
     shot_a_cands, shot_b_cands = get_shot_candidates(scene_id)
+    if code_video_clip is not None and Path(code_video_clip).is_file():
+        code_clip_path = Path(code_video_clip)
+        shot_a_cands = [code_clip_path]
+        shot_b_cands = []
     shot_a_src = next((c for c in shot_a_cands if c.is_file()), None)
     shot_b_src = next((c for c in shot_b_cands if c.is_file()), None)
 
@@ -973,6 +1032,14 @@ def main() -> None:
         logger.info(
             f"Rendering Scene {s_id} video track ({dur:.2f}s) [first={is_first}, last={is_last}]..."
         )
+        code_video_clip = None
+        try:
+            from src.video.code_video_generator import find_code_video_clip
+
+            code_video_clip = find_code_video_clip(script_path, s_id)
+        except Exception as exc:  # noqa: BLE001 - integração aditiva, nunca bloqueia render
+            logger.debug("Code-video clip lookup skipped for %s: %s", s_id, exc)
+
         success = render_scene_video(
             ffmpeg_bin=ffmpeg_bin,
             scene_id=s_id,
@@ -983,6 +1050,7 @@ def main() -> None:
             transition_sec=0.15,
             scene_info=s,
             allow_procedural_fallback=allow_procedural,
+            code_video_clip=code_video_clip,
         )
         if success:
             rendered_scenes.append(scene_mp4)

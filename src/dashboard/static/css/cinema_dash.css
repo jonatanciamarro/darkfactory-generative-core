@@ -892,3 +892,57 @@ body {
   font-size: 11px;
   color: #30D158;
 }
+
+/* ── Code Video Generator tab (IMP-0037) ─────────────────────── */
+#tab-codevideo .cv-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.4fr 0.8fr 0.8fr 0.9fr 1.2fr;
+  gap: 12px;
+  align-items: end;
+}
+#tab-codevideo .cv-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#tab-codevideo .cv-field label {
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: #a3adc2; font-weight: 600;
+}
+#tab-codevideo .cv-field select,
+#tab-codevideo .cv-field input[type="text"],
+#tab-codevideo .cv-field textarea {
+  width: 100%; background: rgba(9, 11, 16, 0.85); color: #f2efef;
+  border: 1px solid #2a3246; border-radius: 10px; padding: 10px 12px;
+  font-size: 13px; font-family: inherit; box-sizing: border-box;
+}
+#tab-codevideo .cv-field textarea { resize: vertical; line-height: 1.45; }
+#tab-codevideo .cv-field select:focus,
+#tab-codevideo .cv-field input:focus,
+#tab-codevideo .cv-field textarea:focus {
+  outline: none; border-color: #dc2626; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}
+#tab-codevideo .cv-field-check label {
+  display: flex; align-items: center; gap: 8px; text-transform: none;
+  letter-spacing: 0; font-size: 13px; color: #f2efef; cursor: pointer;
+}
+#tab-codevideo .cv-actions { display: flex; align-items: center; gap: 16px; margin-top: 18px; flex-wrap: wrap; }
+#tab-codevideo .cv-btn-primary {
+  background: linear-gradient(135deg, #dc2626, #991b1b); color: #fff; border: 0;
+  border-radius: 12px; padding: 13px 22px; font-size: 14px; font-weight: 700;
+  cursor: pointer; box-shadow: 0 10px 26px rgba(220, 38, 38, 0.28); transition: transform .12s ease, box-shadow .12s ease;
+}
+#tab-codevideo .cv-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 32px rgba(220, 38, 38, 0.38); }
+#tab-codevideo .cv-btn-primary:disabled { opacity: .55; cursor: wait; }
+#tab-codevideo .cv-btn-secondary {
+  display: inline-block; text-decoration: none; color: #f2efef;
+  border: 1px solid #2a3246; border-radius: 10px; padding: 9px 16px; font-size: 13px; font-weight: 600;
+}
+#tab-codevideo .cv-btn-secondary:hover { border-color: #dc2626; }
+#tab-codevideo .cv-status { font-size: 13px; color: #a3adc2; }
+#tab-codevideo .cv-status[data-kind="success"] { color: #34d399; }
+#tab-codevideo .cv-status[data-kind="error"] { color: #f87171; }
+#tab-codevideo .cv-meta {
+  margin-top: 14px; background: rgba(9, 11, 16, 0.7); border: 1px solid #2a3246;
+  border-radius: 10px; padding: 12px 14px; font-family: Consolas, "Courier New", monospace;
+  font-size: 12px; color: #c7d0e0; white-space: pre-wrap; word-break: break-word;
+}
+@media (max-width: 1100px) {
+  #tab-codevideo .cv-grid { grid-template-columns: 1fr 1fr; }
+}

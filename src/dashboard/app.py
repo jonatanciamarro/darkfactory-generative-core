@@ -27,6 +27,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 
 from src.topic_generator import TopicGeneratorEngine
+from src.video.code_video_routes import router as code_video_router
 from src.video.dashboard_routes import router as video_routes_router
 
 from . import readers, runner, schemas
@@ -110,6 +111,7 @@ async def dashboard_access_token_middleware(request: Request, call_next):
 
 
 app.include_router(video_routes_router)
+app.include_router(code_video_router)
 
 # Mount static files
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

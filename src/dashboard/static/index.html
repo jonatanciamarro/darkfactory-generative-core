@@ -218,6 +218,14 @@
       <span>Fila Visual (Veo / Omni)</span>
     </button>
 
+    <button class="tab-btn" data-tab="codevideo">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8">
+        <polyline points="5,4 9,8 5,12" />
+        <line x1="10" y1="12" x2="13" y2="12" />
+      </svg>
+      <span>Code Video (LLM por Código)</span>
+    </button>
+
     <button class="tab-btn" data-tab="soundlab">
       <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8">
         <line x1="4" y1="2" x2="4" y2="14" />
@@ -656,6 +664,76 @@
   </section>
 
   <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- TAB 3.5: CODE VIDEO GENERATOR (LLM ESCREVE A CENA)          -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <section class="tab-content" id="tab-codevideo">
+    <div class="glass-panel" style="margin-bottom:20px;">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Code Video Generator — Cena por Código (Motion Brief → LLM → MP4)</h2>
+          <span class="section-sub">O roteiro Nolan vira Motion Brief estruturado; a LLM escreve HTML/GSAP renderizado em Chromium + FFmpeg, com narração Kokoro PT-BR, trilha e SFX a -14 LUFS.</span>
+        </div>
+      </div>
+
+      <div class="cv-grid">
+        <div class="cv-field">
+          <label for="cv-script">Roteiro Nolan / Shotlist</label>
+          <select id="cv-script"><option value="">Carregando roteiros…</option></select>
+        </div>
+        <div class="cv-field">
+          <label for="cv-scene">Cena</label>
+          <select id="cv-scene" disabled><option value="">Selecione um roteiro</option></select>
+        </div>
+        <div class="cv-field cv-field-small">
+          <label for="cv-profile">Perfil</label>
+          <select id="cv-profile">
+            <option value="draft" selected>Draft 720p24</option>
+            <option value="master">Master 1080p30</option>
+          </select>
+        </div>
+        <div class="cv-field cv-field-small">
+          <label for="cv-aspect">Aspect</label>
+          <select id="cv-aspect">
+            <option value="16:9" selected>16:9</option>
+            <option value="9:16">9:16</option>
+            <option value="1:1">1:1</option>
+          </select>
+        </div>
+        <div class="cv-field cv-field-small">
+          <label for="cv-voice">Voz Kokoro</label>
+          <input id="cv-voice" type="text" value="pf_dora" />
+        </div>
+        <div class="cv-field cv-field-check">
+          <label><input id="cv-audio" type="checkbox" checked /> Narração + trilha + SFX</label>
+        </div>
+      </div>
+
+      <div class="cv-field" style="margin-top:14px;">
+        <label for="cv-prompt">Ou prompt visual avulso (ignora roteiro/cena)</label>
+        <textarea id="cv-prompt" rows="2" placeholder="Ex.: Mapa isométrico da usina de Chernobyl com o reator 4 em corte, linhas vermelhas de evidência e contador de potência caindo para 30 MWt…"></textarea>
+      </div>
+      <div class="cv-field" style="margin-top:10px;">
+        <label for="cv-narration">Narração do prompt avulso (opcional)</label>
+        <textarea id="cv-narration" rows="2" placeholder="Texto falado em português para esta cena…"></textarea>
+      </div>
+
+      <div class="cv-actions">
+        <button id="cv-generate" class="cv-btn-primary">🎬 Gerar Cena por Código</button>
+        <span id="cv-status" class="cv-status" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="glass-panel" id="cv-result-panel" style="display:none;">
+      <div class="section-header">
+        <h3 class="section-title" id="cv-result-title">Resultado</h3>
+        <a id="cv-download" class="cv-btn-secondary" download>⬇ Baixar MP4</a>
+      </div>
+      <video id="cv-player" controls playsinline style="width:100%; max-height:70vh; background:#000; border-radius:12px;"></video>
+      <pre id="cv-meta" class="cv-meta" aria-label="Metadados da cena"></pre>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
   <!-- TAB 4: SOUND LAB (MIXER WEB AUDIO API 4-STEMS)             -->
   <!-- ══════════════════════════════════════════════════════════ -->
   <section class="tab-content" id="tab-soundlab">
@@ -927,6 +1005,7 @@
   <!-- ── Scripts ──────────────────────────────────────────────── -->
   <script src="/static/js/audio_mixer.js?v=1.0.0"></script>
   <script src="/static/js/video_player.js?v=1.0.0"></script>
+  <script src="/static/js/code_video.js?v=1.0.0"></script>
   <script src="/static/js/cinema_dash.js?v=1.0.0"></script>
 </body>
 </html>
